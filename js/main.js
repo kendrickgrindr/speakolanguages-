@@ -174,26 +174,61 @@
 
   const form = $('#bookingForm'), note = $('#formNote');
   if (form) {
-    form.addEventListener('submit', e => {
-      e.preventDefault();
+    const body = $('#formBody'), thanks = $('#formThanks'), btn = $('#formSubmit');
+    const KEY = form.dataset.accessKey, live = KEY && !/^YOUR_/.test(KEY);
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const validate = () => {
       let ok = true;
       $$('[required]', form).forEach(f => {
-        const bad = !f.value.trim() || (f.type === 'email' && !/^\S+@\S+\.\S+$/.test(f.value));
-        f.classList.toggle('invalid', bad);
+        const bad = f.type === 'checkbox' ? !f.checked
+          : !f.value.trim() || (f.type === 'email' && !/^\S+@\S+\.\S+$/.test(f.value)) || (f.type === 'tel' && f.value.replace(/\D/g, '').length < 7);
+        (f.type === 'checkbox' ? f.closest('label') : f).classList.toggle('invalid', bad);
         if (bad) ok = false;
       });
+      return ok;
+    };
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if ($('[name=botcheck]', form).value) return;
+      const ok = validate();
       note.classList.toggle('err', !ok);
       if (!ok) { note.textContent = 'Please complete the highlighted fields.'; return; }
       const d = Object.fromEntries(new FormData(form));
-      note.textContent = `Thank you, ${d.name}! Your request for ${d.date} at ${d.time} (${d.tz}) is ready. Send it to Speako below to confirm your lesson.`;
-      const text = `Hello Speako! I'd like to book a lesson.\n\nLanguage: ${d.course}\nLevel: ${d.level}\nPlan: ${d.plan}\nDate: ${d.date}\nTime: ${d.time}\nTime zone: ${d.tz}\nName: ${d.name}\nEmail: ${d.email}\nGoal: ${d.msg || '-'}`;
+      const text = `Hello Speako! I'd like to book a lesson.\n\nLanguage: ${d.course}\nLevel: ${d.level}\nPlan: ${d.plan}\nDate: ${d.date}\nTime: ${d.time}\nTime zone: ${d.tz}\nName: ${d.name}\nEmail: ${d.email}\nWhatsApp: ${d.phone}\nCountry: ${d.country || '-'}\nGoal: ${d.msg || '-'}`;
+      const mailHref = `mailto:${MAIL}?subject=` + encodeURIComponent('Speako - Lesson booking') + '&body=' + encodeURIComponent(text);
+      btn.disabled = true; note.classList.remove('err'); note.textContent = 'Sending your booking...';
+      let sent = false;
+      if (live) {
+        try {
+          const r = await fetch('https://api.web3forms.com/submit', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              access_key: KEY, subject: `New booking: ${d.course} - ${d.plan} (${d.name})`, from_name: 'Speako Languages website',
+              replyto: d.email, name: d.name, email: d.email, whatsapp: d.phone, country: d.country || '-',
+              course: d.course, level: d.level, plan: d.plan, date: d.date, time: d.time, timezone: d.tz, goal: d.msg || '-', botcheck: ''
+            })
+          });
+          sent = (await r.json()).success === true;
+        } catch (_) { sent = false; }
+      }
+      btn.disabled = false;
+      if (live && !sent) {
+        note.classList.add('err');
+        note.innerHTML = 'Sorry, we could not send your booking. Please try again, or message us on <a href="https://wa.me/' + WA + '?text=' + encodeURIComponent(text) + '" target="_blank" rel="noopener"><u>WhatsApp</u></a>.';
+        return;
+      }
+      $('#thanksTitle').textContent = `Thank you, ${d.name.split(' ')[0]}!`;
+      $('#thanksMail').textContent = d.email;
+      $('#thanksSum').innerHTML = [['Course', d.course], ['Level', d.level], ['Plan', d.plan], ['Date', d.date], ['Time', `${d.time} (${d.tz})`]]
+        .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
       $('#sendWa').href = `https://wa.me/${WA}?text=` + encodeURIComponent(text);
-      $('#sendMail').href = `mailto:${MAIL}?subject=` + encodeURIComponent('Speako - Lesson booking') + '&body=' + encodeURIComponent(text);
-      $('#formSend').hidden = false;
-      form.reset();
-      date.min = new Date().toISOString().split('T')[0];
+      $('#sendMail').href = mailHref;
+      body.hidden = true; thanks.hidden = false; note.textContent = '';
+      thanks.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); thanks.focus({ preventScroll: true });
+      if (!live) window.open(mailHref, '_self');
     });
-    $$('input,select,textarea', form).forEach(f => f.addEventListener('input', () => f.classList.remove('invalid')));
+    $('#again').addEventListener('click', () => { form.reset(); thanks.hidden = true; body.hidden = false; date.min = new Date().toISOString().split('T')[0]; });
+    $$('input,select,textarea', form).forEach(f => f.addEventListener('input', () => { f.classList.remove('invalid'); f.closest('label') && f.closest('label').classList.remove('invalid'); }));
   }
 
   /* Floating contact menu: hover on desktop, tap on touch */

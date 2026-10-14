@@ -329,7 +329,9 @@
         </a>
       </div>
     </div>
-    <form class="booking-form reveal" id="bookingForm" novalidate>
+    <form class="booking-form reveal" id="bookingForm" novalidate data-access-key="YOUR_WEB3FORMS_ACCESS_KEY">
+      <div class="form-body" id="formBody">
+      <input type="text" name="botcheck" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
       <div class="row">
         <label>Course
           <select name="course" id="courseSelect" required>
@@ -358,18 +360,31 @@
         </label>
       </div>
       <div class="row two">
-        <label>Name <input type="text" name="name" placeholder="Your name" required></label>
-        <label>Email <input type="email" name="email" placeholder="you@email.com" required></label>
+        <label>Full name <input type="text" name="name" placeholder="Your name" autocomplete="name" required></label>
+        <label>Email <input type="email" name="email" placeholder="you@email.com" autocomplete="email" required></label>
+      </div>
+      <div class="row two">
+        <label>WhatsApp / phone <input type="tel" name="phone" placeholder="+66 80 000 0000" autocomplete="tel" required></label>
+        <label>Country <input type="text" name="country" placeholder="e.g. Vietnam" autocomplete="country-name"></label>
       </div>
       <div class="row">
         <label>Message or learning goal <textarea name="msg" rows="3" placeholder="Tell us your level and what you want to achieve"></textarea></label>
       </div>
-      <button class="btn btn-primary btn-block" type="submit">Confirm Booking <i class="arr"></i></button>
+      <label class="consent"><input type="checkbox" name="consent" required> <span>I agree that Speako may contact me by email or WhatsApp about this booking.</span></label>
+      <button class="btn btn-primary btn-block" type="submit" id="formSubmit">Confirm Booking <i class="arr"></i></button>
       <p class="form-note" id="formNote" role="status" aria-live="polite"></p>
-      <div class="form-send" id="formSend" hidden>
-        <span>Send your booking details to Speako:</span>
-        <a class="btn btn-primary btn-sm" id="sendWa" href="#" target="_blank" rel="noopener">WhatsApp</a>
-        <a class="btn btn-outline btn-sm" id="sendMail" href="#">Email</a>
+      </div>
+      <div class="thanks" id="formThanks" hidden tabindex="-1">
+        <span class="thanks-ico"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></span>
+        <h3 id="thanksTitle">Thank you!</h3>
+        <p>We have received your booking request. A confirmation email is on its way to <b id="thanksMail">your inbox</b>, and we will reply within 24 hours to confirm your lesson time.</p>
+        <dl class="thanks-sum" id="thanksSum"></dl>
+        <p class="thanks-sub">Want a faster reply? Message us directly:</p>
+        <div class="thanks-actions">
+          <a class="btn btn-primary btn-sm" id="sendWa" href="#" target="_blank" rel="noopener">Continue on WhatsApp</a>
+          <a class="btn btn-outline btn-sm" id="sendMail" href="#">Send by email</a>
+          <button class="btn btn-outline btn-sm" type="button" id="again">Book another lesson</button>
+        </div>
       </div>
     </form>
   </div>
