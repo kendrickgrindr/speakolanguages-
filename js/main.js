@@ -206,5 +206,13 @@
     addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
   }
 
+  /* Never leave a single word alone on the last line */
+  $$('p, .sub, .lead, li, h2, h3, .faq-item p').forEach(el => {
+    if (el.children.length) return;
+    const t = el.textContent.trim();
+    if (t.split(/\s+/).length < 4) return;
+    el.textContent = t.replace(/\s+(\S+)$/, '\u00a0$1');
+  });
+
   const y = $('#year'); if (y) y.textContent = new Date().getFullYear();
 })();
