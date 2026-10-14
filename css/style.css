@@ -441,14 +441,14 @@ p,li,small,.sub,.lead{text-wrap:balance}
 .fab-item.ig .fab-ico{background:linear-gradient(45deg,#f9a03f 0%,#e1306c 50%,#7b3fd1 100%)}
 .fab-item:hover .fab-ico{transform:scale(1.1) rotate(-6deg)}
 .fab-menu .fab-item{opacity:0;transform:translateY(10px);transition:opacity .35s var(--ease),transform .45s var(--ease)}
-.fab:hover .fab-menu,.fab.open .fab-menu,.fab:focus-within .fab-menu{opacity:1;visibility:visible;transform:none}
-.fab:hover .fab-item,.fab.open .fab-item,.fab:focus-within .fab-item{opacity:1;transform:none}
-.fab:hover .fab-item:nth-child(4),.fab.open .fab-item:nth-child(4){transition-delay:.02s}
-.fab:hover .fab-item:nth-child(3),.fab.open .fab-item:nth-child(3){transition-delay:.06s}
-.fab:hover .fab-item:nth-child(2),.fab.open .fab-item:nth-child(2){transition-delay:.1s}
-.fab:hover .fab-item:nth-child(1),.fab.open .fab-item:nth-child(1){transition-delay:.14s}
-.fab:hover .fab-main,.fab.open .fab-main{background:var(--navy);box-shadow:0 14px 30px -10px rgba(11,42,91,.6)}
-.fab:hover .fab-main::before,.fab.open .fab-main::before{display:none}
+.fab.open .fab-menu{opacity:1;visibility:visible;transform:none}
+.fab.open .fab-item{opacity:1;transform:none}
+.fab.open .fab-item:nth-child(4){transition-delay:.02s}
+.fab.open .fab-item:nth-child(3){transition-delay:.06s}
+.fab.open .fab-item:nth-child(2){transition-delay:.1s}
+.fab.open .fab-item:nth-child(1){transition-delay:.14s}
+.fab.open .fab-main{background:var(--navy);box-shadow:0 14px 30px -10px rgba(11,42,91,.6)}
+.fab.open .fab-main::before{display:none}
 .fab.open .i-chat{display:none}.fab.open .i-x{display:block}
 @media (max-width:720px){.fab-main span{display:none}.fab-main{width:56px;padding:0;justify-content:center}}
 
@@ -489,3 +489,13 @@ p,li,small,.sub,.lead{text-wrap:balance}
 .tutor-card{position:absolute;left:18px;right:18px;bottom:18px;display:flex;flex-direction:column;gap:4px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);padding:14px 20px;border-radius:20px;box-shadow:0 10px 30px rgba(11,42,91,.18)}
 .tutor-name{font-family:'Montserrat',sans-serif;font-weight:800;font-size:clamp(20px,2.2vw,24px);color:var(--navy);line-height:1.1}
 .tutor-role{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--teal-d)}
+
+/* Chat menu: only the button (and the open menu) react to the pointer, not the empty space around it */
+.fab{pointer-events:none}
+.fab-main{pointer-events:auto}
+.fab.open .fab-menu{pointer-events:auto}
+.fab-main:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
+
+.about-media .img-frame.tall{aspect-ratio:3/4;background:#f5f1e4}
+.img-frame.tall img{object-position:50% 0}
+.about-media .tutor-card{right:auto;min-width:210px;bottom:16px;left:16px}

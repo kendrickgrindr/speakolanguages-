@@ -240,20 +240,25 @@
   /* Floating contact menu: hover on desktop, tap on touch */
   const fab = $('#fab');
   if (fab) {
-    const fb = $('.fab-main', fab);
-    const set = o => { fab.classList.toggle('open', o); fb.setAttribute('aria-expanded', o); };
-    fb.addEventListener('click', () => set(!fab.classList.contains('open')));
+    const fb = $('.fab-main', fab), menu = $('.fab-menu', fab);
+    const canHover = matchMedia('(hover:hover) and (pointer:fine)');
+    let timer;
+    const set = o => { clearTimeout(timer); fab.classList.toggle('open', o); fb.setAttribute('aria-expanded', o); };
+    const later = () => { clearTimeout(timer); timer = setTimeout(() => set(false), 220); };
+    // Mouse: opens only when the pointer is on the button itself; closes shortly after it leaves button + menu
+    fb.addEventListener('mouseenter', () => { if (canHover.matches) set(true); });
+    [fb, menu].forEach(el => {
+      el.addEventListener('mouseleave', () => { if (canHover.matches) later(); });
+      el.addEventListener('mouseenter', () => { if (canHover.matches) clearTimeout(timer); });
+    });
+    // Touch / click / keyboard
+    fb.addEventListener('click', () => set(canHover.matches ? true : !fab.classList.contains('open')));
+    fb.addEventListener('focus', () => { if (fb.matches(':focus-visible')) set(true); });
     document.addEventListener('click', e => { if (!fab.contains(e.target)) set(false); });
+    document.addEventListener('touchstart', e => { if (!fab.contains(e.target)) set(false); }, { passive: true });
     addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+    addEventListener('scroll', () => { if (!canHover.matches) set(false); }, { passive: true });
   }
-
-  /* Never leave a single word alone on the last line */
-  $$('p, .sub, .lead, li, h2, h3, .faq-item p').forEach(el => {
-    if (el.children.length) return;
-    const t = el.textContent.trim();
-    if (t.split(/\s+/).length < 4) return;
-    el.textContent = t.replace(/\s+(\S+)$/, '\u00a0$1');
-  });
 
   const y = $('#year'); if (y) y.textContent = new Date().getFullYear();
 })();
