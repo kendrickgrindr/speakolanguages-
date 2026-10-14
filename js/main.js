@@ -177,15 +177,21 @@
     const body = $('#formBody'), thanks = $('#formThanks'), btn = $('#formSubmit');
     const KEY = form.dataset.accessKey, live = KEY && !/^YOUR_/.test(KEY);
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const MSG = { name: 'Please enter your full name.', email: 'Please enter a valid email address.', phone: 'Please enter your WhatsApp / phone number.', country: 'Please enter your country.', date: 'Please choose a preferred date.', time: 'Please choose a preferred time.', consent: 'Please tick this box to continue.' };
+    const showErr = (f, bad) => {
+      const host = f.type === 'checkbox' ? f.closest('label') : f;
+      host.classList.toggle('invalid', bad);
+      const wrap = f.closest('label'); let m = $('.field-err', wrap);
+      if (bad) { if (!m) { m = document.createElement('small'); m.className = 'field-err'; m.setAttribute('role', 'alert'); wrap.appendChild(m); } m.textContent = MSG[f.name] || 'This field is required.'; }
+      else if (m) m.remove();
+    };
+    const isBad = f => f.type === 'checkbox' ? !f.checked
+      : !f.value.trim() || (f.type === 'email' && !/^\S+@\S+\.\S+$/.test(f.value.trim())) || (f.type === 'tel' && f.value.replace(/\D/g, '').length < 7);
     const validate = () => {
-      let ok = true;
-      $$('[required]', form).forEach(f => {
-        const bad = f.type === 'checkbox' ? !f.checked
-          : !f.value.trim() || (f.type === 'email' && !/^\S+@\S+\.\S+$/.test(f.value)) || (f.type === 'tel' && f.value.replace(/\D/g, '').length < 7);
-        (f.type === 'checkbox' ? f.closest('label') : f).classList.toggle('invalid', bad);
-        if (bad) ok = false;
-      });
-      return ok;
+      let first = null;
+      $$('[required]', form).forEach(f => { const bad = isBad(f); showErr(f, bad); if (bad && !first) first = f; });
+      if (first) first.focus({ preventScroll: false });
+      return !first;
     };
     form.addEventListener('submit', async e => {
       e.preventDefault();
@@ -228,7 +234,7 @@
       if (!live) window.open(mailHref, '_self');
     });
     $('#again').addEventListener('click', () => { form.reset(); thanks.hidden = true; body.hidden = false; date.min = new Date().toISOString().split('T')[0]; });
-    $$('input,select,textarea', form).forEach(f => f.addEventListener('input', () => { f.classList.remove('invalid'); f.closest('label') && f.closest('label').classList.remove('invalid'); }));
+    $$('input,select,textarea', form).forEach(f => { const ev = () => { if (f.required && f.closest('label') && $('.field-err', f.closest('label'))) showErr(f, isBad(f)); }; f.addEventListener('input', ev); f.addEventListener('change', ev); f.addEventListener('blur', () => { if (f.required && f.value !== undefined && f.type !== 'checkbox' && f.value.trim()) showErr(f, isBad(f)); }); });
   }
 
   /* Floating contact menu: hover on desktop, tap on touch */

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 
@@ -331,7 +331,7 @@
     </div>
     <form class="booking-form reveal" id="bookingForm" novalidate data-access-key="86404544-fc1a-482a-8dd1-9f8b9e16b068">
       <div class="form-body" id="formBody">
-      <input type="text" name="botcheck" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+      <div class="hp" aria-hidden="true"><input type="text" name="botcheck" tabindex="-1" autocomplete="off"></div>
       <div class="row">
         <label>Course
           <select name="course" id="courseSelect" required>
@@ -365,7 +365,7 @@
       </div>
       <div class="row two">
         <label>WhatsApp / phone <input type="tel" name="phone" placeholder="+66 80 000 0000" autocomplete="tel" required></label>
-        <label>Country <input type="text" name="country" placeholder="e.g. Vietnam" autocomplete="country-name"></label>
+        <label>Country <input type="text" name="country" placeholder="e.g. Vietnam" autocomplete="country-name" required></label>
       </div>
       <div class="row">
         <label>Message or learning goal <textarea name="msg" rows="3" placeholder="Tell us your level and what you want to achieve"></textarea></label>
@@ -443,6 +443,6 @@
   </div>
   <button class="fab-main" type="button" aria-expanded="false" aria-controls="fabMenu" aria-label="Chat with Speako Languages"><svg class="i-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.6c-.5.4-1.300.1-1.300-.6V16h-.0A2.500 2.500 0 0 1 4 13.500z" fill="#fff"/></svg><svg class="i-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>Chat with us</span></button>
 </div>
-<script src="js/main.js?v=3"></script>
+<script src="js/main.js?v=4"></script>
 </body>
 </html>
