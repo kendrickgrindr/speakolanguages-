@@ -483,3 +483,9 @@ p,li,small,.sub,.lead{text-wrap:balance}
 .field-err{display:block;margin-top:6px;font-size:13px;font-weight:600;color:#d6382f}
 .field-err::before{content:"! ";font-weight:800}
 .booking-form .consent{flex-wrap:wrap}.booking-form .consent .field-err{flex-basis:100%;margin-top:2px}
+
+/* About: teacher card */
+.img-frame.tall img{object-position:50% 12%}
+.tutor-card{position:absolute;left:18px;right:18px;bottom:18px;display:flex;flex-direction:column;gap:4px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);padding:14px 20px;border-radius:20px;box-shadow:0 10px 30px rgba(11,42,91,.18)}
+.tutor-name{font-family:'Montserrat',sans-serif;font-weight:800;font-size:clamp(20px,2.2vw,24px);color:var(--navy);line-height:1.1}
+.tutor-role{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--teal-d)}
