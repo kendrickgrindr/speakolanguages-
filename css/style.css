@@ -499,3 +499,15 @@ p,li,small,.sub,.lead{text-wrap:balance}
 .about-media .img-frame.tall{aspect-ratio:3/4;background:#f5f1e4}
 .img-frame.tall img{object-position:50% 0}
 .about-media .tutor-card{right:auto;min-width:210px;bottom:16px;left:16px}
+
+/* Equal-height fields; date/time look identical on iOS, Android and desktop */
+.booking-form input:not([type=checkbox]):not([type=date]):not([type=time]),.booking-form select{height:54px;line-height:1.2;box-sizing:border-box}
+.booking-form textarea{box-sizing:border-box}
+.booking-form input[type=date],.booking-form input[type=time]{-webkit-appearance:none;appearance:none;box-sizing:border-box;display:flex;align-items:center;width:100%;min-width:0;max-width:100%;height:54px;line-height:1.2;text-align:left;text-indent:0}
+.booking-form input[type=date]::-webkit-date-and-time-value,.booking-form input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0;padding:0;min-height:1.2em;width:100%}
+.booking-form input[type=date]::-webkit-datetime-edit,.booking-form input[type=time]::-webkit-datetime-edit{padding:0;display:flex;align-items:center}
+.booking-form input[type=date]::-webkit-datetime-edit-fields-wrapper,.booking-form input[type=time]::-webkit-datetime-edit-fields-wrapper{padding:0}
+.booking-form input[type=date]::-webkit-calendar-picker-indicator,.booking-form input[type=time]::-webkit-calendar-picker-indicator{margin:0 0 0 auto;padding:0;opacity:.7;cursor:pointer}
+.booking-form input.is-empty::before{content:attr(data-ph);color:#7b8794;flex:1;text-align:left}
+.booking-form input.is-empty::-webkit-datetime-edit{display:none}
+.booking-form input.is-empty::-webkit-date-and-time-value{display:none}

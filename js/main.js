@@ -233,6 +233,11 @@
       thanks.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); thanks.focus({ preventScroll: true });
       if (!live) window.open(mailHref, '_self');
     });
+    $$('input[data-ph]', form).forEach(f => {
+      const sync = () => f.classList.toggle('is-empty', !f.value && document.activeElement !== f);
+      ['input', 'change', 'blur', 'focus'].forEach(ev => f.addEventListener(ev, sync));
+      form.addEventListener('reset', () => setTimeout(sync));
+    });
     $('#again').addEventListener('click', () => { form.reset(); thanks.hidden = true; body.hidden = false; date.min = new Date().toISOString().split('T')[0]; });
     $$('input,select,textarea', form).forEach(f => { const ev = () => { if (f.required && f.closest('label') && $('.field-err', f.closest('label'))) showErr(f, isBad(f)); }; f.addEventListener('input', ev); f.addEventListener('change', ev); f.addEventListener('blur', () => { if (f.required && f.value !== undefined && f.type !== 'checkbox' && f.value.trim()) showErr(f, isBad(f)); }); });
   }
