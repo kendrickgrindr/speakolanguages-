@@ -508,9 +508,14 @@ function switchTab(tabName) {
   renderCurrentPortal(true);
 }
 
+let _hasRenderedPortal = false;
 function renderCurrentPortal(withFade = false) {
   const main = document.getElementById("app-main");
   if (!main) return;
+
+  const shouldAnimate = withFade || !_hasRenderedPortal;
+  _hasRenderedPortal = true;
+  main.classList.toggle("no-reanim", !shouldAnimate);
 
   const paint = () => {
     if (STATE.portal === "student") renderStudentPortal(main);
@@ -539,9 +544,12 @@ async function signOut() {
 // 1. PRIVATE LOGIN & SIGN-UP GATEWAY (/index.html)
 //    + INTERACTIVE THAI SURVIVAL KIT (No signup required)
 // =========================================================
+let _hasRenderedLogin = false;
 function renderLoginGateway() {
   const main = document.getElementById("app-main");
   if (!main) return;
+  main.classList.toggle("no-reanim", _hasRenderedLogin);
+  _hasRenderedLogin = true;
 
   main.innerHTML = `
     <div style="max-width:740px;width:100%;margin:0 auto;">
@@ -993,10 +1001,40 @@ function jumpToBookSlot(dateStr, timeSlot) {
   switchTab("book");
 }
 
+const PORTAL_WEB3FORMS_KEY = "80eb59e8-9b95-46ba-9c0d-8c84d49e4889";
+
+function dispatchEmailFallback(res) {
+  if (!res || res.email_sent || !res.email_payload) return;
+  const p = res.email_payload;
+  try {
+    fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      keepalive: true,
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        access_key: PORTAL_WEB3FORMS_KEY,
+        from_name: "Speako Languages Portal",
+        botcheck: "",
+        ...p,
+      }),
+    }).catch(() => {});
+  } catch (_) {}
+}
+
+function selectBookingTimeSlot(slot) {
+  STATE.bookSelectedTime = slot;
+  document.querySelectorAll(".time-grid .time-pill").forEach((btn) => {
+    btn.classList.toggle("selected", btn.dataset.slot === slot);
+  });
+  const sumEl = document.getElementById("summary-selected-time");
+  if (sumEl) sumEl.textContent = `${slot} (1 hr · GMT+7)`;
+}
+
 async function studentCancelBooking(bookingId) {
   try {
     STATE.confirmCancelBookingId = "";
-    await api("/api/booking/update", { booking_id: bookingId, action: "cancel" });
+    const res = await api("/api/booking/update", { booking_id: bookingId, action: "cancel" });
+    dispatchEmailFallback(res);
     await refreshState();
     renderCurrentPortal(false);
     showToast("Class cancelled — 1 lesson credit refunded to your account.");
@@ -1169,7 +1207,7 @@ function renderStudentBooking(main) {
                 .map((slot) => {
                   const isSelected = STATE.bookSelectedTime === slot;
                   return `
-                  <button type="button" class="time-pill ${isSelected ? "selected" : ""}" onclick="STATE.bookSelectedTime='${slot}';renderCurrentPortal(false)">
+                  <button type="button" class="time-pill ${isSelected ? "selected" : ""}" data-slot="${slot}" onclick="selectBookingTimeSlot('${slot}')">
                     ${slot}
                   </button>
                 `;
@@ -1240,7 +1278,7 @@ function renderStudentBooking(main) {
             </div>
             <div style="display:flex;justify-content:space-between;">
               <span style="color:var(--muted);">Time</span>
-              <strong>${esc(STATE.bookSelectedTime)} (1 hr · GMT+7)</strong>
+              <strong id="summary-selected-time">${esc(STATE.bookSelectedTime)} (1 hr · GMT+7)</strong>
             </div>
             <div style="display:flex;justify-content:space-between;">
               <span style="color:var(--muted);">Your Credits</span>
@@ -1271,6 +1309,7 @@ async function submitStudentBooking() {
       package_id: STATE.bookSelectedPackageId || undefined,
       student_notes: STATE.bookNotes,
     });
+    dispatchEmailFallback(res);
     await refreshState();
     openModal(`
       <div style="text-align:center;padding:12px 6px;">
@@ -1555,6 +1594,7 @@ function renderStudentCredits(main) {
 async function studentPurchasePackage(packageId) {
   try {
     const res = await api("/api/purchase", { package_id: packageId, payment_method: "Pending Admin Payment" });
+    dispatchEmailFallback(res);
     await refreshState();
     renderCurrentPortal(false);
     const tx = res.transaction || {};
@@ -2052,6 +2092,25 @@ function renderAdminPortal(main) {
   else if (STATE.tab === "alerts") renderAdminAlerts(main);
 }
 
+async function downloadAdminClientBackup() {
+  try {
+    const data = await api("/api/admin/backup");
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const day = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `speako-client-backup-${day}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported backup (${data.counts?.users || 0} accounts, ${data.counts?.bookings || 0} bookings).`);
+  } catch (err) {
+    showToast(err.message || "Could not export backup.");
+  }
+}
+
 function renderAdminAccounts(main) {
   const activeUsers = STATE.users.filter((u) => !u.is_deleted);
   const trashedUsers = STATE.users.filter((u) => u.is_deleted);
@@ -2072,7 +2131,8 @@ function renderAdminAccounts(main) {
         <h1 style="margin-top:8px;">Accounts</h1>
         <p>Manage credits, packages, roles, and account recovery.</p>
       </div>
-      <div style="display:flex;gap:10px;">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-ghost" onclick="downloadAdminClientBackup()">⬇ Export Backup (.json)</button>
         <button class="btn btn-ghost" onclick="STATE.adminShowTrash=!STATE.adminShowTrash;renderCurrentPortal(false)">
           Trash (${trashedUsers.length})
         </button>
@@ -2700,7 +2760,7 @@ function renderThaiSurvivalKitSection() {
               const key = `${current.id}-${idx}`;
               const hideAudio = !!STATE.skFailedAudio[key];
               return `
-              <div style="padding:16px;border-radius:18px;background:rgba(255,255,255,0.82);border:1px solid var(--line);animation:viewFadeIn 0.36s var(--spring) ${idx * 80}ms backwards;">
+              <div style="padding:16px;border-radius:18px;background:rgba(255,255,255,0.82);border:1px solid var(--line);">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
                   <div>
                     <div style="font-size:20px;font-weight:700;color:var(--navy);">${esc(p.thai)}</div>
@@ -2862,8 +2922,7 @@ function skAnswerQuiz(selectedMeaning) {
 }
 
 // =========================================================
-// LIVING BACKGROUND (GRID + COLORFUL PARTICLES + SCROLL
-// GRADIENT BLUR), MASCOT & COUNTDOWN TICKERS
+// STATIC BACKGROUND GRID, MASCOT & COUNTDOWN TICKERS
 // =========================================================
 const MASCOT_QUOTES = [
   { th: "สวัสดีครับ! (sà-wàt-dii khráp)", en: "Tap me for a quick Thai tip!" },
@@ -2871,37 +2930,6 @@ const MASCOT_QUOTES = [
   { th: "ขอบคุณครับ (khòp-khun khráp)", en: "Ready for your 1-on-1 lesson?" },
   { th: "เก่งมาก! (gèng mâak!)", en: "You're doing great!" },
 ];
-
-const COLOR_PARTICLES = [
-  { x: 5, y: 15, size: 34, c1: "#2dd4bf", c2: "#0fa6a3", glow: "rgba(15,166,163,.30)", op: 0.88, pull: 1.05 },
-  { x: 18, y: 12, size: 18, c1: "#38bdf8", c2: "#0284c7", glow: "rgba(56,189,248,.34)", op: 0.9, pull: 1.1 },
-  { x: 6, y: 45, size: 50, c1: "rgba(244,124,107,.55)", c2: "rgba(251,113,133,.14)", glow: "rgba(244,124,107,.24)", op: 0.78, pull: 0.9, soft: true },
-  { x: 11, y: 74, size: 26, c1: "#fbbf24", c2: "#f59e0b", glow: "rgba(245,158,11,.30)", op: 0.86, pull: 1.05 },
-  { x: 5, y: 88, size: 42, c1: "rgba(99,102,241,.48)", c2: "rgba(129,140,248,.12)", glow: "rgba(99,102,241,.22)", op: 0.76, pull: 0.9, soft: true },
-  { x: 80, y: 12, size: 22, c1: "#818cf8", c2: "#4f46e5", glow: "rgba(99,102,241,.30)", op: 0.88, pull: 1.0 },
-  { x: 94, y: 19, size: 46, c1: "rgba(15,166,163,.52)", c2: "rgba(45,212,191,.14)", glow: "rgba(15,166,163,.24)", op: 0.82, pull: 0.9, soft: true },
-  { x: 92, y: 44, size: 28, c1: "#fb7185", c2: "#f47c6b", glow: "rgba(244,124,107,.32)", op: 0.88, pull: 1.1 },
-  { x: 95, y: 69, size: 20, c1: "#34d399", c2: "#10b981", glow: "rgba(16,185,129,.30)", op: 0.88, pull: 1.15 },
-  { x: 85, y: 84, size: 52, c1: "rgba(56,189,248,.52)", c2: "rgba(21,101,184,.12)", glow: "rgba(56,189,248,.22)", op: 0.76, pull: 0.85, soft: true },
-  { x: 15, y: 31, size: 15, c1: "#f47c6b", c2: "#e11d48", glow: "rgba(244,124,107,.34)", op: 0.85, pull: 1.2 },
-  { x: 89, y: 31, size: 16, c1: "#38bdf8", c2: "#1565b8", glow: "rgba(21,101,184,.30)", op: 0.86, pull: 1.2 },
-];
-
-function updateScheduleScrollBackdrop() {
-  const hero = document.querySelector(".page-hero") || document.querySelector(".login-shell .card");
-  const baseH = hero ? hero.offsetHeight : 360;
-  const start = Math.max(80, Math.round(baseH * 0.35));
-  const span = Math.max(220, Math.round(baseH * 0.85));
-  const p = Math.min(1, Math.max(0, (window.scrollY - start) / span));
-  const rootStyle = document.documentElement.style;
-  rootStyle.setProperty("--scroll-blur", p.toFixed(3));
-  rootStyle.setProperty("--tile-blur", `${(p * 16).toFixed(2)}px`);
-  rootStyle.setProperty("--grid-blur", `${(p * 6).toFixed(2)}px`);
-  rootStyle.setProperty("--wash-blur", `${(22 + p * 28).toFixed(2)}px`);
-  rootStyle.setProperty("--veil-blur", `${(p * 22).toFixed(2)}px`);
-  const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-  rootStyle.setProperty("--scroll-pct", Math.min(1, Math.max(0, window.scrollY / docH)).toFixed(4));
-}
 
 function updateScheduleWeeklyCountdowns() {
   const days = document.querySelectorAll('[data-sched-cd="days"]');
@@ -2924,49 +2952,19 @@ function updateScheduleWeeklyCountdowns() {
 }
 
 function initBackgroundAndMascot() {
-  if (!document.querySelector(".bg-motion")) {
-    const bg = document.createElement("div");
+  let bg = document.querySelector(".bg-motion");
+  if (!bg) {
+    bg = document.createElement("div");
     bg.className = "bg-motion";
     bg.setAttribute("aria-hidden", "true");
-    bg.innerHTML = `
-      <div class="bg-grid"></div>
-      <div class="color-particle-layer" id="color-particle-layer">
-        ${COLOR_PARTICLES.map(
-          (item, i) => `
-          <div class="color-particle${item.soft ? " soft" : ""}" data-idx="${i}" style="left:${item.x}%;top:${item.y}%;--p-size:${item.size}px;--p-c1:${item.c1};--p-c2:${item.c2};--p-glow:${item.glow};--p-op:${item.op};"></div>
-        `
-        ).join("")}
-      </div>
-      <div class="bg-gradient-wash"></div>
-      <div class="bg-veil"></div>
-    `;
+    bg.innerHTML = `<div class="bg-grid"></div>`;
     document.body.prepend(bg);
-    updateScheduleScrollBackdrop();
-    window.addEventListener("scroll", updateScheduleScrollBackdrop, { passive: true });
-    window.addEventListener("resize", updateScheduleScrollBackdrop, { passive: true });
-    initColorParticlesCursorFollow();
-  }
-
-  if (!document.querySelector(".scroll-rail")) {
-    const rail = document.createElement("div");
-    rail.className = "scroll-rail";
-    rail.setAttribute("aria-hidden", "true");
-    rail.innerHTML = '<div class="scroll-rail-fill"></div>';
-    document.body.appendChild(rail);
-  }
-  if (!window._schedSheenBound && window.matchMedia("(pointer:fine)").matches) {
-    window._schedSheenBound = true;
-    document.addEventListener("pointermove", (e) => {
-      const card = e.target.closest(".card, .price-card");
-      if (!card) return;
-      const r = card.getBoundingClientRect();
-      card.style.setProperty("--mx", `${(e.clientX - r.left).toFixed(1)}px`);
-      card.style.setProperty("--my", `${(e.clientY - r.top).toFixed(1)}px`);
-    }, { passive: true });
   }
 
   updateScheduleWeeklyCountdowns();
-  setInterval(updateScheduleWeeklyCountdowns, 1000);
+  setInterval(() => {
+    if (!document.hidden) updateScheduleWeeklyCountdowns();
+  }, 1000);
 
   if (!document.querySelector(".mascot-buddy")) {
     const buddy = document.createElement("div");
@@ -3000,78 +2998,6 @@ function initBackgroundAndMascot() {
       }
     }
   }, 60000);
-}
-
-function initColorParticlesCursorFollow() {
-  const particles = Array.from(document.querySelectorAll(".color-particle"));
-  if (!particles.length) return;
-
-  const state = particles.map((el, i) => ({
-    el,
-    cfg: COLOR_PARTICLES[i] || COLOR_PARTICLES[0],
-    cx: 0,
-    cy: 0,
-    phase: i * 0.85,
-  }));
-
-  let pointerActive = false;
-  let mouseX = window.innerWidth * 0.5;
-  let mouseY = window.innerHeight * 0.5;
-
-  window.addEventListener(
-    "pointermove",
-    (e) => {
-      pointerActive = true;
-      mouseX = e.clientX;
-      mouseY = e.clientY;
-    },
-    { passive: true }
-  );
-
-  document.addEventListener("mouseleave", () => {
-    pointerActive = false;
-  });
-
-  function tick(now) {
-    const t = (now || 0) * 0.0012;
-    const vw = window.innerWidth || 1280;
-    const vh = window.innerHeight || 800;
-
-    for (let i = 0; i < state.length; i++) {
-      const s = state[i];
-      const homeX = (s.cfg.x / 100) * vw;
-      const homeY = (s.cfg.y / 100) * vh;
-
-      // Gentle ambient float before & during cursor movement
-      const bobX = Math.sin(t + s.phase) * 5.5;
-      const bobY = Math.cos(t * 0.9 + s.phase) * 6.5;
-
-      let targetX = bobX;
-      let targetY = bobY;
-
-      if (pointerActive) {
-        const dx = mouseX - homeX;
-        const dy = mouseY - homeY;
-        const dist = Math.hypot(dx, dy) || 1;
-        // Smooth attraction toward cursor (like buffer.com hero tiles):
-        // closer tiles pull in more strongly + a gentle global drift toward the cursor
-        const proximity = Math.max(0.18, 1 - Math.min(dist / 900, 0.82));
-        const maxPull = 95 * (s.cfg.pull || 1) * proximity;
-        const pullRatio = Math.min(0.26 * (s.cfg.pull || 1), maxPull / dist);
-        targetX += dx * pullRatio;
-        targetY += dy * pullRatio;
-      }
-
-      // Slow, silky interpolation so letters follow the cursor gracefully
-      s.cx += (targetX - s.cx) * 0.032;
-      s.cy += (targetY - s.cy) * 0.032;
-
-      s.el.style.transform = `translate3d(${s.cx.toFixed(2)}px, ${s.cy.toFixed(2)}px, 0)`;
-    }
-    requestAnimationFrame(tick);
-  }
-
-  requestAnimationFrame(tick);
 }
 
 let mascotIdx = 0;

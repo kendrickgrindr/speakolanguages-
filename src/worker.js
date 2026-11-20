@@ -4,6 +4,7 @@
  * - Serves the main website (/) and /schedule/ static portal via env.ASSETS
  * - Serves /schedule/api/* (and /api/*) backed by Cloudflare D1 (env.DB)
  */
+import { EmailMessage } from "cloudflare:email";
 
 const DEFAULT_WEB3FORMS_KEY = "80eb59e8-9b95-46ba-9c0d-8c84d49e4889";
 const NOTIFY_EMAILS = ["lastpiyah@icloud.com", "lastpiyah@gmail.com"];
@@ -140,44 +141,169 @@ function pubTeacher(t) {
   return d;
 }
 
+function escEmailHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatNotificationEmail(subject, payload) {
+  const rows = Object.entries(payload || {})
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#475569;font-weight:600;white-space:nowrap;">${escEmailHtml(k)}</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;">${escEmailHtml(v)}</td></tr>`
+    )
+    .join("");
+  const html = `
+    <div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#f8fafc;">
+      <div style="background:#0b2a5b;color:#fff;padding:18px 22px;border-radius:14px 14px 0 0;">
+        <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5eead4;font-weight:700;">Speako Languages Portal</div>
+        <h2 style="margin:6px 0 0;font-size:18px;color:#fff;">${escEmailHtml(subject)}</h2>
+      </div>
+      <div style="background:#fff;padding:18px 22px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 14px 14px;">
+        <table style="width:100%;border-collapse:collapse;font-size:14px;">${rows}</table>
+        <p style="margin:18px 0 0;font-size:12.5px;color:#64748b;">
+          Manage this schedule in <a href="https://speakolanguages.com/schedule/" style="color:#0b7f7c;font-weight:700;">speakolanguages.com/schedule/</a>
+        </p>
+      </div>
+    </div>`.trim();
+  const text = `${subject}\n\n${Object.entries(payload || {})
+    .map(([k, v]) => `${k}: ${v}`)
+    .join("\n")}\n\nPortal: https://speakolanguages.com/schedule/`;
+  return { html, text };
+}
+
+function utf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(String(str ?? ""));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function buildRawMime({ from, to, subject, html, text }) {
+  const bnd = `bnd_${randomHex(8)}`;
+  const subEncoded = `=?UTF-8?B?${utf8ToBase64(subject)}?=`;
+  const msgId = `<${randomHex(8)}@speakolanguages.com>`;
+  const dateHdr = new Date().toUTCString();
+  return [
+    `From: Speako Languages Portal <${from}>`,
+    `To: ${to}`,
+    `Subject: ${subEncoded}`,
+    `Date: ${dateHdr}`,
+    `Message-ID: ${msgId}`,
+    `MIME-Version: 1.0`,
+    `Content-Type: multipart/alternative; boundary="${bnd}"`,
+    ``,
+    `--${bnd}`,
+    `Content-Type: text/plain; charset="UTF-8"`,
+    `Content-Transfer-Encoding: base64`,
+    ``,
+    utf8ToBase64(text),
+    ``,
+    `--${bnd}`,
+    `Content-Type: text/html; charset="UTF-8"`,
+    `Content-Transfer-Encoding: base64`,
+    ``,
+    utf8ToBase64(html),
+    ``,
+    `--${bnd}--`,
+  ].join("\r\n");
+}
+
 async function sendEmails(env, subject, payload) {
-  const key = (env && env.WEB3FORMS_KEY) || DEFAULT_WEB3FORMS_KEY;
-  try {
-    await fetch("https://api.web3forms.com/submit", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        "User-Agent": "SpeakoPortal/3.0",
-      },
-      body: JSON.stringify({
-        access_key: key,
-        subject,
-        from_name: "Speako Portal",
-        cc: NOTIFY_EMAILS.join(", "),
-        ...payload,
-      }),
-    });
-  } catch (err) {
-    console.error("Web3Forms error", err);
+  const deliveries = [];
+  const errors = [];
+  const { html, text } = formatNotificationEmail(subject, payload);
+  const fromAddr = "bookings@speakolanguages.com";
+
+  if (env && env.EMAIL && typeof env.EMAIL.send === "function") {
+    for (const target of NOTIFY_EMAILS) {
+      try {
+        const res = await env.EMAIL.send({ from: fromAddr, to: target, subject, html, text });
+        deliveries.push({ to: target, provider: "cloudflare-email", id: res?.messageId || "sent" });
+      } catch (err1) {
+        try {
+          const raw = buildRawMime({ from: fromAddr, to: target, subject, html, text });
+          await env.EMAIL.send(new EmailMessage(fromAddr, target, raw));
+          deliveries.push({ to: target, provider: "cloudflare-email-mime", id: "sent" });
+        } catch (err2) {
+          errors.push({ to: target, provider: "cloudflare-email", error: String(err2?.message || err1?.message || err2) });
+        }
+      }
+    }
   }
-  for (const target of NOTIFY_EMAILS) {
+
+  if (env && env.RESEND_API_KEY) {
+    const remaining = NOTIFY_EMAILS.filter((t) => !deliveries.some((d) => d.to === t));
+    if (remaining.length) {
+      try {
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${env.RESEND_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: "Speako Portal <bookings@speakolanguages.com>",
+            to: remaining,
+            subject,
+            html,
+            text,
+          }),
+          signal: AbortSignal.timeout(4500),
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          for (const t of remaining) deliveries.push({ to: t, provider: "resend", id: data?.id || "sent" });
+        } else {
+          errors.push({ provider: "resend", error: `HTTP ${res.status}` });
+        }
+      } catch (err) {
+        errors.push({ provider: "resend", error: String(err?.message || err) });
+      }
+    }
+  }
+
+  if (deliveries.length === 0) {
+    const key = (env && env.WEB3FORMS_KEY) || DEFAULT_WEB3FORMS_KEY;
     try {
-      await fetch(`https://formsubmit.co/ajax/${target}`, {
+      const res = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          Referer: "https://speakolanguages.com/",
           Origin: "https://speakolanguages.com",
-          "User-Agent": "SpeakoPortal/3.0",
+          Referer: "https://speakolanguages.com/schedule/",
         },
-        body: JSON.stringify({ _subject: subject, _template: "table", _captcha: "false", ...payload }),
+        body: JSON.stringify({
+          access_key: key,
+          subject,
+          from_name: "Speako Languages Portal",
+          botcheck: "",
+          ...payload,
+        }),
+        signal: AbortSignal.timeout(3500),
       });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        deliveries.push({ to: "web3forms-inbox", provider: "web3forms" });
+      } else {
+        errors.push({ provider: "web3forms", error: data?.message || `HTTP ${res.status}` });
+      }
     } catch (err) {
-      console.error("FormSubmit error", target, err);
+      errors.push({ provider: "web3forms", error: String(err?.message || err) });
     }
   }
+
+  if (errors.length) console.error("Email send partial/errors:", JSON.stringify({ deliveries, errors }));
+  return {
+    sent: deliveries.length > 0,
+    deliveries,
+    errors,
+    email_payload: deliveries.length > 0 ? null : { subject, ...payload },
+  };
 }
 
 function jsonResponse(data, status = 200) {
@@ -218,7 +344,12 @@ async function createSession(db, userId) {
   return tok;
 }
 
-async function addNotification(db, type, title, message, student = null, bookingId = "") {
+function deliveredLabel(emailRes) {
+  if (!emailRes || !emailRes.deliveries?.length) return "Client Web3Forms fallback";
+  return emailRes.deliveries.map((d) => `${d.to} (${d.provider})`).join(", ");
+}
+
+async function addNotification(db, type, title, message, student = null, bookingId = "", emailedTo = null) {
   await db
     .prepare(
       `INSERT INTO notifications (id, type, title, message, student_name, student_email, student_phone,
@@ -234,7 +365,7 @@ async function addNotification(db, type, title, message, student = null, booking
       student ? student.email : "",
       student ? student.phone || "" : "",
       bookingId,
-      NOTIFY_EMAILS.join(", "),
+      emailedTo || NOTIFY_EMAILS.join(", "),
       nowStr()
     )
     .run();
@@ -441,6 +572,30 @@ async function handleApi(apiPath, method, request, env, ctx) {
     return { token: await createSession(db, uid), user: pubUser(u) };
   }
 
+  if (method === "GET" && apiPath === "/api/admin/backup") {
+    requireAuth(me, "admin");
+    const uRows = (await db.prepare("SELECT * FROM users ORDER BY created_at").all()).results || [];
+    const tRows = (await db.prepare("SELECT * FROM teachers ORDER BY name").all()).results || [];
+    const bookings = (await db.prepare("SELECT * FROM bookings ORDER BY date_str, time_slot").all()).results || [];
+    const transactions = (await db.prepare("SELECT * FROM transactions ORDER BY created_at DESC").all()).results || [];
+    const notifications = (await db.prepare("SELECT * FROM notifications ORDER BY created_at DESC LIMIT 500").all()).results || [];
+    return {
+      exported_at: nowIso(),
+      database: "speako-db",
+      counts: {
+        users: uRows.length,
+        teachers: tRows.length,
+        bookings: bookings.length,
+        transactions: transactions.length,
+      },
+      users: uRows.map(pubUser),
+      teachers: tRows.map(pubTeacher),
+      bookings,
+      transactions,
+      notifications,
+    };
+  }
+
   if (method === "POST" && apiPath === "/api/logout") {
     const auth = request.headers.get("Authorization") || "";
     const tok = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
@@ -514,15 +669,10 @@ async function handleApi(apiPath, method, request, env, ctx) {
       throw new ApiError(400, "You've already used this free trial.");
     }
     const txId = await addPackageRequest(db, me, packageId, "Pending Admin Payment");
-    await addNotification(
-      db,
-      "purchase",
-      `Package booking request: ${me.name} · ${pkg.title}`,
-      `${me.name} (${me.email}) requested ${pkg.title} (฿${pkg.price.toLocaleString("en-US")} THB · +${pkg.lessons} lessons). Please contact student for fees & payment, then grant credits in Admin.`,
-      me
-    );
-    ctx.waitUntil(
-      sendEmails(env, `[Speako Package Booking] ${me.name} – ${pkg.title} (฿${pkg.price.toLocaleString("en-US")} THB)`, {
+    const emailRes = await sendEmails(
+      env,
+      `[Speako Package Booking] ${me.name} – ${pkg.title} (฿${pkg.price.toLocaleString("en-US")} THB)`,
+      {
         "Student Name": me.name,
         "Student Email": me.email,
         "Student Phone": me.phone || "Not provided",
@@ -532,11 +682,27 @@ async function handleApi(apiPath, method, request, env, ctx) {
         "Package Fee": `฿${pkg.price.toLocaleString("en-US")} THB`,
         "Action Required": "Contact student to continue with fees & payment, then grant credits in Speako Admin Portal.",
         "Requested At": nowStr(),
-      })
+      }
+    );
+    await addNotification(
+      db,
+      "purchase",
+      `Package booking request: ${me.name} · ${pkg.title}`,
+      `${me.name} (${me.email}) requested ${pkg.title} (฿${pkg.price.toLocaleString("en-US")} THB · +${pkg.lessons} lessons). Please contact student for fees & payment, then grant credits in Admin.`,
+      me,
+      "",
+      deliveredLabel(emailRes)
     );
     const u = await db.prepare("SELECT * FROM users WHERE id = ?").bind(me.id).first();
     const tx = await db.prepare("SELECT * FROM transactions WHERE id = ?").bind(txId).first();
-    return { user: pubUser(u), transaction: tx, pending_payment: true, emailed_to: NOTIFY_EMAILS };
+    return {
+      user: pubUser(u),
+      transaction: tx,
+      pending_payment: true,
+      emailed_to: emailRes.deliveries.map((d) => d.to),
+      email_sent: emailRes.sent,
+      email_payload: emailRes.email_payload,
+    };
   }
 
   if (method === "POST" && apiPath === "/api/book") {
@@ -659,17 +825,10 @@ async function handleApi(apiPath, method, request, env, ctx) {
       .run();
 
     const who = role === "student" ? "booked" : `was scheduled by ${me.name} for`;
-    await addNotification(
-      db,
-      "booking",
-      `New class: ${student.name} · ${dateStr} ${timeSlot}`,
-      `${student.name} (${student.email}) ${who} Lesson ${lessonNumber}: ${lessonTitle} (${courseLabel}) with ${teacher.name} on ${dateStr} at ${timeSlot}. [${paymentStatus}]`,
-      student,
-      bkId
-    );
-
-    ctx.waitUntil(
-      sendEmails(env, `[Speako Booking] ${student.name} – Lesson ${lessonNumber}: ${lessonTitle} (${dateStr} ${timeSlot})`, {
+    const emailRes = await sendEmails(
+      env,
+      `[Speako Booking] ${student.name} – Lesson ${lessonNumber}: ${lessonTitle} (${dateStr} ${timeSlot})`,
+      {
         "Student Name": student.name,
         "Student Email": student.email,
         "Student Phone": student.phone || "Not provided",
@@ -681,7 +840,16 @@ async function handleApi(apiPath, method, request, env, ctx) {
         "Payment & Credits": paymentStatus,
         "Student Notes": data.student_notes || "None",
         "Booked By": me.name,
-      })
+      }
+    );
+    await addNotification(
+      db,
+      "booking",
+      `New class: ${student.name} · ${dateStr} ${timeSlot}`,
+      `${student.name} (${student.email}) ${who} Lesson ${lessonNumber}: ${lessonTitle} (${courseLabel}) with ${teacher.name} on ${dateStr} at ${timeSlot}. [${paymentStatus}]`,
+      student,
+      bkId,
+      deliveredLabel(emailRes)
     );
 
     const updated = await db.prepare("SELECT * FROM users WHERE id = ?").bind(student.id).first();
@@ -691,7 +859,9 @@ async function handleApi(apiPath, method, request, env, ctx) {
       user: pubUser(updated),
       pending_payment: pendingPayment,
       payment_status: paymentStatus,
-      emailed_to: NOTIFY_EMAILS,
+      emailed_to: emailRes.deliveries.map((d) => d.to),
+      email_sent: emailRes.sent,
+      email_payload: emailRes.email_payload,
     };
   }
 
@@ -713,6 +883,7 @@ async function handleApi(apiPath, method, request, env, ctx) {
 
     const student = await db.prepare("SELECT * FROM users WHERE id = ?").bind(bk.student_id).first();
     const ts = nowIso();
+    let emailRes = null;
 
     if (action === "cancel") {
       if (bk.status !== "confirmed") throw new ApiError(400, "Only upcoming classes can be cancelled.");
@@ -728,26 +899,29 @@ async function handleApi(apiPath, method, request, env, ctx) {
         }
       }
       const by = me.role === "student" ? "the student" : me.name;
-      await addNotification(
-        db,
-        "cancel",
-        `Class cancelled: ${bk.student_name}`,
-        `${bk.lesson_title} on ${bk.date_str} at ${bk.time_slot} was cancelled by ${by}.`,
-        student,
-        bk.id
-      );
       if (me.role === "student") {
-        ctx.waitUntil(
-          sendEmails(env, `[Speako Cancellation] ${bk.student_name} – ${bk.lesson_title} (${bk.date_str} ${bk.time_slot})`, {
+        emailRes = await sendEmails(
+          env,
+          `[Speako Cancellation] ${bk.student_name} – ${bk.lesson_title} (${bk.date_str} ${bk.time_slot})`,
+          {
             "Student Name": bk.student_name,
             "Student Email": bk.student_email,
             Lesson: bk.lesson_title,
             Date: bk.date_str,
             Time: bk.time_slot,
             Note: "Cancelled by student.",
-          })
+          }
         );
       }
+      await addNotification(
+        db,
+        "cancel",
+        `Class cancelled: ${bk.student_name}`,
+        `${bk.lesson_title} on ${bk.date_str} at ${bk.time_slot} was cancelled by ${by}.`,
+        student,
+        bk.id,
+        emailRes ? deliveredLabel(emailRes) : null
+      );
     } else if (action === "complete") {
       if (bk.status !== "confirmed") throw new ApiError(400, "Only upcoming classes can be marked complete.");
       const fb = data.teacher_feedback !== undefined ? String(data.teacher_feedback || "") : bk.teacher_feedback || "";
@@ -822,7 +996,11 @@ async function handleApi(apiPath, method, request, env, ctx) {
     }
 
     const updated = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bk.id).first();
-    return { booking: updated };
+    return {
+      booking: updated,
+      email_sent: emailRes ? emailRes.sent : false,
+      email_payload: emailRes ? emailRes.email_payload : null,
+    };
   }
 
   if (method === "POST" && apiPath === "/api/teacher/availability") {
