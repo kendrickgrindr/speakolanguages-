@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261121d">
+<link rel="stylesheet" href="css/style.css?v=20261121g">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
       <a class="btn btn-primary btn-sm" href="/schedule/?mode=signup">Book Free Trial <i class="arr"></i></a>
     </div>
     <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+    <span class="nav-progress" id="navProgress" aria-hidden="true"></span>
   </nav>
 </header>
 
@@ -44,6 +45,56 @@
 
 <!-- ============ HERO ============ -->
 <section class="hero">
+  <div class="hero-orbit-stage" id="heroOrbitStage" aria-hidden="true">
+    <svg class="hero-orbit-svg" viewBox="0 0 1280 640" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="heroWaveTeal" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0fa6a3" stop-opacity="0"/>
+          <stop offset="50%" stop-color="#0fa6a3" stop-opacity="0.24"/>
+          <stop offset="100%" stop-color="#1565b8" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="heroWaveCoral" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#f47c6b" stop-opacity="0"/>
+          <stop offset="50%" stop-color="#f47c6b" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#0fa6a3" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <ellipse class="orbit-ring r1" cx="640" cy="310" rx="540" ry="235"/>
+      <ellipse class="orbit-ring r2" cx="640" cy="310" rx="410" ry="172"/>
+      <path class="orbit-wave-path w1" d="M 40 420 C 310 310, 520 510, 780 360 C 980 245, 1120 350, 1240 280" stroke="url(#heroWaveTeal)"/>
+      <path class="orbit-wave-path w2" d="M 60 210 C 290 320, 540 120, 810 250 C 1010 345, 1140 210, 1230 265" stroke="url(#heroWaveCoral)"/>
+      <circle class="orbit-node n1" cx="176" cy="214" r="4.5"/>
+      <circle class="orbit-node n2" cx="1104" cy="204" r="4"/>
+      <circle class="orbit-node n3" cx="212" cy="452" r="3.5"/>
+      <circle class="orbit-node n4" cx="1068" cy="436" r="4.5"/>
+    </svg>
+
+    <div class="orbit-card orbit-left" data-depth="1.15">
+      <div class="orbit-tag"><span class="orbit-dot teal"></span> 5-Tone Pitch Contour</div>
+      <div class="orbit-script">สวัสดีครับ <span>sà-wàt-dii</span></div>
+      <svg class="orbit-mini-wave" viewBox="0 0 148 30">
+        <line x1="4" y1="15" x2="144" y2="15" stroke="rgba(11,42,91,.12)" stroke-dasharray="3 3"/>
+        <path class="orbit-mini-path" d="M 6 13 Q 38 25, 74 22 T 140 11"/>
+        <circle class="orbit-mini-dot" cx="140" cy="11" r="3.8"/>
+      </svg>
+      <div class="orbit-sub">Low → Low → Mid · Live tone coaching</div>
+    </div>
+
+    <div class="orbit-card orbit-right" data-depth="-1.1">
+      <div class="orbit-tag">
+        <span class="orbit-dot coral"></span> Live 1-on-1 Dialogue
+        <span class="orbit-eq"><i></i><i></i><i></i><i></i></span>
+      </div>
+      <div class="orbit-script">“ขอกาแฟเย็นแก้วหนึ่ง”</div>
+      <div class="orbit-rom">khǒr gaa-fae yen gâew nùeng</div>
+      <div class="orbit-sub">“One iced coffee, please” · Street-ready</div>
+    </div>
+
+    <div class="orbit-pill p1" data-depth="0.7">🇹🇭 ก · ข · ค Pitch &amp; Tones</div>
+    <div class="orbit-pill p2" data-depth="-0.75">🇬🇧 Fluent Daily &amp; Work</div>
+    <div class="orbit-pill p3" data-depth="0.65">⚡ 30 or 60 min · Flex</div>
+    <div class="orbit-pill p4" data-depth="-0.6">★ 4.9 Rated Tutor</div>
+  </div>
   <div class="container hero-inner">
     <div class="pill-badge reveal">
       <span class="dot"></span> Available &middot; <span id="bkkClock" class="bkk-live">BKK</span> &middot; Live 1-on-1
@@ -138,7 +189,9 @@
         <div class="tone-wave-box" aria-live="polite">
           <svg class="tone-svg" viewBox="0 0 96 36" aria-hidden="true">
             <line x1="4" y1="19" x2="92" y2="19" stroke="rgba(255,255,255,.16)" stroke-dasharray="3 3"/>
+            <path id="toneSvgGhost" class="tone-ghost" d="M 6 19 Q 46 19 86 19"/>
             <path id="toneSvgPath" d="M 6 19 Q 46 19 86 19"/>
+            <circle id="toneSvgPulse" class="tone-pulse" cx="86" cy="19" r="4"/>
             <circle id="toneSvgDot" cx="86" cy="19" r="4"/>
           </svg>
           <div class="tone-meta"><b id="toneTitle">Mid Tone · คา (khaa)</b><span id="toneSub">Steady level pitch</span></div>
@@ -564,6 +617,6 @@
   <button class="fab-main" type="button" aria-expanded="false" aria-controls="fabMenu" aria-label="Chat with Speako Languages"><svg class="i-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16a2.5 2.5 0 0 1-1.5-2.5z" fill="#fff"/></svg><svg class="i-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>Chat with us</span></button>
 </div>
 
-<script src="js/main.js?v=20261121d"></script>
+<script src="js/main.js?v=20261121g"></script>
 </body>
 </html>

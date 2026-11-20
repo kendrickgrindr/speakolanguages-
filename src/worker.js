@@ -7,6 +7,7 @@
 import { EmailMessage } from "cloudflare:email";
 
 const DEFAULT_WEB3FORMS_KEY = "80eb59e8-9b95-46ba-9c0d-8c84d49e4889";
+const GOOGLE_CLIENT_ID = "79359271791-9vlm6a8gmtbbv5vpa17frd568le3srfl.apps.googleusercontent.com";
 const NOTIFY_EMAILS = ["lastpiyah@icloud.com", "lastpiyah@gmail.com"];
 const MAIN_ADMIN_ID = "admin-main";
 const LEAD_TEACHER_ID = "teacher-piya";
@@ -570,6 +571,75 @@ async function handleApi(apiPath, method, request, env, ctx) {
     const u = await db.prepare("SELECT * FROM users WHERE id = ?").bind(uid).first();
     await addNotification(db, "signup", `New student account: ${name}`, `${name} (${email}) created a student account.`, u);
     return { token: await createSession(db, uid), user: pubUser(u) };
+  }
+
+  if (method === "POST" && apiPath === "/api/auth/google") {
+    const credential = typeof data.credential === "string" ? data.credential.trim() : "";
+    if (!credential) {
+      throw new ApiError(400, "Missing Google credential token.");
+    }
+
+    const expectedAud = (env && env.GOOGLE_CLIENT_ID) || GOOGLE_CLIENT_ID;
+    const verifyRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (!verifyRes.ok) {
+      throw new ApiError(401, "Google sign-in verification failed. Please try again.");
+    }
+
+    const payload = await verifyRes.json().catch(() => null);
+    if (!payload || payload.aud !== expectedAud) {
+      throw new ApiError(401, "Google token audience mismatch.");
+    }
+    if (payload.iss && payload.iss !== "accounts.google.com" && payload.iss !== "https://accounts.google.com") {
+      throw new ApiError(401, "Invalid Google token issuer.");
+    }
+    if (payload.exp && Number(payload.exp) * 1000 <= Date.now()) {
+      throw new ApiError(401, "Google sign-in token expired. Please try again.");
+    }
+    const emailVerified = payload.email_verified === true || payload.email_verified === "true";
+    const email = String(payload.email || "").trim().toLowerCase();
+    if (!emailVerified || !email || !email.includes("@")) {
+      throw new ApiError(401, "Your Google account email is not verified.");
+    }
+
+    let name = String(
+      payload.name || [payload.given_name, payload.family_name].filter(Boolean).join(" ") || ""
+    ).trim();
+    if (!name) {
+      name = email
+        .split("@")[0]
+        .replace(/[._-]+/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+
+    const existing = await db.prepare("SELECT * FROM users WHERE lower(email) = ?").bind(email).first();
+    if (existing) {
+      if (existing.is_deleted) {
+        throw new ApiError(403, "This account has been deactivated. Please contact Speako to recover it.");
+      }
+      return { token: await createSession(db, existing.id), user: pubUser(existing), is_new: false };
+    }
+
+    const uid = `student-${randomHex(4)}`;
+    const ts = nowIso();
+    await db
+      .prepare(
+        `INSERT INTO users (id, name, email, password_hash, phone, role, timezone, learning_goal, avatar, created_at, updated_at)
+         VALUES (?, ?, ?, ?, '', 'student', 'Thailand (GMT+7)', 'Signed up with Google', ?, ?, ?)`
+      )
+      .bind(uid, name, email, await hashPw(randomHex(24)), initials(name), nowStr(), ts)
+      .run();
+    const u = await db.prepare("SELECT * FROM users WHERE id = ?").bind(uid).first();
+    await addNotification(
+      db,
+      "signup",
+      `New Google student account: ${name}`,
+      `${name} (${email}) signed up with Google.`,
+      u
+    );
+    return { token: await createSession(db, uid), user: pubUser(u), is_new: true };
   }
 
   if (method === "GET" && apiPath === "/api/admin/backup") {
