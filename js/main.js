@@ -350,6 +350,32 @@
   let scrubTop = 0;
   let scrubSpan = 420;
 
+  /* Scroll-Pinned Steps Sequence (#how / #process) */
+  const stepsPinSec = $('[data-steps-pin]');
+  const stepsListEl = stepsPinSec ? $('.steps', stepsPinSec) : null;
+  const pinStepEls = stepsPinSec ? $$('.step', stepsPinSec) : [];
+  const pinStepTitles = pinStepEls.map(el => ($('h3', el) ? $('h3', el).textContent.trim() : ''));
+  const stepsStatusText = stepsPinSec ? $('#stepsStatusText', stepsPinSec) : null;
+  const stepsStatusSub = stepsPinSec ? $('#stepsStatusSub', stepsPinSec) : null;
+  const stepsStatusPill = stepsPinSec ? $('.steps-status-pill', stepsPinSec) : null;
+  let stepsPinTop = 0;
+  let stepsPinSpan = 600;
+  let lastStepsLineP = -1;
+  let lastActiveStepIdx = -1;
+
+  if (reduceMotion && pinStepEls.length) {
+    pinStepEls.forEach(el => el.classList.add('is-colored'));
+    if (stepsListEl) stepsListEl.style.setProperty('--steps-p', '1');
+  } else if (stepsPinSec && pinStepEls.length > 1) {
+    pinStepEls.forEach((el, idx) => {
+      el.addEventListener('click', () => {
+        const targetRatio = (idx / (pinStepEls.length - 1)) * 0.85;
+        const targetScroll = stepsPinTop + targetRatio * stepsPinSpan;
+        window.scrollTo({ top: Math.max(0, targetScroll), behavior: 'smooth' });
+      });
+    });
+  }
+
   /* Measure layout in one read-only batch (never called inside scroll frame) */
   const measureLayout = () => {
     const y = window.scrollY;
@@ -364,6 +390,11 @@
       const r = scrubStage.getBoundingClientRect();
       scrubTop = r.top + y;
       scrubSpan = Math.max(260, r.height + winH * 0.42);
+    }
+    if (stepsPinSec) {
+      const r = stepsPinSec.getBoundingClientRect();
+      stepsPinTop = r.top + y;
+      stepsPinSpan = Math.max(240, r.height - winH);
     }
   };
 
@@ -442,6 +473,39 @@
           journeyNodeEls[0].classList.toggle('active', p >= 0.04);
           journeyNodeEls[1].classList.toggle('active', p >= 0.46);
           journeyNodeEls[2].classList.toggle('active', p >= 0.88);
+        }
+      }
+    }
+
+    /* 4E. Scroll-Pinned Step-by-Step Reveal & Color Sequence (#how / #process) */
+    if (stepsPinSec && pinStepEls.length > 1 && !reduceMotion) {
+      const n = pinStepEls.length;
+      const rawPinP = (y - stepsPinTop) / stepsPinSpan;
+      const pinP = Math.min(1, Math.max(0, rawPinP));
+      const lineP = Math.min(1, Math.max(0, pinP / 0.85));
+
+      if (stepsListEl && Math.abs(lineP - lastStepsLineP) > 0.002) {
+        lastStepsLineP = lineP;
+        stepsListEl.style.setProperty('--steps-p', lineP.toFixed(3));
+      }
+
+      const activeIdx = Math.min(n - 1, Math.max(0, Math.floor(lineP * (n - 0.06))));
+      if (activeIdx !== lastActiveStepIdx) {
+        lastActiveStepIdx = activeIdx;
+        for (let i = 0; i < n; i++) {
+          pinStepEls[i].classList.toggle('is-colored', i <= activeIdx);
+          pinStepEls[i].classList.toggle('is-current', i === activeIdx);
+        }
+        if (stepsStatusText) {
+          stepsStatusText.textContent = `Step ${activeIdx + 1} of ${n} · ${pinStepTitles[activeIdx] || ''}`;
+        }
+        if (stepsStatusSub) {
+          stepsStatusSub.textContent = activeIdx === n - 1
+            ? '✓ All steps revealed — keep scrolling'
+            : `Scroll to reveal step ${activeIdx + 2} →`;
+        }
+        if (stepsStatusPill) {
+          stepsStatusPill.classList.toggle('all-done', activeIdx === n - 1);
         }
       }
     }

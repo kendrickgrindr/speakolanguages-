@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261121h">
+<link rel="stylesheet" href="css/style.css?v=20261121i">
 </head>
 <body>
 <header class="nav-wrap" id="header">
@@ -104,17 +104,26 @@
   </div>
 </section>
 
-<section class="section" id="process">
-  <div class="container">
-    <div class="section-head center">
-      <span class="tag reveal">How To Start</span>
-      <h2 class="reveal">Let's build <span class="accent">your course together.</span></h2>
+<section class="section steps-pin-section steps-pin-three" id="process" data-steps-pin>
+  <div class="how-sticky-stage">
+    <div class="container">
+      <div class="section-head center">
+        <span class="tag reveal">How To Start</span>
+        <h2 class="reveal">Let's build <span class="accent">your course together.</span></h2>
+      </div>
+      <ol class="steps three">
+        <li class="step is-colored is-current" data-step-idx="0"><span class="num">1</span><div class="step-copy"><h3>Tell us your goal</h3><p>Message us your language, level, and what you want to achieve.</p></div></li>
+        <li class="step" data-step-idx="1"><span class="num">2</span><div class="step-copy"><h3>We match your plan</h3><p>We discuss the right level, schedule, and lesson plan with you.</p></div></li>
+        <li class="step" data-step-idx="2"><span class="num">3</span><div class="step-copy"><h3>Start with a free class</h3><p>Meet your tutor live 1-on-1—zero obligation to commit afterward.</p></div></li>
+      </ol>
+      <div class="steps-scroll-status" aria-live="polite">
+        <span class="steps-status-pill">
+          <span class="steps-status-dot"></span>
+          <b id="stepsStatusText">Step 1 of 3 · Tell us your goal</b>
+          <span class="steps-status-sub" id="stepsStatusSub">Scroll to reveal steps 1 → 3</span>
+        </span>
+      </div>
     </div>
-    <ol class="steps three">
-      <li class="step reveal"><span class="num">1</span><h3>Tell us your goal</h3><p>Message us your language, level, and what you want to achieve.</p></li>
-      <li class="step reveal" style="--d:.1s"><span class="num">2</span><h3>We match your plan</h3><p>We discuss the right level, schedule, and lesson plan with you.</p></li>
-      <li class="step reveal" style="--d:.2s"><span class="num">3</span><h3>Start with a free class</h3><p>Meet your tutor live 1-on-1—zero obligation to commit afterward.</p></li>
-    </ol>
   </div>
 </section>
 <section class="section tint" id="contact">
@@ -173,6 +182,6 @@
   <button class="fab-main" type="button" aria-expanded="false" aria-controls="fabMenu" aria-label="Chat with Speako Languages"><svg class="i-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.6c-.5.4-1.300.1-1.300-.6V16h-.0A2.500 2.500 0 0 1 4 13.500z" fill="#fff"/></svg><svg class="i-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>Chat with us</span></button>
 </div>
 
-<script src="js/main.js?v=20261121h"></script>
+<script src="js/main.js?v=20261121i"></script>
 </body>
 </html>

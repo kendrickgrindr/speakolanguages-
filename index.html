@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261121h">
+<link rel="stylesheet" href="css/style.css?v=20261121i">
 </head>
 <body>
 
@@ -309,20 +309,29 @@
   </div>
 </section>
 
-<!-- ============ HOW IT WORKS ============ -->
-<section class="section tint" id="how">
-  <div class="container">
-    <div class="section-head center">
-      <span class="tag reveal">How It Works</span>
-      <h2 class="reveal">Five simple steps to <span class="accent">speaking confidently.</span></h2>
+<!-- ============ HOW IT WORKS (SCROLL-PINNED 1 -> 5 SEQUENTIAL REVEAL) ============ -->
+<section class="section tint steps-pin-section" id="how" data-steps-pin>
+  <div class="how-sticky-stage">
+    <div class="container">
+      <div class="section-head center">
+        <span class="tag reveal">How It Works</span>
+        <h2 class="reveal">Five simple steps to <span class="accent">speaking confidently.</span></h2>
+      </div>
+      <ol class="steps" id="howSteps">
+        <li class="step is-colored is-current" data-step-idx="0"><span class="num">1</span><div class="step-copy"><h3>Pick Thai or English</h3><p>Beginner or advanced.</p></div></li>
+        <li class="step" data-step-idx="1"><span class="num">2</span><div class="step-copy"><h3>Sign up in /schedule</h3><p>Takes 20 seconds.</p></div></li>
+        <li class="step" data-step-idx="2"><span class="num">3</span><div class="step-copy"><h3>Choose your slot</h3><p>30 or 60 min options.</p></div></li>
+        <li class="step" data-step-idx="3"><span class="num">4</span><div class="step-copy"><h3>Try 1 free class</h3><p>No obligation afterward.</p></div></li>
+        <li class="step" data-step-idx="4"><span class="num">5</span><div class="step-copy"><h3>Build fluency</h3><p>Weekly AI &amp; slide support.</p></div></li>
+      </ol>
+      <div class="steps-scroll-status" aria-live="polite">
+        <span class="steps-status-pill">
+          <span class="steps-status-dot"></span>
+          <b id="stepsStatusText">Step 1 of 5 · Pick Thai or English</b>
+          <span class="steps-status-sub" id="stepsStatusSub">Scroll to reveal steps 1 → 5</span>
+        </span>
+      </div>
     </div>
-    <ol class="steps">
-      <li class="step reveal"><span class="num">1</span><h3>Pick Thai or English</h3><p>Beginner or advanced.</p></li>
-      <li class="step reveal" style="--d:.06s"><span class="num">2</span><h3>Sign up in /schedule</h3><p>Takes 20 seconds.</p></li>
-      <li class="step reveal" style="--d:.12s"><span class="num">3</span><h3>Choose your slot</h3><p>30 or 60 min options.</p></li>
-      <li class="step reveal" style="--d:.18s"><span class="num">4</span><h3>Try 1 free class</h3><p>No obligation afterward.</p></li>
-      <li class="step reveal" style="--d:.24s"><span class="num">5</span><h3>Build fluency</h3><p>Weekly AI &amp; slide support.</p></li>
-    </ol>
   </div>
 </section>
 
@@ -567,6 +576,6 @@
   <button class="fab-main" type="button" aria-expanded="false" aria-controls="fabMenu" aria-label="Chat with Speako Languages"><svg class="i-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16a2.5 2.5 0 0 1-1.5-2.5z" fill="#fff"/></svg><svg class="i-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>Chat with us</span></button>
 </div>
 
-<script src="js/main.js?v=20261121h"></script>
+<script src="js/main.js?v=20261121i"></script>
 </body>
 </html>

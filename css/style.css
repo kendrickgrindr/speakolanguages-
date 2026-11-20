@@ -370,27 +370,114 @@ h1,h2,h3,h4{font-family:var(--h);color:var(--navy);line-height:1.14;letter-spaci
 .course-foot{display:flex;gap:10px;border-top:1px dashed var(--line);padding-top:18px;flex-wrap:wrap}
 .course-foot .btn{flex:1}
 
-/* ---------- Steps (with Animated Choreographed Connector Line) ---------- */
-.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:18px;position:relative}
-.steps::before{content:"";position:absolute;top:29px;left:10%;right:10%;border-top:2px dashed rgba(15,23,42,.12)}
-.steps::after{
-  content:"";position:absolute;top:29px;left:10%;right:10%;height:2.5px;
-  background:linear-gradient(90deg,var(--teal),var(--blue),var(--coral));
-  transform:scaleX(0);transform-origin:left center;
-  transition:transform 1150ms var(--ease-expo) 160ms;
+/* ---------- Steps (Scroll-Pinned 1 -> 5 Sequential Reveal & Color Progression) ---------- */
+html.js .steps-pin-section{
+  height:285vh;
+  padding:0;
+  position:relative;
 }
-html.js .steps.in::after,
-html:not(.js) .steps::after{transform:scaleX(1)}
-.step{position:relative;z-index:1;text-align:center;padding:0 8px}
+html.js .steps-pin-section.steps-pin-three{
+  height:215vh;
+}
+.how-sticky-stage{
+  position:sticky;
+  top:0;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  padding:96px 0 36px;
+}
+.steps{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:18px;position:relative;
+  --steps-p:0;
+}
+.steps::before{
+  content:"";position:absolute;top:29px;left:10%;right:10%;
+  border-top:2.5px dashed rgba(11,42,91,.16);
+}
+.steps::after{
+  content:"";position:absolute;top:28px;left:10%;right:10%;height:3.5px;border-radius:4px;
+  background:linear-gradient(90deg,#0fa6a3 0%,#0284c7 35%,#4f46e5 70%,#f47c6b 100%);
+  transform:scaleX(var(--steps-p,0));transform-origin:left center;
+  transition:transform 90ms linear;
+}
+.step{
+  position:relative;z-index:1;text-align:center;padding:0 8px;cursor:pointer;
+}
 .num{
   position:relative;display:grid;place-items:center;width:58px;height:58px;margin:0 auto 18px;
-  border-radius:50%;background:#fff;border:2px solid var(--teal);
-  font-family:var(--h);font-weight:800;font-size:21px;color:var(--teal-d);
-  box-shadow:0 10px 24px -12px rgba(11,127,124,.35);
-  transition:transform 420ms var(--ease-spring),background-color var(--dur-ui) var(--ease-ui),color var(--dur-ui) var(--ease-ui),box-shadow var(--dur-ui) var(--ease-ui);
+  border-radius:50%;background:#fff;border:2px dashed rgba(11,42,91,.24);
+  font-family:var(--h);font-weight:800;font-size:21px;color:rgba(71,85,105,.5);
+  transform:scale(0.88);
+  transition:transform 460ms var(--ease-spring),background 320ms var(--ease-ui),border-color 320ms var(--ease-ui),color 320ms var(--ease-ui),box-shadow 320ms var(--ease-ui);
 }
-.step h3{font-size:17px;margin-bottom:6px}
+.step-copy{
+  transition:transform 480ms var(--ease-spring),opacity 340ms var(--ease-out);
+}
+html.js [data-steps-pin] .step:not(.is-colored) .step-copy{
+  opacity:0.12;
+  transform:translate3d(0,14px,0) scale(0.95);
+}
+html.js [data-steps-pin] .step.is-colored .step-copy{
+  opacity:1;
+  transform:translate3d(0,0,0) scale(1);
+}
+.step.is-colored .num{
+  border-style:solid;
+  color:#fff;
+  transform:scale(1);
+}
+.step[data-step-idx="0"].is-colored .num{
+  background:linear-gradient(135deg,#0fa6a3,#0b7f7c);border-color:#0fa6a3;
+  box-shadow:0 0 0 6px rgba(15,166,163,.16),0 12px 26px -8px rgba(11,127,124,.55);
+}
+.step[data-step-idx="1"].is-colored .num{
+  background:linear-gradient(135deg,#0d9488,#0284c7);border-color:#0284c7;
+  box-shadow:0 0 0 6px rgba(2,132,199,.16),0 12px 26px -8px rgba(2,132,199,.55);
+}
+.step[data-step-idx="2"].is-colored .num{
+  background:linear-gradient(135deg,#0284c7,#1565b8);border-color:#1565b8;
+  box-shadow:0 0 0 6px rgba(21,101,184,.16),0 12px 26px -8px rgba(21,101,184,.55);
+}
+.step[data-step-idx="3"].is-colored .num{
+  background:linear-gradient(135deg,#1565b8,#4f46e5);border-color:#4f46e5;
+  box-shadow:0 0 0 6px rgba(79,70,229,.16),0 12px 26px -8px rgba(79,70,229,.55);
+}
+.step[data-step-idx="4"].is-colored .num{
+  background:linear-gradient(135deg,#f47c6b,#e11d48);border-color:#f47c6b;
+  box-shadow:0 0 0 6px rgba(244,124,107,.22),0 12px 26px -8px rgba(225,29,72,.55);
+}
+.step.is-current .num{
+  transform:translate3d(0,-4px,0) scale(1.12);
+}
+.step h3{font-size:17px;margin-bottom:6px;transition:color 280ms var(--ease-ui)}
+.step.is-current h3{color:var(--teal-d)}
+.step[data-step-idx="4"].is-current h3{color:#e11d48}
 .step p{font-size:14px;color:var(--muted)}
+
+.steps-scroll-status{
+  margin-top:34px;text-align:center;
+}
+.steps-status-pill{
+  display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
+  padding:8px 18px;border-radius:var(--r-pill);
+  background:rgba(255,255,255,.92);border:1px solid var(--line);
+  box-shadow:0 10px 24px -14px rgba(11,42,91,.22);
+  font-size:13px;color:var(--navy);
+}
+.steps-status-dot{
+  width:8px;height:8px;border-radius:50%;background:var(--teal);
+  box-shadow:0 0 0 4px rgba(15,166,163,.18);
+  transition:background-color 280ms var(--ease-ui);
+}
+.steps-status-pill.all-done .steps-status-dot{
+  background:var(--coral);
+  box-shadow:0 0 0 4px rgba(244,124,107,.22);
+}
+.steps-status-sub{
+  color:var(--muted);font-weight:600;padding-left:10px;border-left:1px solid var(--line);
+}
 
 /* ---------- Pricing & Scarcity ---------- */
 .tabs{
@@ -1135,7 +1222,7 @@ html.js .story-grid.in .story-card.is-ready{transition-delay:0ms}
 /* ---------- Responsive & Touch / Small Screen Motion Simplification ---------- */
 @media (max-width:1040px){
   .phrase-grid,.features{grid-template-columns:repeat(2,1fr)}
-  .steps{grid-template-columns:repeat(3,1fr);row-gap:30px}.steps::before,.steps::after{display:none}
+  .steps{gap:10px}
   .price-grid{grid-template-columns:1fr;max-width:460px;margin-inline:auto}
   .curr-grid,.faq-grid,.portal-grid,.about-grid,.community-strip,.ph-grid{grid-template-columns:1fr}
   .faq-intro{position:static}
@@ -1173,7 +1260,26 @@ html.js .story-grid.in .story-card.is-ready{transition-delay:0ms}
   .float-card{display:none}
   .phrase-grid,.course-grid,.features,.about-cols,.row.two,.lang-grid,.level-grid{grid-template-columns:1fr}
   .stats{grid-template-columns:1fr}.stat+.stat{border-left:0;border-top:1px solid var(--line)}
-  .steps,.steps.three{grid-template-columns:1fr}.steps.three::before,.steps.three::after{display:none}
+  .how-sticky-stage{padding:78px 0 22px}
+  .how-sticky-stage .section-head{margin-bottom:22px}
+  .steps,.steps.three{
+    grid-template-columns:1fr;gap:12px;max-width:360px;margin-inline:auto;
+  }
+  .steps::before,.steps.three::before{
+    display:block;top:22px;bottom:22px;left:29px;right:auto;width:0;
+    border-top:0;border-left:2.5px dashed rgba(11,42,91,.16);
+  }
+  .steps::after,.steps.three::after{
+    display:block;top:22px;bottom:22px;left:28px;right:auto;width:3.5px;height:auto;
+    background:linear-gradient(180deg,#0fa6a3 0%,#0284c7 35%,#4f46e5 70%,#f47c6b 100%);
+    transform:scaleY(var(--steps-p,0));transform-origin:top center;
+  }
+  .step{display:flex;align-items:center;gap:14px;text-align:left;padding:0 6px}
+  .num{width:46px;height:46px;margin:0;font-size:17px;flex-shrink:0}
+  .step h3{font-size:15.5px;margin-bottom:2px}
+  .step p{font-size:13px}
+  .steps-scroll-status{margin-top:18px}
+  .steps-status-sub{display:none}
   .footer-grid{grid-template-columns:1fr}
   .cta{margin:0 12px 12px;border-radius:26px}
   .fab-main span{display:none}.fab-main{width:50px;padding:0;justify-content:center}
@@ -1200,11 +1306,19 @@ html.js .story-grid.in .story-card.is-ready{transition-delay:0ms}
   html.js .split-title .line>span,
   html.js .sampler-card .phrase-card,
   html.js .story-grid .story-card,
-  .orbit-card,
-  .orbit-pill,
+  html.js [data-steps-pin] .step .step-copy,
   .scrub-word{
     opacity:1!important;
     transform:none!important;
+  }
+  html.js .steps-pin-section{
+    height:auto!important;
+    padding:clamp(54px,7vw,86px) 0!important;
+  }
+  .how-sticky-stage{
+    position:static!important;
+    min-height:0!important;
+    padding:0!important;
   }
   html.js .hero-underline path,
   .journey-line path.draw{
