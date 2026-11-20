@@ -8,23 +8,28 @@
 <link rel="icon" type="image/png" href="assets/images/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=20261120h">
 </head>
 <body>
 <header class="nav-wrap" id="header">
   <nav class="nav" aria-label="Main">
-    <a href="index.html" class="brand" aria-label="Speako Languages home"><img src="assets/images/logo.png" alt="" width="36" height="36"><span>Speako <em>Languages</em></span></a>
+    <a href="index.html" class="brand" aria-label="Speako Languages home"><img src="assets/images/logo.png" alt="" width="34" height="34"><span>Speako <em>Languages</em></span></a>
     <ul class="nav-links" id="navLinks">
       <li><a href="index.html#about">About</a></li>
       <li><a href="courses.html" aria-current="page" class="current">Courses</a></li>
-      <li><a href="index.html#how">How it works</a></li>
       <li><a href="index.html#pricing">Pricing</a></li>
       <li><a href="index.html#faq">FAQ</a></li>
       <li><a href="index.html#contact">Contact</a></li>
-      <li class="nav-cta-mobile"><a class="btn btn-primary" href="index.html#booking">Book a Lesson <i class="arr"></i></a></li>
+      <li class="nav-cta-mobile">
+        <a class="btn btn-ghost" href="/schedule/?mode=signin" data-portal-link>Sign In</a>
+        <a class="btn btn-primary" href="/schedule/?mode=signup&amp;course=english">Book English Trial <i class="arr"></i></a>
+      </li>
     </ul>
-    <a class="btn btn-dark nav-cta" href="index.html#booking">Book a Lesson <i class="arr"></i></a>
+    <div class="nav-actions">
+      <a class="btn btn-ghost btn-sm" href="/schedule/?mode=signin" data-portal-link>Sign In</a>
+      <a class="btn btn-primary btn-sm" href="/schedule/?mode=signup&amp;course=english">Book English Trial <i class="arr"></i></a>
+    </div>
     <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
   </nav>
 </header>
@@ -42,9 +47,9 @@
         <a class="btn btn-ghost" href="https://wa.me/66808480032?text=Hello%20Speako%21%20I%27d%20like%20to%20ask%20about%20the%20English%20courses." target="_blank" rel="noopener">Talk to us</a>
       </div>
     </div>
-    <div class="ph-media reveal-left">
-      <div class="img-frame"><img src="assets/images/english-lesson-online.jpg" alt="English lesson online" onerror="this.remove()"></div>
-      <span class="media-chip"><span class="live-dot"></span> Live 1-on-1 &middot; English</span>
+    <div class="ph-media clip-reveal">
+      <div class="course-visual navy" style="aspect-ratio:5/4"><span class="cv-script">Hello &middot; English</span></div>
+      <span class="media-chip"><span class="live-dot"></span> Live 1-on-1 &middot; 30 or 60 min</span>
     </div>
   </div>
 </section>
@@ -68,15 +73,14 @@
         <p>A beginner English course that helps students improve basic grammar and daily communication. Lessons focus on speaking, asking and answering questions, introducing yourself, and using English in real-life situations.</p>
         <div class="level-actions">
           <a class="btn btn-primary" href="https://wa.me/66808480032?text=Hello%20Speako%21%20I%27m%20interested%20in%20the%20English%20Beginner%20course." target="_blank" rel="noopener">Talk to us about this course <i class="arr"></i></a>
-          <a class="btn btn-ghost" href="index.html#booking">Book a Lesson</a>
+          <a class="btn btn-ghost" href="/schedule/?mode=signup&amp;course=english">Book Free Trial in /schedule</a>
         </div>
       </div>
       <div class="curr-grid">
         <div class="curr-side">
           <h3>Who it is for</h3><ul class="check"><li>Beginner English learners</li><li>Adults who want practical communication</li><li>Students who want more confidence speaking</li><li>Learners who need simple explanations and personal support</li></ul>
           <h3>By the end, you can</h3><ul class="check"><li>Introduce yourself</li><li>Ask and answer simple questions</li><li>Talk about daily routines</li><li>Describe family and hobbies</li><li>Communicate about everyday life with more confidence</li></ul>
-          <h3>Lesson format</h3><ul class="check"><li>Live, private 1-on-1 lessons, 1 hour each</li><li>Flexible scheduling that fits your day</li><li>Thai and English support when needed</li><li>Speaking practice, feedback, and homework when needed</li></ul>
-          <div class="side-img"><img src="assets/images/student-understanding.jpg" alt="Student understanding a lesson" loading="lazy" onerror="this.remove()"></div>
+          <h3>Lesson format</h3><ul class="check"><li>Live, private 1-on-1 lessons (30 or 60 min)</li><li>Flexible scheduling that fits your day</li><li>Thai and English support when needed</li><li>Speaking practice, feedback, and homework when needed</li></ul>
         </div>
         <div>
           <h3 class="topics-title">Lesson topics</h3>
@@ -92,15 +96,14 @@
         <p>For learners who already speak basic English and want to sound more natural, fluent, and confident: opinions, stories, work communication, and real conversations without freezing.</p>
         <div class="level-actions">
           <a class="btn btn-primary" href="https://wa.me/66808480032?text=Hello%20Speako%21%20I%27m%20interested%20in%20the%20English%20Advanced%20course." target="_blank" rel="noopener">Talk to us about this course <i class="arr"></i></a>
-          <a class="btn btn-ghost" href="index.html#booking">Book a Lesson</a>
+          <a class="btn btn-ghost" href="/schedule/?mode=signup&amp;course=english">Book Free Trial in /schedule</a>
         </div>
       </div>
       <div class="curr-grid">
         <div class="curr-side">
           <h3>Who it is for</h3><ul class="check"><li>Learners who finished the beginner level or already speak basic English</li><li>Adults who use English for work, study, or travel</li><li>Learners who want to speak more fluently and naturally</li></ul>
           <h3>By the end, you can</h3><ul class="check"><li>Hold longer, more natural conversations</li><li>Give opinions and explain your reasons</li><li>Tell stories and describe experiences clearly</li><li>Use common phrasal verbs and natural expressions</li><li>Communicate more professionally at work</li><li>Understand and respond to fast, natural speech</li></ul>
-          <h3>Lesson format</h3><ul class="check"><li>Live, private 1-on-1 lessons, 1 hour each</li><li>Flexible scheduling that fits your day</li><li>Thai and English support when needed</li><li>Speaking practice, feedback, and homework when needed</li></ul>
-          <div class="side-img"><img src="assets/images/student-wave-headphones.jpg" alt="Student in an online English lesson" loading="lazy" onerror="this.remove()"></div>
+          <h3>Lesson format</h3><ul class="check"><li>Live, private 1-on-1 lessons (30 or 60 min)</li><li>Flexible scheduling that fits your day</li><li>Thai and English support when needed</li><li>Speaking practice, feedback, and homework when needed</li></ul>
         </div>
         <div>
           <h3 class="topics-title">Lesson topics</h3>
@@ -117,12 +120,29 @@
     <div class="section-head center">
       <span class="tag reveal">English Pricing</span>
       <h2 class="reveal">English lessons, <span class="accent">clear prices.</span></h2>
-      <p class="sub reveal">Start with a free trial lesson, then choose 8 or 16 live 1-on-1 English lessons. Prices in Thai baht.</p>
+      <p class="sub reveal">Start with a free live trial lesson (zero obligation after 1 class), then choose 8 or 16 live 1-on-1 English lessons. Prices in Thai baht.</p>
+    </div>
+    <div class="offer-countdown-banner clip-reveal" aria-live="polite">
+      <div class="offer-cd-copy">
+        <span class="offer-cd-eyebrow"><span class="scarcity-dot"></span> Weekly English Trial Spots Closing Sunday</span>
+        <h3>Reserve your Free 1-on-1 English Trial + Level Feedback</h3>
+        <p>Live tutor hours are limited each week. Pick a 30-min or 60-min session while this week's slots remain open.</p>
+        <div class="offer-cd-safe">✓ Zero obligation after 1 class — never pressured to sign up for the course</div>
+      </div>
+      <div class="countdown-clock-wrap">
+        <div class="countdown-grid" role="timer" aria-label="Time left for this week's English trial offer">
+          <div class="cd-box"><span class="cd-num" data-cd="days">00</span><span class="cd-lbl">Days</span></div>
+          <div class="cd-box"><span class="cd-num" data-cd="hours">00</span><span class="cd-lbl">Hours</span></div>
+          <div class="cd-box"><span class="cd-num" data-cd="mins">00</span><span class="cd-lbl">Mins</span></div>
+          <div class="cd-box hot"><span class="cd-num" data-cd="secs">00</span><span class="cd-lbl">Secs</span></div>
+        </div>
+        <a class="btn btn-primary btn-sm" href="/schedule/?mode=signup&amp;course=english">Claim Free English Trial <i class="arr"></i></a>
+      </div>
     </div>
     <div class="price-grid">
-      <article class="price-card featured reveal"><span class="ribbon">Start here</span><h3>Free English trial</h3><div class="amt"><b>&#3647;0</b><span>1 English lesson</span></div><ul class="check"><li>1 live 1-on-1 English lesson</li><li>Meet your tutor</li><li>Find the right level for you</li></ul><a class="btn btn-primary" href="#contact">Book Free English Trial <i class="arr"></i></a></article>
-      <article class="price-card reveal"><h3>8 English lessons</h3><div class="amt"><b>&#3647;3,690</b><span>THB</span></div><ul class="check"><li>Live 1-on-1 English lessons, 1 hour each</li><li>Personalized lessons</li><li>Speaking practice</li><li>Feedback and support</li><li>Homework and review when needed</li></ul><a class="btn btn-outline" href="#contact">Book 8 English Lessons</a></article>
-      <article class="price-card reveal"><h3>16 English lessons</h3><div class="amt"><b>&#3647;7,380</b><span>THB</span></div><ul class="check"><li>Live 1-on-1 English lessons, 1 hour each</li><li>Personalized lessons</li><li>Speaking practice</li><li>Feedback and support</li><li>Homework and review when needed</li></ul><a class="btn btn-outline" href="#contact">Book 16 English Lessons</a></article>
+      <article class="price-card featured reveal"><span class="ribbon">Start here</span><h3>Free English trial</h3><div class="amt"><b>&#3647;0</b><span>1 English lesson</span></div><ul class="check"><li>1 live 1-on-1 English lesson (30 or 60 min)</li><li>Meet your tutor &amp; find your level</li><li>Zero sales pressure or commitment after class</li></ul><a class="btn btn-primary" href="/schedule/?mode=signup&amp;course=english">Book Free English Trial <i class="arr"></i></a></article>
+      <article class="price-card reveal"><span class="ribbon popular">Most Popular</span><h3>8 English lessons</h3><div class="amt"><b>&#3647;3,690</b><span>THB</span></div><ul class="check"><li>Live 1-on-1 English lessons, 1 hour each</li><li>Personalized lessons</li><li>Speaking practice</li><li>Feedback and support</li><li>Homework and review when needed</li></ul><a class="btn btn-outline" href="/schedule/?mode=signup&amp;course=english">Book 8 English Lessons</a></article>
+      <article class="price-card reveal"><h3>16 English lessons</h3><div class="amt"><b>&#3647;7,380</b><span>THB</span></div><ul class="check"><li>Live 1-on-1 English lessons, 1 hour each</li><li>Personalized lessons</li><li>Speaking practice</li><li>Feedback and support</li><li>Homework and review when needed</li></ul><a class="btn btn-outline" href="/schedule/?mode=signup&amp;course=english">Book 16 English Lessons</a></article>
     </div>
   </div>
 </section>
@@ -139,14 +159,14 @@
       <a class="contact-card mail reveal" style="--d:.08s" href="mailto:speako.learn@outlook.com?subject=Speako%20-%20English%20course%20enquiry"><span class="c-ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 6 8-6"/></svg></span><span class="c-txt"><b>Email</b><small>speako.learn@outlook.com</small></span><i class="arr"></i></a>
       <a class="contact-card ig reveal" style="--d:.16s" href="https://www.instagram.com/speako.learn/" target="_blank" rel="noopener"><span class="c-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" class="dot"/></svg></span><span class="c-txt"><b>Instagram</b><small>@speako.learn</small></span><i class="arr"></i></a>
     </div>
-    <p class="contact-note reveal">Prefer a form? <a href="index.html#booking">Book a lesson on the home page</a>.</p>
+    <p class="contact-note reveal">Ready to pick a time? <a href="/schedule/?mode=signup&amp;course=english">Sign up free in the booking portal (/schedule)</a>.</p>
   </div>
 </section>
 </main>
 <footer class="footer">
   <div class="container footer-grid">
     <div class="f-brand">
-      <a href="index.html" class="brand light"><img src="assets/images/logo.png" alt="" width="40" height="40"><span>Speako <em>Languages</em></span></a>
+      <a href="index.html" class="brand light"><img src="assets/images/logo.png" alt="" width="38" height="38"><span>Speako <em>Languages</em></span></a>
       <p>Your bridge to better communication. Live 1-on-1 English and Thai tutoring.</p>
     </div>
     <div>
@@ -154,8 +174,8 @@
       <ul><li><a href="index.html#about">About</a></li><li><a href="courses.html">Courses</a></li><li><a href="index.html#how">How it works</a></li><li><a href="index.html#pricing">Pricing</a></li><li><a href="index.html#faq">FAQ</a></li></ul>
     </div>
     <div>
-      <h4>Courses</h4>
-      <ul><li><a href="courses.html">All courses</a></li><li><a href="thai.html">Thai</a></li><li><a href="english.html">English</a></li><li><a href="index.html#booking">Book a Lesson</a></li></ul>
+      <h4>Portal &amp; Courses</h4>
+      <ul><li><a href="/schedule/">Schedule Portal</a></li><li><a href="courses.html">All courses</a></li><li><a href="thai.html">Thai</a></li><li><a href="english.html">English</a></li><li><a href="/schedule/?mode=signup&amp;course=english">Sign Up Free</a></li></ul>
     </div>
     <div>
       <h4>Contact</h4>
@@ -164,8 +184,8 @@
         <li><a href="mailto:speako.learn@outlook.com">speako.learn@outlook.com</a></li>
         <li><a href="https://www.instagram.com/speako.learn/" target="_blank" rel="noopener">Instagram: @speako.learn</a></li><li><a href="https://line.me/ti/p/PwkDtHTxLK" target="_blank" rel="noopener">LINE: scan the QR code</a></li>
       </ul>
-      <a class="line-qr" href="https://line.me/ti/p/PwkDtHTxLK" target="_blank" rel="noopener" aria-label="Add Speako on LINE"><img src="assets/images/line-qr.png" alt="LINE QR code for Speako" width="120" height="120" loading="lazy"><span>Scan to add us on LINE</span></a>
-      <p class="small">100% online, live 1-on-1.</p>
+      <a class="line-qr" href="https://line.me/ti/p/PwkDtHTxLK" target="_blank" rel="noopener" aria-label="Add Speako on LINE"><img src="assets/images/line-qr.png" alt="LINE QR code for Speako" width="88" height="88" loading="lazy"><span>Scan to add us on LINE</span></a>
+      <p style="font-size:14px">100% online, live 1-on-1.</p>
     </div>
   </div>
   <div class="container footer-bottom">
@@ -183,6 +203,6 @@
   <button class="fab-main" type="button" aria-expanded="false" aria-controls="fabMenu" aria-label="Chat with Speako Languages"><svg class="i-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.6c-.5.4-1.300.1-1.300-.6V16h-.0A2.500 2.500 0 0 1 4 13.500z" fill="#fff"/></svg><svg class="i-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>Chat with us</span></button>
 </div>
 
-<script src="js/main.js?v=8"></script>
+<script src="js/main.js?v=20261120h"></script>
 </body>
 </html>

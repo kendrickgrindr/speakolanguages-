@@ -1,0 +1,7 @@
+src/
+migrations/
+.git/
+.gitignore
+.assetsignore
+README.md
+.DS_Store
