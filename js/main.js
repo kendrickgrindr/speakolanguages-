@@ -118,13 +118,7 @@
      ========================================================================== */
 
   const heroRoot = $('.hero') || $('.page-hero');
-  const heroOrbitStage = $('#heroOrbitStage');
-
-  if (heroRoot) {
-    requestAnimationFrame(() => {
-      heroRoot.classList.add('hero-ready');
-    });
-  }
+  let heroVisible = true;
 
   const markRevealed = el => {
     if (!el || el.classList.contains('in')) return;
@@ -165,32 +159,6 @@
         }
       }
     });
-  }
-
-  /* Interactive Gravitational Hero Pointer Parallax (Pointer-Fine Desktop Only) */
-  let heroVisible = true;
-  if (heroRoot && heroOrbitStage && !reduceMotion && canHover.matches) {
-    let pRaf = 0;
-    let targetX = 0, targetY = 0;
-    heroRoot.addEventListener('pointermove', e => {
-      if (!heroVisible || document.hidden) return;
-      const nx = (e.clientX / window.innerWidth) - 0.5;
-      const ny = (e.clientY / window.innerHeight) - 0.5;
-      targetX = nx * 24;
-      targetY = ny * 18;
-      if (!pRaf) {
-        pRaf = requestAnimationFrame(() => {
-          pRaf = 0;
-          heroOrbitStage.style.setProperty('--px', `${targetX.toFixed(1)}px`);
-          heroOrbitStage.style.setProperty('--py', `${targetY.toFixed(1)}px`);
-        });
-      }
-    }, { passive: true });
-
-    heroRoot.addEventListener('pointerleave', () => {
-      heroOrbitStage.style.setProperty('--px', '0px');
-      heroOrbitStage.style.setProperty('--py', '0px');
-    }, { passive: true });
   }
 
   /* ==========================================================================
@@ -273,7 +241,6 @@
   if ('IntersectionObserver' in window && heroRoot) {
     const heroIo = new IntersectionObserver(entries => {
       heroVisible = entries[0] ? entries[0].isIntersecting : true;
-      if (heroOrbitStage) heroOrbitStage.classList.toggle('is-paused', !heroVisible);
       syncSlotLoop();
     }, { threshold: 0 });
     heroIo.observe(heroRoot);

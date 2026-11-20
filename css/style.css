@@ -153,156 +153,24 @@ h1,h2,h3,h4{font-family:var(--h);color:var(--navy);line-height:1.14;letter-spaci
 .burger[aria-expanded="true"] span:first-child{transform:rotate(45deg)}
 .burger[aria-expanded="true"] span:last-child{transform:rotate(-45deg)}
 
-/* ---------- Hero & Dimensional Floating Orbit Stage ---------- */
+/* ---------- Hero ---------- */
 .hero{
-  position:relative;min-height:80vh;padding:134px 0 48px;overflow:hidden;
+  position:relative;min-height:78vh;padding:134px 0 44px;overflow:hidden;
   display:flex;flex-direction:column;justify-content:center;
 }
 .hero-inner{position:relative;z-index:2;text-align:center;max-width:760px;margin:auto}
 
-.hero-orbit-stage{
-  position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;
-  --px:0px;--py:0px;
-}
-.hero-orbit-svg{
-  position:absolute;inset:0;width:100%;height:100%;
-  transform:translate3d(calc(var(--px) * -0.35),calc(var(--py) * -0.35),0);
-  transition:transform 180ms linear;
-}
-.orbit-ring{
-  fill:none;stroke:rgba(11,42,91,.075);stroke-width:1.25;stroke-dasharray:6 8;
-  transform-origin:640px 310px;
-  animation:orbitSpin 64s linear infinite;
-}
-.orbit-ring.r2{
-  stroke:rgba(15,166,163,.11);stroke-dasharray:4 10;
-  animation-direction:reverse;animation-duration:48s;
-}
-.orbit-wave-path{
-  fill:none;stroke-width:2;stroke-linecap:round;
-}
-.orbit-node{fill:var(--teal);opacity:.45}
-.orbit-node.n2,.orbit-node.n3{fill:var(--coral);opacity:.45}
-
-@keyframes orbitSpin{
-  from{transform:rotate(0deg)}
-  to{transform:rotate(360deg)}
-}
-
-/* Floating Acoustic & Dialogue Orbit Cards */
-.orbit-card{
-  position:absolute;width:212px;padding:13px 15px;border-radius:20px;
-  background:rgba(255,255,255,.94);border:1px solid rgba(255,255,255,.98);
-  box-shadow:inset 0 1px 0 #fff,0 18px 38px -16px rgba(7,25,54,.18);
-  text-align:left;
-  opacity:0;
-  transition:opacity 650ms var(--ease-out) 260ms;
-}
-html.js .hero.hero-ready .orbit-card,
-html:not(.js) .orbit-card{opacity:1}
-
-.orbit-left{
-  left:clamp(14px,calc(50% - 624px),82px);top:164px;
-  animation:floatCardLeft 7.5s ease-in-out infinite;
-}
-.orbit-right{
-  right:clamp(14px,calc(50% - 624px),82px);top:198px;
-  animation:floatCardRight 8.2s ease-in-out infinite;
-}
-@keyframes floatCardLeft{
-  0%,100%{transform:translate3d(calc(var(--px) * 0.9),calc(var(--py) * 0.9),0) rotate(-1.5deg)}
-  50%{transform:translate3d(calc(var(--px) * 0.9),calc(var(--py) * 0.9 - 11px),0) rotate(0.8deg)}
-}
-@keyframes floatCardRight{
-  0%,100%{transform:translate3d(calc(var(--px) * -0.85),calc(var(--py) * -0.85),0) rotate(1.6deg)}
-  50%{transform:translate3d(calc(var(--px) * -0.85),calc(var(--py) * -0.85 - 12px),0) rotate(-0.7deg)}
-}
-
-.orbit-tag{
-  display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;
-  text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px;
-}
-.orbit-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
-.orbit-dot.teal{background:var(--teal)}
-.orbit-dot.coral{background:var(--coral)}
-.orbit-script{
-  font-family:'Noto Sans Thai',var(--h);font-size:15.5px;font-weight:800;color:var(--navy);
-  line-height:1.25;display:flex;align-items:baseline;justify-content:space-between;gap:6px;
-}
-.orbit-script span{font-family:var(--b);font-size:11.5px;font-weight:600;color:var(--teal-d)}
-.orbit-rom{font-size:11.5px;font-weight:600;color:var(--teal-d);margin-top:2px}
-.orbit-mini-wave{width:100%;height:28px;margin:6px 0 2px;overflow:visible}
-.orbit-mini-path{
-  fill:none;stroke:var(--teal);stroke-width:2.5;stroke-linecap:round;
-  stroke-dasharray:160;stroke-dashoffset:0;
-  animation:miniWavePulse 4.8s ease-in-out infinite;
-}
-.orbit-mini-dot{
-  fill:var(--coral);
-  animation:miniDotBob 4.8s ease-in-out infinite;
-}
-@keyframes miniWavePulse{
-  0%,100%{transform:scaleY(1)}
-  50%{transform:scaleY(0.78)}
-}
-@keyframes miniDotBob{
-  0%,100%{transform:translate3d(0,0,0)}
-  50%{transform:translate3d(-3px,3px,0)}
-}
-.orbit-sub{font-size:11px;font-weight:600;color:var(--muted);margin-top:3px}
-
-/* Acoustic 4-bar Equalizer inside Orbit Card & Phrase Cards */
-.orbit-eq,.phrase-wave{
+/* Acoustic 4-bar Equalizer inside Phrase Cards */
+.phrase-wave{
   display:inline-flex;align-items:flex-end;gap:2.5px;height:12px;margin-left:auto;
 }
-.orbit-eq i,.phrase-wave i{
+.phrase-wave i{
   display:block;width:2.5px;border-radius:2px;background:var(--teal);
   height:10px;transform:scaleY(0.35);transform-origin:bottom center;
 }
-.orbit-eq i{
-  background:var(--coral);
-  animation:eqBar 1.2s ease-in-out infinite;
-}
-.orbit-eq i:nth-child(2){animation-delay:.18s}
-.orbit-eq i:nth-child(3){animation-delay:.36s}
-.orbit-eq i:nth-child(4){animation-delay:.54s}
 @keyframes eqBar{
   0%,100%{transform:scaleY(0.32)}
   50%{transform:scaleY(1)}
-}
-
-/* Floating Gravitational Pills */
-.orbit-pill{
-  position:absolute;padding:7px 13px;border-radius:var(--r-pill);
-  background:rgba(255,255,255,.9);border:1px solid rgba(11,42,91,.1);
-  box-shadow:0 10px 24px -12px rgba(7,25,54,.18);
-  font-size:12px;font-weight:700;color:var(--navy);white-space:nowrap;
-  opacity:0;transition:opacity 650ms var(--ease-out) 420ms;
-}
-html.js .hero.hero-ready .orbit-pill,
-html:not(.js) .orbit-pill{opacity:.92}
-.orbit-pill.p1{left:clamp(36px,calc(50% - 540px),160px);bottom:118px;animation:floatPill1 6.8s ease-in-out infinite}
-.orbit-pill.p2{right:clamp(36px,calc(50% - 540px),160px);bottom:126px;animation:floatPill2 7.4s ease-in-out infinite}
-.orbit-pill.p3{left:clamp(60px,calc(50% - 480px),210px);top:108px;animation:floatPill2 8.1s ease-in-out infinite}
-.orbit-pill.p4{right:clamp(60px,calc(50% - 480px),210px);top:114px;animation:floatPill1 7.1s ease-in-out infinite}
-
-@keyframes floatPill1{
-  0%,100%{transform:translate3d(calc(var(--px) * 0.5),calc(var(--py) * 0.5),0)}
-  50%{transform:translate3d(calc(var(--px) * 0.5 + 4px),calc(var(--py) * 0.5 - 8px),0)}
-}
-@keyframes floatPill2{
-  0%,100%{transform:translate3d(calc(var(--px) * -0.55),calc(var(--py) * -0.55),0)}
-  50%{transform:translate3d(calc(var(--px) * -0.55 - 4px),calc(var(--py) * -0.55 - 9px),0)}
-}
-
-/* Pause all hero ambient keyframes when scrolled out of viewport */
-.hero-orbit-stage.is-paused *,
-.hero-orbit-stage.is-paused{
-  animation-play-state:paused!important;
-}
-
-@media (max-width:1220px){
-  .orbit-card,.orbit-pill{display:none}
 }
 
 .pill-badge{display:inline-flex;align-items:center;gap:9px;padding:8px 17px;border-radius:var(--r-pill);background:rgba(255,255,255,.96);border:1px solid var(--line);font-size:13.5px;font-weight:700;color:var(--navy);box-shadow:0 8px 20px -14px rgba(11,42,91,.32)}
