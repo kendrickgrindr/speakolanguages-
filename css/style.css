@@ -1290,46 +1290,89 @@ html.js .story-grid.in .story-card.is-ready{transition-delay:0ms}
   .portal-shortcut{padding:14px}
   .journey-nodes{font-size:10px}
   .journey-nodes span{padding:4px 8px}
-  .speako-buddy{left:12px;bottom:14px}
-  .speako-buddy-btn{width:64px;height:64px}
-  .speako-buddy-bubble{max-width:176px;font-size:12px;margin-bottom:24px}
+  .speako-buddy{left:12px;bottom:14px;width:68px;height:68px}
+  .speako-buddy-bubble{max-width:176px;font-size:12px;bottom:24px}
   .speako-peeker{top:42%;right:-54px}
   .speako-peeker.peek{right:-32px}
   .speako-peeker img{width:56px;height:56px}
 }
-/* ---------- Floating Corner Mascot Buddy & Easter Eggs ---------- */
+/* ---------- Floating Corner Mascot Buddy, Drag Pickup & Easter Eggs ---------- */
+body.speako-mascot-dragging,
+body.speako-mascot-dragging *{
+  cursor:grabbing!important;
+  user-select:none!important;
+  -webkit-user-select:none!important;
+}
 .speako-buddy{
   position:fixed;left:18px;bottom:18px;z-index:74;
-  display:flex;align-items:flex-end;gap:8px;pointer-events:none;
+  width:82px;height:82px;pointer-events:none;
 }
+.speako-buddy.snapping{
+  transition:left 160ms cubic-bezier(.22,1,.36,1),top 160ms cubic-bezier(.22,1,.36,1);
+}
+.speako-buddy.dragging{z-index:130}
 .speako-buddy-btn{
-  pointer-events:auto;position:relative;width:82px;height:82px;
-  padding:0;border:0;background:transparent;cursor:pointer;
-  transition:transform 320ms var(--ease-spring);
+  pointer-events:auto;position:relative;width:100%;height:100%;
+  padding:0;border:0;background:transparent;cursor:grab;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  transition:transform 280ms var(--ease-spring);
   animation:speakoBob 4.2s ease-in-out infinite;
 }
 .speako-buddy-btn:hover{transform:translateY(-4px) scale(1.06)}
-.speako-buddy-btn:active{transform:scale(0.92)}
+.speako-buddy-btn:active{transform:scale(0.95)}
+.speako-buddy-btn.picked-up,
+.speako-buddy-btn.picked-up:hover,
+.speako-buddy-btn.picked-up:active{
+  cursor:grabbing;
+  animation:none;
+  transform-origin:68% 16%;
+  transform:translateY(-4px) scale(1.12) rotate(var(--dangle-deg,0deg));
+  transition:transform 95ms ease-out;
+}
+.speako-buddy-btn.landing{
+  animation:speakoLand 420ms var(--ease-spring) 1;
+}
 .speako-buddy-btn img{
   position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  pointer-events:none;-webkit-user-drag:none;
   opacity:0;transform:scale(0.92);
   filter:drop-shadow(0 8px 16px rgba(11,42,91,.22));
-  transition:opacity 280ms ease,transform 320ms var(--ease-spring);
+  transition:opacity 220ms ease,transform 280ms var(--ease-spring),filter 220ms ease;
 }
 .speako-buddy-btn img.on{opacity:1;transform:scale(1)}
+.speako-buddy-btn.picked-up img.on{
+  filter:drop-shadow(0 18px 22px rgba(11,42,91,.32));
+}
 @keyframes speakoBob{
   0%,100%{transform:translateY(0) rotate(-1.5deg)}
   50%{transform:translateY(-6px) rotate(1.5deg)}
 }
+@keyframes speakoLand{
+  0%{transform:translateY(-8px) scale(1.08)}
+  45%{transform:translateY(3px) scale(1.08,0.9)}
+  100%{transform:translateY(0) scale(1)}
+}
 .speako-buddy-bubble{
+  position:absolute;left:calc(100% + 10px);bottom:34px;width:max-content;
   background:rgba(255,255,255,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   color:var(--navy);border:1px solid rgba(11,42,91,.1);
   border-radius:16px 16px 16px 4px;padding:9px 13px;
   font-size:13px;font-weight:700;line-height:1.35;
   box-shadow:0 12px 26px -6px rgba(11,42,91,.18);
-  max-width:230px;margin-bottom:34px;
+  max-width:230px;pointer-events:none;
   opacity:0;transform:translateY(6px) scale(.95);
   transition:opacity 280ms ease,transform 320ms var(--ease-spring);
+}
+.speako-buddy.bubble-left .speako-buddy-bubble{
+  left:auto;right:calc(100% + 10px);
+  border-radius:16px 16px 4px 16px;
+}
+.speako-buddy.bubble-below .speako-buddy-bubble{
+  bottom:auto;top:calc(100% + 6px);
+  border-radius:4px 16px 16px 16px;
+}
+.speako-buddy.bubble-left.bubble-below .speako-buddy-bubble{
+  border-radius:16px 4px 16px 16px;
 }
 .speako-buddy-bubble.show{opacity:1;transform:none}
 .speako-buddy-bubble small{display:block;font-weight:500;color:var(--muted);font-size:11.5px;margin-top:2px}

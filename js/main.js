@@ -966,6 +966,7 @@
       determined: BASE + '19_determined.png',
       relaxed: BASE + '20_relaxed_calm.png',
       writing: BASE + '24_writing_pencil.png',
+      picked_up: BASE + '36_picked_up.png',
     };
     const isEngPage = /english\.html$/i.test(location.pathname);
     const QUOTES = isEngPage
@@ -1018,17 +1019,19 @@
     const initPose = hr >= 22 || hr < 6 ? 'sleepy' : 'happy';
     const poseKeys = Object.keys(POSES);
     buddy.innerHTML =
-      '<button type="button" class="speako-buddy-btn" aria-label="Speako Mascot Tip">' +
-      poseKeys.map((k) => '<img src="' + POSES[k] + '" data-pose="' + k + '" class="' + (k === initPose ? 'on' : '') + '" alt="Speako mascot ' + k + '" loading="lazy">').join('') +
-      '</button><div class="speako-buddy-bubble" aria-live="polite"><span>สวัสดีครับ!</span><small>Tap me for a tip</small></div>';
+      '<button type="button" class="speako-buddy-btn" aria-label="Speako Mascot — tap for a tip, or hold and drag anywhere">' +
+      poseKeys.map((k) => '<img src="' + POSES[k] + '" data-pose="' + k + '" class="' + (k === initPose ? 'on' : '') + '" alt="Speako mascot ' + k + '" draggable="false" loading="lazy">').join('') +
+      '</button><div class="speako-buddy-bubble" aria-live="polite"><span>สวัสดีครับ!</span><small>Tap for a tip · Hold to drag</small></div>';
     document.body.appendChild(buddy);
 
     const btn = $('.speako-buddy-btn', buddy);
     const bubble = $('.speako-buddy-bubble', buddy);
     const imgs = $$('img', btn);
     let idx = 0, bubbleTimer = null, tapCount = 0, tapReset = null;
+    let isPickedUp = false;
 
     const setMood = (pose, th, en) => {
+      if (isPickedUp && pose !== 'picked_up') return;
       let hit = false;
       imgs.forEach((im) => {
         const on = im.dataset.pose === pose;
@@ -1045,12 +1048,14 @@
     };
 
     window.speakoMascotReact = (pose, th, en) => {
+      if (isPickedUp) return;
       const r = btn.getBoundingClientRect();
       sparks(r.left + r.width / 2, r.top + r.height / 2, 14);
       setMood(pose, th, en);
     };
 
     const cycle = (show) => {
+      if (isPickedUp) return;
       if (show) {
         tapCount += 1;
         clearTimeout(tapReset);
@@ -1074,9 +1079,157 @@
       else setMood(q.pose);
     };
 
-    btn.addEventListener('click', () => cycle(true));
+    // Click-and-hold cat-like pickup + drag anywhere across the page
+    const SCRUFF_X = 0.68, SCRUFF_Y = 0.16;
+    let activePid = null, startX = 0, startY = 0, lastX = 0;
+    let holdTimer = null, snapTimer = null, swingTimer = null, landTimer = null;
+    let hasMoved = false, suppressClick = false, totalShake = 0;
+
+    const clampPos = (left, top, w, h) => ({
+      left: Math.max(6, Math.min(window.innerWidth - w - 6, left)),
+      top: Math.max(6, Math.min(window.innerHeight - h - 6, top)),
+    });
+
+    const syncBubbleSide = (left, top, w) => {
+      buddy.classList.toggle('bubble-left', left + w / 2 > window.innerWidth * 0.54);
+      buddy.classList.toggle('bubble-below', top < 88);
+    };
+
+    const enterPickedUp = (cx, cy) => {
+      if (isPickedUp) return;
+      isPickedUp = true;
+      hasMoved = true;
+      suppressClick = true;
+      totalShake = 0;
+      clearTimeout(landTimer);
+      btn.classList.remove('landing');
+
+      const rect = buddy.getBoundingClientRect();
+      buddy.style.bottom = 'auto';
+      buddy.style.right = 'auto';
+      buddy.style.left = rect.left + 'px';
+      buddy.style.top = rect.top + 'px';
+
+      buddy.classList.add('snapping', 'dragging');
+      btn.classList.add('picked-up');
+      btn.style.setProperty('--dangle-deg', '0deg');
+      document.body.classList.add('speako-mascot-dragging');
+      setMood('picked_up', 'อ๊ะ! จับผมขึ้นแล้ว!', 'Hanging like a kitten — drop me anywhere!');
+
+      const pos = clampPos(cx - rect.width * SCRUFF_X, cy - rect.height * SCRUFF_Y, rect.width, rect.height);
+      lastX = cx;
+      requestAnimationFrame(() => {
+        if (!isPickedUp) return;
+        buddy.style.left = pos.left + 'px';
+        buddy.style.top = pos.top + 'px';
+        syncBubbleSide(pos.left, pos.top, rect.width);
+      });
+      clearTimeout(snapTimer);
+      snapTimer = setTimeout(() => buddy.classList.remove('snapping'), 170);
+    };
+
+    btn.addEventListener('dragstart', (e) => e.preventDefault());
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      activePid = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      lastX = e.clientX;
+      hasMoved = false;
+      suppressClick = false;
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => enterPickedUp(startX, startY), 150);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== activePid) return;
+      if (!isPickedUp) {
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 5) {
+          clearTimeout(holdTimer);
+          enterPickedUp(e.clientX, e.clientY);
+        }
+        return;
+      }
+      buddy.classList.remove('snapping');
+      const rect = buddy.getBoundingClientRect();
+      const pos = clampPos(e.clientX - rect.width * SCRUFF_X, e.clientY - rect.height * SCRUFF_Y, rect.width, rect.height);
+      const vx = e.clientX - lastX;
+      lastX = e.clientX;
+      totalShake += Math.abs(vx);
+
+      buddy.style.left = pos.left + 'px';
+      buddy.style.top = pos.top + 'px';
+      syncBubbleSide(pos.left, pos.top, rect.width);
+
+      const deg = reduceMotion ? 0 : Math.max(-20, Math.min(20, vx * 1.15));
+      btn.style.setProperty('--dangle-deg', deg.toFixed(1) + 'deg');
+      clearTimeout(swingTimer);
+      swingTimer = setTimeout(() => {
+        if (isPickedUp) btn.style.setProperty('--dangle-deg', '0deg');
+      }, 95);
+    });
+
+    const releasePickup = (e) => {
+      if (e.pointerId !== activePid) return;
+      clearTimeout(holdTimer);
+      clearTimeout(snapTimer);
+      clearTimeout(swingTimer);
+      const wasPicked = isPickedUp;
+      isPickedUp = false;
+      activePid = null;
+      try { btn.releasePointerCapture(e.pointerId); } catch (_) {}
+      document.body.classList.remove('speako-mascot-dragging');
+      buddy.classList.remove('dragging', 'snapping');
+      btn.classList.remove('picked-up');
+      btn.style.removeProperty('--dangle-deg');
+
+      if (wasPicked) {
+        const rect = buddy.getBoundingClientRect();
+        const pos = clampPos(rect.left, rect.top, rect.width, rect.height);
+        buddy.style.left = pos.left + 'px';
+        buddy.style.top = pos.top + 'px';
+        syncBubbleSide(pos.left, pos.top, rect.width);
+
+        btn.classList.remove('landing');
+        void btn.offsetWidth;
+        btn.classList.add('landing');
+        clearTimeout(landTimer);
+        landTimer = setTimeout(() => btn.classList.remove('landing'), 450);
+
+        if (totalShake > 280) {
+          sparks(pos.left + rect.width / 2, pos.top + rect.height / 2, 12);
+          setMood('surprised', 'มึนตึ้บเลย! (muen tûep loei!)', 'Whoa, gentle! That was a wild ride!');
+        } else {
+          setMood('happy', 'วางตรงนี้เลย! (waang trong níi loei!)', 'Cozy spot! Hold & drag me anywhere!');
+        }
+        setTimeout(() => { suppressClick = false; }, 160);
+      } else if (!hasMoved) {
+        suppressClick = true;
+        cycle(true);
+        setTimeout(() => { suppressClick = false; }, 160);
+      }
+    };
+
+    window.addEventListener('pointerup', releasePickup);
+    window.addEventListener('pointercancel', releasePickup);
+    window.addEventListener('resize', () => {
+      if (!buddy.style.left) return;
+      const rect = buddy.getBoundingClientRect();
+      const pos = clampPos(rect.left, rect.top, rect.width, rect.height);
+      buddy.style.left = pos.left + 'px';
+      buddy.style.top = pos.top + 'px';
+      syncBubbleSide(pos.left, pos.top, rect.width);
+    });
+
+    btn.addEventListener('click', (e) => {
+      if (suppressClick || isPickedUp || e.detail !== 0) return;
+      cycle(true);
+    });
     setTimeout(() => cycle(false), 3200);
-    setInterval(() => { if (!document.hidden) cycle(false); }, 14000);
+    setInterval(() => { if (!document.hidden && !isPickedUp) cycle(false); }, 14000);
 
     // Right-edge Peek-a-Boo Easter Egg
     const peeker = document.createElement('button');
