@@ -1290,6 +1290,85 @@ html.js .story-grid.in .story-card.is-ready{transition-delay:0ms}
   .portal-shortcut{padding:14px}
   .journey-nodes{font-size:10px}
   .journey-nodes span{padding:4px 8px}
+  .speako-buddy{left:12px;bottom:14px}
+  .speako-buddy-btn{width:64px;height:64px}
+  .speako-buddy-bubble{max-width:176px;font-size:12px;margin-bottom:24px}
+  .speako-peeker{top:42%;right:-54px}
+  .speako-peeker.peek{right:-32px}
+  .speako-peeker img{width:56px;height:56px}
+}
+/* ---------- Floating Corner Mascot Buddy & Easter Eggs ---------- */
+.speako-buddy{
+  position:fixed;left:18px;bottom:18px;z-index:74;
+  display:flex;align-items:flex-end;gap:8px;pointer-events:none;
+}
+.speako-buddy-btn{
+  pointer-events:auto;position:relative;width:82px;height:82px;
+  padding:0;border:0;background:transparent;cursor:pointer;
+  transition:transform 320ms var(--ease-spring);
+  animation:speakoBob 4.2s ease-in-out infinite;
+}
+.speako-buddy-btn:hover{transform:translateY(-4px) scale(1.06)}
+.speako-buddy-btn:active{transform:scale(0.92)}
+.speako-buddy-btn img{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  opacity:0;transform:scale(0.92);
+  filter:drop-shadow(0 8px 16px rgba(11,42,91,.22));
+  transition:opacity 280ms ease,transform 320ms var(--ease-spring);
+}
+.speako-buddy-btn img.on{opacity:1;transform:scale(1)}
+@keyframes speakoBob{
+  0%,100%{transform:translateY(0) rotate(-1.5deg)}
+  50%{transform:translateY(-6px) rotate(1.5deg)}
+}
+.speako-buddy-bubble{
+  background:rgba(255,255,255,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  color:var(--navy);border:1px solid rgba(11,42,91,.1);
+  border-radius:16px 16px 16px 4px;padding:9px 13px;
+  font-size:13px;font-weight:700;line-height:1.35;
+  box-shadow:0 12px 26px -6px rgba(11,42,91,.18);
+  max-width:230px;margin-bottom:34px;
+  opacity:0;transform:translateY(6px) scale(.95);
+  transition:opacity 280ms ease,transform 320ms var(--ease-spring);
+}
+.speako-buddy-bubble.show{opacity:1;transform:none}
+.speako-buddy-bubble small{display:block;font-weight:500;color:var(--muted);font-size:11.5px;margin-top:2px}
+
+.speako-peeker{
+  position:fixed;right:-52px;top:52%;z-index:73;
+  display:flex;align-items:center;gap:8px;
+  background:transparent;border:0;padding:0;cursor:pointer;
+  transition:right 420ms var(--ease-spring),transform 320ms var(--ease-spring);
+}
+.speako-peeker.peek{right:-26px}
+.speako-peeker:hover,.speako-peeker.found{right:8px}
+.speako-peeker img{
+  width:70px;height:70px;object-fit:contain;transform:rotate(-16deg);
+  filter:drop-shadow(0 6px 14px rgba(11,42,91,.2));
+  transition:transform 320ms var(--ease-spring);
+}
+.speako-peeker:hover img,.speako-peeker.found img{transform:rotate(0deg) scale(1.06)}
+.speako-peeker-tip{
+  background:rgba(255,255,255,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  color:var(--navy);border:1px solid rgba(11,42,91,.1);
+  border-radius:14px 14px 4px 14px;padding:8px 12px;
+  font-size:12.5px;font-weight:700;line-height:1.35;text-align:left;
+  box-shadow:0 10px 24px -6px rgba(11,42,91,.18);
+  max-width:200px;opacity:0;pointer-events:none;
+  transform:translateX(8px) scale(.94);
+  transition:opacity 250ms ease,transform 300ms var(--ease-spring);
+}
+.speako-peeker.found .speako-peeker-tip{opacity:1;transform:none}
+.speako-peeker-tip small{display:block;font-weight:500;color:var(--muted);font-size:11px;margin-top:2px}
+
+.speako-spark{
+  position:fixed;width:9px;height:9px;border-radius:3px;
+  pointer-events:none;z-index:120;
+  animation:speakoSparkFly .85s cubic-bezier(.16,1,.3,1) forwards;
+}
+@keyframes speakoSparkFly{
+  0%{opacity:1;transform:translate(0,0) scale(.7) rotate(0deg)}
+  100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.15) rotate(220deg)}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto!important}

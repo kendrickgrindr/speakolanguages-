@@ -903,6 +903,9 @@
       $('#sendMail').href = mailHref;
       body.hidden = true; thanks.hidden = false; note.textContent = '';
       thanks.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); thanks.focus({ preventScroll: true });
+      if (typeof window.speakoMascotReact === 'function') {
+        window.speakoMascotReact('excited', 'เย้! ได้รับแล้วครับ! (Yêe!)', 'Got your request — Kendrick will reply soon!');
+      }
       if (!live) window.open(mailHref, '_self');
     });
     $('#again').addEventListener('click', () => { form.reset(); thanks.hidden = true; body.hidden = false; if (date) date.min = new Date().toISOString().split('T')[0]; });
@@ -939,4 +942,207 @@
 
   const y = $('#year');
   if (y) y.textContent = new Date().getFullYear();
+
+  /* 5K. Floating Corner Mascot Buddy & Interactive Easter Eggs */
+  (function initSiteMascot() {
+    const BASE = '/schedule/mascot/cartoon/transparent/';
+    const POSES = {
+      happy: BASE + '01_very_happy.png',
+      curious: BASE + '02_curious.png',
+      excited: BASE + '03_excited.png',
+      laughing: BASE + '04_laughing.png',
+      surprised: BASE + '05_surprised.png',
+      confused: BASE + '06_confused.png',
+      thinking: BASE + '07_thinking.png',
+      sad: BASE + '08_sad.png',
+      angry: BASE + '10_angry.png',
+      sleepy: BASE + '11_sleepy.png',
+      embarrassed: BASE + '12_embarrassed.png',
+      proud: BASE + '13_proud.png',
+      shy: BASE + '14_shy.png',
+      scared: BASE + '16_scared.png',
+      bored: BASE + '17_bored.png',
+      winking: BASE + '18_winking.png',
+      determined: BASE + '19_determined.png',
+      relaxed: BASE + '20_relaxed_calm.png',
+      writing: BASE + '24_writing_pencil.png',
+    };
+    const isEngPage = /english\.html$/i.test(location.pathname);
+    const QUOTES = isEngPage
+      ? [
+          { pose: 'happy', th: 'Hi there! Ready to speak?', en: 'Tap me for a quick English tip!' },
+          { pose: 'winking', th: 'Practice beats perfection!', en: 'Speak from minute one in 1-on-1 lessons.' },
+          { pose: 'proud', th: 'You sound natural already!', en: 'Real conversations, zero textbook drills.' },
+          { pose: 'writing', th: 'Free trial + bonus notes!', en: 'Book your 1st live session anytime.' },
+          { pose: 'determined', th: 'Let’s boost your fluency!', en: 'Clear pronunciation & daily confidence.' },
+        ]
+      : [
+          { pose: 'happy', th: 'สวัสดีครับ! (sà-wàt-dii khráp)', en: 'Tap me for a quick Thai tip!' },
+          { pose: 'winking', th: 'ไม่เป็นไร (mâi bpen rai)', en: 'No worries — learn Thai at your pace!' },
+          { pose: 'laughing', th: 'สนุกมาก! (sà-nùk mâak!)', en: 'Learning Thai should feel fun!' },
+          { pose: 'proud', th: 'เก่งมาก! (gèng mâak!)', en: 'Your first free 1-on-1 trial is waiting!' },
+          { pose: 'writing', th: 'จดไว้เลย! (jòt wái loei!)', en: 'Try the 5-tone lab right on this page!' },
+          { pose: 'curious', th: 'พร้อมไหม? (phróm mǎi?)', en: 'Want to order Thai food like a local?' },
+        ];
+    const SECRETS = [
+      { pose: 'surprised', th: 'อ๊ะ! เจอผมแล้ว! (á! joe phǒm láew!)', en: 'Whoa — you found the hidden Speako mascot!' },
+      { pose: 'shy', th: 'แอบดูอยู่นะ (àep duu yùu ná)', en: 'Shh… secret study buddy cheering you on!' },
+      { pose: 'confused', th: 'งงมั้ย? (ngong mái?)', en: 'Confused by Thai tones? Kendrick makes them click!' },
+      { pose: 'scared', th: 'แฮ่! ตกใจไหม? (hâe! tòk-jai mǎi?)', en: 'Boo! Surprise vocab check!' },
+      { pose: 'bored', th: 'เบื่อไหม? (bùea mǎi?)', en: 'Bored? Try saying "sà-baai dii mǎi?" out loud!' },
+      { pose: 'laughing', th: '555 (hâa hâa hâa!)', en: 'Fun fact: "5" is "hâa" in Thai, so 555 = LOL!' },
+    ];
+
+    const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const sparks = (x, y, n = 12) => {
+      if (reduceMotion) return;
+      const colors = ['#3F8A91', '#F48C3E', '#F7C948', '#0B2A5B'];
+      for (let i = 0; i < n; i++) {
+        const s = document.createElement('span');
+        s.className = 'speako-spark';
+        const a = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.4;
+        const d = 34 + Math.random() * 44;
+        s.style.left = x + 'px';
+        s.style.top = y + 'px';
+        s.style.background = colors[i % colors.length];
+        s.style.setProperty('--dx', Math.round(Math.cos(a) * d) + 'px');
+        s.style.setProperty('--dy', Math.round(Math.sin(a) * d - 16) + 'px');
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 900);
+      }
+    };
+
+    const buddy = document.createElement('div');
+    buddy.className = 'speako-buddy';
+    const hr = new Date().getHours();
+    const initPose = hr >= 22 || hr < 6 ? 'sleepy' : 'happy';
+    const poseKeys = Object.keys(POSES);
+    buddy.innerHTML =
+      '<button type="button" class="speako-buddy-btn" aria-label="Speako Mascot Tip">' +
+      poseKeys.map((k) => '<img src="' + POSES[k] + '" data-pose="' + k + '" class="' + (k === initPose ? 'on' : '') + '" alt="Speako mascot ' + k + '" loading="lazy">').join('') +
+      '</button><div class="speako-buddy-bubble" aria-live="polite"><span>สวัสดีครับ!</span><small>Tap me for a tip</small></div>';
+    document.body.appendChild(buddy);
+
+    const btn = $('.speako-buddy-btn', buddy);
+    const bubble = $('.speako-buddy-bubble', buddy);
+    const imgs = $$('img', btn);
+    let idx = 0, bubbleTimer = null, tapCount = 0, tapReset = null;
+
+    const setMood = (pose, th, en) => {
+      let hit = false;
+      imgs.forEach((im) => {
+        const on = im.dataset.pose === pose;
+        if (on) hit = true;
+        im.classList.toggle('on', on);
+      });
+      if (!hit && imgs[0]) imgs[0].classList.add('on');
+      if (th || en) {
+        bubble.innerHTML = '<span>' + escHtml(th) + '</span><small>' + escHtml(en) + '</small>';
+        bubble.classList.add('show');
+        clearTimeout(bubbleTimer);
+        bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 4800);
+      }
+    };
+
+    window.speakoMascotReact = (pose, th, en) => {
+      const r = btn.getBoundingClientRect();
+      sparks(r.left + r.width / 2, r.top + r.height / 2, 14);
+      setMood(pose, th, en);
+    };
+
+    const cycle = (show) => {
+      if (show) {
+        tapCount += 1;
+        clearTimeout(tapReset);
+        tapReset = setTimeout(() => { tapCount = 0; }, 3500);
+        const r = btn.getBoundingClientRect();
+        if (tapCount === 5) return setMood('embarrassed', 'เขินนะครับ! (khǒen ná khráp)', 'Hehe, stop poking me — you found my shy side!');
+        if (tapCount === 8) return setMood('angry', 'พอแล้วน้า! (phɔɔ láew náa!)', 'Puffed cheeks! Okay, back to practicing!');
+        if (tapCount >= 10) {
+          tapCount = 0;
+          sparks(r.left + r.width / 2, r.top + r.height / 2, 14);
+          return setMood('laughing', '555 ยอมแล้วครับ! (yɔɔm láew!)', 'You win! Bonus Thai word: 555 = LOL!');
+        }
+      }
+      const late = new Date().getHours() >= 22 || new Date().getHours() < 6;
+      const pool = late
+        ? QUOTES.concat([{ pose: 'sleepy', th: 'ดึกแล้วนะครับ (dùek láew ná khráp)', en: 'Late-night browsing? Rest up for class!' }])
+        : QUOTES;
+      idx = (idx + 1) % pool.length;
+      const q = pool[idx];
+      if (show) setMood(q.pose, q.th, q.en);
+      else setMood(q.pose);
+    };
+
+    btn.addEventListener('click', () => cycle(true));
+    setTimeout(() => cycle(false), 3200);
+    setInterval(() => { if (!document.hidden) cycle(false); }, 14000);
+
+    // Right-edge Peek-a-Boo Easter Egg
+    const peeker = document.createElement('button');
+    peeker.type = 'button';
+    peeker.className = 'speako-peeker';
+    peeker.setAttribute('aria-label', 'Hidden Speako Mascot Easter Egg');
+    peeker.innerHTML =
+      '<span class="speako-peeker-tip"><span>อ๊ะ! เจอผมแล้ว!</span><small>You found the hidden mascot!</small></span>' +
+      '<img src="' + POSES.shy + '" alt="Peeking Speako Mascot" loading="lazy">';
+    document.body.appendChild(peeker);
+
+    const pImg = $('img', peeker);
+    const pTip = $('.speako-peeker-tip', peeker);
+    let pIdx = 0, pHide = null, peeked = false;
+    const showPeek = () => {
+      if (peeker.classList.contains('found')) return;
+      peeker.classList.add('peek');
+      pImg.src = pIdx % 2 === 0 ? POSES.shy : POSES.curious;
+    };
+    window.addEventListener('scroll', () => {
+      if (!peeked && window.scrollY > 360) { peeked = true; showPeek(); }
+    }, { passive: true });
+    setTimeout(showPeek, 16000);
+    peeker.addEventListener('click', () => {
+      const s = SECRETS[pIdx % SECRETS.length];
+      pIdx += 1;
+      pImg.src = POSES[s.pose] || POSES.surprised;
+      pTip.innerHTML = '<span>' + escHtml(s.th) + '</span><small>' + escHtml(s.en) + '</small>';
+      peeker.classList.add('found');
+      const r = peeker.getBoundingClientRect();
+      sparks(r.left + r.width - 34, r.top + r.height / 2, 12);
+      clearTimeout(pHide);
+      pHide = setTimeout(() => {
+        peeker.classList.remove('found');
+        pImg.src = POSES.shy;
+      }, 4600);
+    });
+
+    // Navbar brand logo 5-click Easter egg
+    const brand = $('.brand');
+    if (brand) {
+      let clicks = 0, t = null;
+      brand.addEventListener('click', (e) => {
+        clicks += 1;
+        clearTimeout(t);
+        t = setTimeout(() => { clicks = 0; }, 2200);
+        if (clicks >= 5) {
+          clicks = 0;
+          const s = SECRETS[Math.floor(Math.random() * SECRETS.length)];
+          sparks(e.clientX || 120, e.clientY || 44, 14);
+          setMood(s.pose, s.th, s.en);
+        }
+      });
+    }
+
+    // Secret keyword Easter egg: type "speako" or "sawasdee" outside inputs
+    let buf = '';
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+      if (e.key.length !== 1) return;
+      buf = (buf + e.key.toLowerCase()).slice(-12);
+      if (buf.endsWith('speako') || buf.endsWith('sawasdee')) {
+        buf = '';
+        window.speakoMascotReact('excited', 'สวัสดีครับ! Secret Speako Club!', 'You unlocked the hidden Thai greeting Easter egg!');
+      }
+    });
+  })();
 })();
