@@ -655,6 +655,54 @@
   };
   const fmtQuad = p => `M ${p[0].toFixed(1)} ${p[1].toFixed(1)} Q ${p[2].toFixed(1)} ${p[3].toFixed(1)} ${p[4].toFixed(1)} ${p[5].toFixed(1)}`;
 
+  /* Shared Neural Audio Player (pre-generated Microsoft Neural MP3s, zero Siri/OS speechSynthesis) */
+  const AUDIO_CACHE = Object.create(null);
+  let activeAudio = null;
+  let activeAudioStop = null;
+
+  const stopSiteAudio = () => {
+    if (activeAudio) {
+      try { activeAudio.pause(); activeAudio.currentTime = 0; } catch (_) {}
+      activeAudio = null;
+    }
+    if (activeAudioStop) {
+      const fn = activeAudioStop;
+      activeAudioStop = null;
+      try { fn(); } catch (_) {}
+    }
+  };
+
+  const getCachedAudio = url => {
+    if (!AUDIO_CACHE[url]) {
+      const a = new Audio(url);
+      a.preload = 'auto';
+      AUDIO_CACHE[url] = a;
+    }
+    return AUDIO_CACHE[url];
+  };
+
+  const playSiteAudio = (url, { onEnd } = {}) => {
+    stopSiteAudio();
+    const audio = getCachedAudio(url);
+    activeAudio = audio;
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      audio.onended = null;
+      audio.onerror = null;
+      if (activeAudio === audio) activeAudio = null;
+      if (activeAudioStop === done) activeAudioStop = null;
+      if (onEnd) onEnd();
+    };
+    activeAudioStop = done;
+    try { audio.currentTime = 0; } catch (_) {}
+    audio.onended = done;
+    audio.onerror = done;
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') p.catch(done);
+  };
+
   const toneLab = $('#toneLab');
   if (toneLab) {
     const tPath = $('#toneSvgPath'), tGhost = $('#toneSvgGhost'), tDot = $('#toneSvgDot'), tPulse = $('#toneSvgPulse');
@@ -711,7 +759,17 @@
       }
     };
 
+    const TONE_AUDIO = {
+      mid: 'assets/audio/tone-mid.mp3',
+      low: 'assets/audio/tone-low.mp3',
+      falling: 'assets/audio/tone-falling.mp3',
+      high: 'assets/audio/tone-high.mp3',
+      rising: 'assets/audio/tone-rising.mp3'
+    };
+
     $$('[data-tone]', toneLab).forEach(btn => {
+      const toneUrl = TONE_AUDIO[btn.dataset.tone];
+      if (toneUrl) btn.addEventListener('pointerenter', () => getCachedAudio(toneUrl), { once: true });
       btn.addEventListener('click', () => {
         const cfg = TONE_DATA[btn.dataset.tone];
         if (!cfg) return;
@@ -719,19 +777,17 @@
         animateToneCurve(cfg.pts);
         if (tTitle) tTitle.textContent = cfg.title;
         if (tSub) tSub.textContent = cfg.sub;
-        if ('speechSynthesis' in window) {
-          try {
-            window.speechSynthesis.cancel();
-            const u = new SpeechSynthesisUtterance(cfg.word);
-            u.lang = 'th-TH'; u.rate = 0.85;
-            window.speechSynthesis.speak(u);
-          } catch (_) {}
-        }
+        if (toneUrl) playSiteAudio(toneUrl);
       });
     });
   }
 
   /* 5F. Interactive Thai Phrase Audio Sampler with Live Acoustic Equalizer */
+  const PHRASE_AUDIO = {
+    'สวัสดีครับ': { normal: 'assets/audio/phrase-sawasdee.mp3', slow: 'assets/audio/phrase-sawasdee-slow.mp3' },
+    'ขอเมนูหน่อยครับ': { normal: 'assets/audio/phrase-menu.mp3', slow: 'assets/audio/phrase-menu-slow.mp3' },
+    'เท่าไหร่ครับ': { normal: 'assets/audio/phrase-howmuch.mp3', slow: 'assets/audio/phrase-howmuch-slow.mp3' }
+  };
   let speakTimer = 0;
   const clearSpeakingState = () => {
     if (speakTimer) { clearTimeout(speakTimer); speakTimer = 0; }
@@ -740,25 +796,21 @@
   };
 
   $$('[data-say]').forEach(btn => {
+    const rate = parseFloat(btn.dataset.rate || '1');
+    const entry = PHRASE_AUDIO[btn.dataset.say];
+    const clipUrl = entry ? (rate < 0.85 ? entry.slow : entry.normal) : '';
+    if (clipUrl) btn.addEventListener('pointerenter', () => getCachedAudio(clipUrl), { once: true });
+
     btn.addEventListener('click', () => {
       const card = btn.closest('.phrase-card');
       clearSpeakingState();
       if (card) card.classList.add('is-speaking');
       btn.classList.add('speaking-btn');
-      const rate = parseFloat(btn.dataset.rate || '1');
-      const fallbackMs = rate < 0.85 ? 1850 : 1350;
+      const fallbackMs = rate < 0.85 ? 2600 : 1900;
       speakTimer = setTimeout(clearSpeakingState, fallbackMs);
 
-      if ('speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(btn.dataset.say);
-          u.lang = 'th-TH';
-          u.rate = rate;
-          u.onend = clearSpeakingState;
-          u.onerror = clearSpeakingState;
-          window.speechSynthesis.speak(u);
-        } catch (_) {}
+      if (clipUrl) {
+        playSiteAudio(clipUrl, { onEnd: clearSpeakingState });
       }
     });
   });
@@ -766,20 +818,16 @@
   /* 5G. Bilingual Coaching Style Preview */
   const introBtn = $('#introPreviewBtn'), introBox = $('#introPreviewBox');
   if (introBtn && introBox) {
+    const introUrl = 'assets/audio/intro-bilingual.mp3';
+    introBtn.addEventListener('pointerenter', () => getCachedAudio(introUrl), { once: true });
     introBtn.addEventListener('click', () => {
       const opening = introBox.hidden;
       introBox.hidden = !opening;
       introBtn.textContent = opening ? '⏹ Hide Bilingual Style' : '▶ Hear Bilingual Style';
-      if (opening && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-          const uEn = new SpeechSynthesisUtterance("Hi! I'm Kendrick, native Thai coach. In our free trial I explain Thai tones clearly in English, starting with sawasdee khrap, with zero pressure afterward.");
-          uEn.lang = 'en-US';
-          uEn.rate = 0.98;
-          window.speechSynthesis.speak(uEn);
-        } catch (_) {}
-      } else if (!opening && 'speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (_) {}
+      if (opening) {
+        playSiteAudio(introUrl);
+      } else {
+        stopSiteAudio();
       }
     });
   }
