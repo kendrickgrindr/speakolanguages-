@@ -142,6 +142,42 @@ function pubTeacher(t) {
   return d;
 }
 
+function pubPost(p) {
+  if (!p) return null;
+  let cover = {};
+  let photos = [];
+  let phrases = [];
+  try { cover = JSON.parse(p.cover_json || "{}"); } catch {}
+  try { photos = JSON.parse(p.photos_json || "[]"); } catch {}
+  try { phrases = JSON.parse(p.phrases_json || "[]"); } catch {}
+  return {
+    slug: p.slug,
+    title: p.title,
+    category: p.category,
+    format: p.format || "update",
+    excerpt: p.excerpt || "",
+    authorId: p.author_id || "kendrick",
+    authorName: p.author_name || "Kendrick",
+    authorHandle: p.author_handle || "@kendrick",
+    authorRole: p.author_role || "teacher",
+    authorBadge: p.author_badge || "Lead Teacher",
+    authorAvatar: p.author_avatar || "/schedule/portrait.png",
+    date: p.date_str || "",
+    readTime: p.read_time || "2 min read",
+    featured: Boolean(p.featured),
+    coverMode: p.cover_mode || "gradient",
+    coverPhotoIdx: Number(cover?.coverPhotoIdx || 0),
+    cover,
+    photos,
+    phrases,
+    bodyText: p.body_text || "",
+    body: p.body_html || "",
+    pullQuote: p.pull_quote || "",
+    is_deleted: Number(p.is_deleted || 0),
+    updated_at: p.updated_at || "",
+  };
+}
+
 function escEmailHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -1262,6 +1298,118 @@ async function handleApi(apiPath, method, request, env, ctx) {
     return { ok: true };
   }
 
+  if (method === "GET" && apiPath === "/api/posts") {
+    const postRows = (await db.prepare("SELECT * FROM posts ORDER BY created_at DESC").all()).results || [];
+    const tRows = (await db.prepare("SELECT * FROM teachers ORDER BY id = ? DESC, name").bind(LEAD_TEACHER_ID).all()).results || [];
+    return {
+      posts: postRows.map(pubPost),
+      user: me ? pubUser(me) : null,
+      teachers: tRows.map(pubTeacher),
+    };
+  }
+
+  if (method === "POST" && apiPath === "/api/posts/save") {
+    if (me && me.role !== "teacher" && me.role !== "admin") {
+      throw new ApiError(403, "Only teachers and admins can publish posts.");
+    }
+    const slug = String(data.slug || "").trim().slice(0, 120);
+    const title = String(data.title || "").trim().slice(0, 240);
+    if (!slug || !title) {
+      throw new ApiError(400, "Post slug and title are required.");
+    }
+    const featured = data.featured ? 1 : 0;
+    if (featured) {
+      await db.prepare("UPDATE posts SET featured = 0").run();
+    }
+    const coverObj = data.cover && typeof data.cover === "object" ? { ...data.cover } : {};
+    if (data.coverPhotoIdx !== undefined && data.coverPhotoIdx !== null) {
+      coverObj.coverPhotoIdx = Number(data.coverPhotoIdx || 0);
+    }
+    const photos = Array.isArray(data.photos) ? data.photos : [];
+    const phrases = Array.isArray(data.phrases) ? data.phrases : [];
+    const ts = nowIso();
+    const existing = await db.prepare("SELECT created_at FROM posts WHERE slug = ?").bind(slug).first();
+    const createdAt = existing?.created_at || ts;
+
+    await db
+      .prepare(
+        `INSERT INTO posts (slug, title, category, format, excerpt, author_id, author_name,
+                            author_handle, author_role, author_badge, author_avatar, date_str,
+                            read_time, featured, cover_mode, cover_json, photos_json, phrases_json,
+                            body_text, body_html, pull_quote, is_deleted, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+         ON CONFLICT(slug) DO UPDATE SET
+           title = excluded.title,
+           category = excluded.category,
+           format = excluded.format,
+           excerpt = excluded.excerpt,
+           author_id = excluded.author_id,
+           author_name = excluded.author_name,
+           author_handle = excluded.author_handle,
+           author_role = excluded.author_role,
+           author_badge = excluded.author_badge,
+           author_avatar = excluded.author_avatar,
+           date_str = excluded.date_str,
+           read_time = excluded.read_time,
+           featured = excluded.featured,
+           cover_mode = excluded.cover_mode,
+           cover_json = excluded.cover_json,
+           photos_json = excluded.photos_json,
+           phrases_json = excluded.phrases_json,
+           body_text = excluded.body_text,
+           body_html = excluded.body_html,
+           pull_quote = excluded.pull_quote,
+           is_deleted = 0,
+           updated_at = excluded.updated_at`
+      )
+      .bind(
+        slug,
+        title,
+        String(data.category || "Culture").trim().slice(0, 60),
+        String(data.format || "update").trim().slice(0, 30),
+        String(data.excerpt || "").trim().slice(0, 500),
+        String(data.authorId || (me ? me.id : "kendrick")).trim().slice(0, 80),
+        String(data.authorName || (me ? me.name : "Kendrick")).trim().slice(0, 120),
+        String(data.authorHandle || "@kendrick").trim().slice(0, 60),
+        String(data.authorRole || (me ? me.role : "teacher")).trim().slice(0, 30),
+        String(data.authorBadge || "Lead Teacher").trim().slice(0, 60),
+        String(data.authorAvatar || "/schedule/portrait.png").trim().slice(0, 200),
+        String(data.date || nowStr()).trim().slice(0, 40),
+        String(data.readTime || "2 min read").trim().slice(0, 40),
+        featured,
+        String(data.coverMode || "gradient").trim().slice(0, 30),
+        JSON.stringify(coverObj),
+        JSON.stringify(photos),
+        JSON.stringify(phrases),
+        String(data.bodyText || ""),
+        String(data.body || ""),
+        String(data.pullQuote || ""),
+        createdAt,
+        ts
+      )
+      .run();
+    return { ok: true, slug };
+  }
+
+  if (method === "POST" && apiPath === "/api/posts/delete") {
+    if (me && me.role !== "teacher" && me.role !== "admin") {
+      throw new ApiError(403, "Only teachers and admins can delete posts.");
+    }
+    const slug = String(data.slug || "").trim();
+    if (!slug) throw new ApiError(400, "Post slug is required.");
+    const ts = nowIso();
+    const existing = await db.prepare("SELECT 1 AS found FROM posts WHERE slug = ?").bind(slug).first();
+    if (existing) {
+      await db.prepare("UPDATE posts SET is_deleted = 1, featured = 0, updated_at = ? WHERE slug = ?").bind(ts, slug).run();
+    } else {
+      await db
+        .prepare("INSERT INTO posts (slug, title, date_str, is_deleted, created_at, updated_at) VALUES (?, '', ?, 1, ?, ?)")
+        .bind(slug, nowStr(), ts, ts)
+        .run();
+    }
+    return { ok: true };
+  }
+
   throw new ApiError(404, "Unknown API endpoint");
 }
 
@@ -1270,9 +1418,15 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
 
-    // Normalize /schedule -> /schedule/ so relative portal paths resolve cleanly
+    // Normalize /schedule -> /schedule/ and /post -> /post/ so relative paths resolve cleanly
     if (pathname === "/schedule") {
       return Response.redirect(new URL(`/schedule/${url.search}`, url).toString(), 302);
+    }
+    if (pathname === "/post" || pathname === "/schedule/post") {
+      return Response.redirect(new URL(`/post/${url.search}`, url).toString(), 302);
+    }
+    if (pathname.startsWith("/schedule/post/")) {
+      return Response.redirect(new URL(`${pathname.slice("/schedule".length)}${url.search}`, url).toString(), 302);
     }
 
     // Block sensitive paths
@@ -1308,6 +1462,14 @@ export default {
         }
         console.error("Worker API error", apiPath, err);
         return jsonResponse({ error: "Something went wrong. Please try again." }, 500);
+      }
+    }
+
+    // Clean /post/<slug> SPA rewrite
+    if (pathname.startsWith("/post/") && pathname !== "/post/" && pathname !== "/post/index.html") {
+      const lastSeg = pathname.split("/").pop() || "";
+      if (!lastSeg.includes(".")) {
+        return env.ASSETS.fetch(new Request(new URL("/post/", url), request));
       }
     }
 

@@ -93,3 +93,30 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS posts (
+  slug TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Culture',
+  format TEXT NOT NULL DEFAULT 'update',
+  excerpt TEXT DEFAULT '',
+  author_id TEXT NOT NULL DEFAULT 'kendrick',
+  author_name TEXT DEFAULT 'Kendrick',
+  author_handle TEXT DEFAULT '@kendrick',
+  author_role TEXT DEFAULT 'teacher',
+  author_badge TEXT DEFAULT 'Lead Teacher',
+  author_avatar TEXT DEFAULT '/schedule/portrait.png',
+  date_str TEXT NOT NULL,
+  read_time TEXT DEFAULT '2 min read',
+  featured INTEGER DEFAULT 0,
+  cover_mode TEXT DEFAULT 'gradient',
+  cover_json TEXT DEFAULT '{}',
+  photos_json TEXT DEFAULT '[]',
+  phrases_json TEXT DEFAULT '[]',
+  body_text TEXT DEFAULT '',
+  body_html TEXT DEFAULT '',
+  pull_quote TEXT DEFAULT '',
+  is_deleted INTEGER DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
