@@ -90,6 +90,10 @@ const STATE = {
   adminRoleFilter: "all",
   adminSearch: "",
   adminShowTrash: false,
+  adminJournalFilter: "pending",
+  posts: [],
+  pending_posts_count: 0,
+  stagedAvatarUrl: undefined,
 
   // Student Portal UI states (in-memory only, no localStorage)
   prepChecklist: { 0: false, 1: false, 2: false },
@@ -403,7 +407,7 @@ async function initPortal() {
   const allowedTabs = {
     student: ["schedule", "book", "lessons", "credits"],
     teacher: ["schedule", "availability", "students", "slides"],
-    admin: ["accounts", "schedules", "teachers", "invoices", "alerts"],
+    admin: ["accounts", "schedules", "teachers", "invoices", "journal", "alerts"],
   };
   STATE.tab =
     qTab && (allowedTabs[STATE.portal] || []).includes(qTab)
@@ -426,12 +430,17 @@ async function refreshState() {
   STATE.notifications = data.notifications || [];
   STATE.users = data.users || [];
   STATE.students = data.students || [];
+  STATE.posts = data.posts || [];
+  STATE.pending_posts_count = Number(data.pending_posts_count || 0);
   STATE.my_teacher = data.my_teacher || STATE.teachers[0] || null;
   if (data.notify_emails) STATE.notify_emails = data.notify_emails;
   if (data.main_admin_id) STATE.main_admin_id = data.main_admin_id;
   if (STATE.teachers.length && !STATE.teachers.some((t) => t.id === STATE.bookTeacherId)) {
     STATE.bookTeacherId = STATE.teachers[0].id;
   }
+  try {
+    if (data.user) localStorage.setItem("speako_user_cache", JSON.stringify(data.user));
+  } catch (_) {}
   updateTopNavbar();
 }
 
@@ -445,7 +454,11 @@ function updateTopNavbar() {
       STATE.portal === "teacher" ||
       STATE.portal === "admin" ||
       (STATE.user.name || "").toLowerCase().includes("kendrick");
-    if (isKendrick) {
+    const customAvatar = STATE.user.avatar_url || "";
+    if (customAvatar) {
+      av.classList.add("has-photo");
+      av.innerHTML = `<img src="${esc(customAvatar)}" alt="${esc(STATE.user.name || "Avatar")}" />`;
+    } else if (isKendrick) {
       av.classList.add("has-photo");
       av.innerHTML = `<img src="portrait.png" alt="Kendrick" />`;
     } else {
@@ -466,6 +479,11 @@ function updateTopNavbar() {
     const badge = document.getElementById("admin-unread-badge");
     if (badge) {
       badge.innerHTML = unread > 0 ? `<span class="notif-badge">${unread}</span>` : "";
+    }
+    const postBadge = document.getElementById("admin-pending-posts-badge");
+    if (postBadge) {
+      const pendingPosts = Number(STATE.pending_posts_count || 0);
+      postBadge.innerHTML = pendingPosts > 0 ? `<span class="notif-badge">${pendingPosts}</span>` : "";
     }
   }
 }
@@ -2164,6 +2182,7 @@ function renderAdminPortal(main) {
   else if (STATE.tab === "schedules") renderAdminSchedules(main);
   else if (STATE.tab === "teachers") renderAdminTeachers(main);
   else if (STATE.tab === "invoices") renderAdminInvoices(main);
+  else if (STATE.tab === "journal") renderAdminJournal(main);
   else if (STATE.tab === "alerts") renderAdminAlerts(main);
 }
 
@@ -2232,18 +2251,20 @@ function renderAdminAccounts(main) {
         .map((u) => {
           const isMain = u.id === STATE.main_admin_id;
           const isKendrickUser = (u.name || "").toLowerCase().includes("kendrick");
+          const avatarHtml = u.avatar_url
+            ? `<div class="avatar-circle has-photo" style="width:36px;height:36px;"><img src="${esc(u.avatar_url)}" alt="${esc(u.name)}" /></div>`
+            : isKendrickUser
+              ? `<div class="avatar-circle has-photo" style="width:36px;height:36px;"><img src="portrait.png" alt="${esc(u.name)}" /></div>`
+              : `<div class="avatar-circle" style="width:36px;height:36px;background:${u.role === "admin" ? "#B91C1C" : u.role === "teacher" ? "#3730A3" : "var(--navy)"};">${esc(u.avatar || "SP")}</div>`;
           return `
           <div class="list-row" style="flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:14px;min-width:240px;">
-              ${
-                isKendrickUser
-                  ? `<div class="avatar-circle has-photo" style="width:36px;height:36px;"><img src="portrait.png" alt="${esc(u.name)}" /></div>`
-                  : `<div class="avatar-circle" style="width:36px;height:36px;background:${u.role === "admin" ? "#B91C1C" : u.role === "teacher" ? "#3730A3" : "var(--navy)"};">${esc(u.avatar || "SP")}</div>`
-              }
+              ${avatarHtml}
               <div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <strong style="font-size:15.5px;">${esc(u.name)}</strong>
                   <span class="role-portal-badge ${esc(u.role)}">${esc(u.role)}</span>
+                  ${renderPostPermPill(u)}
                 </div>
                 <div style="font-size:13px;color:var(--muted);margin-top:2px;">
                   ${esc(u.email)} ${u.phone ? `· ${esc(u.phone)}` : ""}
@@ -2391,6 +2412,23 @@ function openAdminManageAccountModal(userId) {
           <input id="adm-new-pw" type="text" class="input-clean" placeholder="New password (min 6)" style="margin-bottom:8px;" />
           <button class="btn btn-ghost btn-sm" style="width:100%;" onclick="adminResetPassword('${esc(u.id)}')">Set Password</button>
         </div>
+      </div>
+
+      <!-- 4. Journal Posting Permission & AI Guard -->
+      <div style="padding:16px;border-radius:16px;background:var(--bg);margin-top:12px;">
+        <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Journal Posting Permission &amp; AI Guard</div>
+        ${
+          u.role === "admin"
+            ? `<p style="font-size:13px;color:var(--muted);">Admin accounts can publish directly and moderate all Journal posts.</p>`
+            : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <select id="adm-post-perm-select" class="input-clean" style="flex:1;min-width:220px;">
+                  <option value="approval" ${effectivePostPerm(u) === "approval" ? "selected" : ""}>⏳ Require Admin Approval (AI Guard + Admin)</option>
+                  <option value="ai_auto" ${effectivePostPerm(u) === "ai_auto" ? "selected" : ""}>🤖 Auto-Publish if AI Guard Passes</option>
+                  <option value="disabled" ${effectivePostPerm(u) === "disabled" ? "selected" : ""}>🚫 Disabled (Cannot Submit Posts)</option>
+                </select>
+                <button class="btn btn-primary btn-sm" onclick="adminChangePostPermission('${esc(u.id)}')">Save Permission</button>
+              </div>`
+        }
       </div>
     </div>
   `);
@@ -2781,6 +2819,421 @@ async function markAllAlertsRead() {
     showToast("All notifications marked as read.");
   } catch (err) {
     showToast(err.message);
+  }
+}
+
+// =========================================================
+// JOURNAL MODERATION & PERMISSIONS (ADMIN) + UNIFIED ACCOUNT SETTINGS (ALL ROLES)
+// =========================================================
+function effectivePostPerm(u) {
+  if (!u) return "approval";
+  if (u.role === "admin") return "auto";
+  if (u.post_permission === "ai_auto" || u.post_permission === "disabled" || u.post_permission === "approval") {
+    return u.post_permission;
+  }
+  return u.role === "teacher" ? "ai_auto" : "approval";
+}
+
+function renderPostPermPill(u) {
+  const perm = effectivePostPerm(u);
+  if (perm === "auto") return `<span class="pill-tag dark" style="font-size:11px;padding:3px 9px;">🛡️ Admin Direct</span>`;
+  if (perm === "ai_auto") return `<span class="pill-tag" style="font-size:11px;padding:3px 9px;background:rgba(15,166,163,.12);color:#0B7F7C;">🤖 AI Verified Auto</span>`;
+  if (perm === "disabled") return `<span class="pill-tag red" style="font-size:11px;padding:3px 9px;">🚫 Posting Off</span>`;
+  return `<span class="pill-tag amber" style="font-size:11px;padding:3px 9px;">⏳ Admin Approval</span>`;
+}
+
+async function adminChangePostPermission(userId, overrideVal = "") {
+  const post_permission = overrideVal || document.getElementById("adm-post-perm-select")?.value;
+  if (!post_permission) return;
+  try {
+    await api("/api/admin/user/update", {
+      user_id: userId,
+      action: "set_post_permission",
+      post_permission,
+    });
+    if (!overrideVal) closeModal();
+    await refreshState();
+    renderCurrentPortal(false);
+    const label =
+      post_permission === "ai_auto"
+        ? "Auto-Publish with AI Guard"
+        : post_permission === "disabled"
+          ? "Posting Disabled"
+          : "Require Admin Approval";
+    showToast(`Journal permission updated: ${label}.`);
+  } catch (err) {
+    showToast(err.message || "Could not update permission.");
+  }
+}
+
+function renderAdminJournal(main) {
+  const allPosts = STATE.posts || [];
+  const pending = allPosts.filter((p) => p.status === "pending");
+  const rejected = allPosts.filter((p) => p.status === "rejected");
+  const approved = allPosts.filter((p) => !p.status || p.status === "approved");
+
+  const filterKey = STATE.adminJournalFilter || "pending";
+  const shown =
+    filterKey === "pending"
+      ? pending
+      : filterKey === "rejected"
+        ? rejected
+        : filterKey === "approved"
+          ? approved
+          : allPosts;
+
+  main.innerHTML = `
+    <div class="page-hero">
+      <div>
+        <span class="pill-tag">AI Guard + Admin Approval</span>
+        <h1 style="margin-top:8px;">Speako Journal Moderation</h1>
+        <p>Cloudflare AI reputation guard screens every submission automatically. Approve, reject, feature, or set who can post.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="/post/#/moderation" class="btn btn-ghost">Open Full Journal Queue ↗</a>
+        <a href="/post/#/compose" class="btn btn-primary">+ Write a Post</a>
+      </div>
+    </div>
+
+    <div class="card anim-up" style="padding:18px 22px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div class="segmented-nav">
+        <button class="seg-btn ${filterKey === "pending" ? "active" : ""}" onclick="STATE.adminJournalFilter='pending';renderCurrentPortal(false)">Pending Review (${pending.length})</button>
+        <button class="seg-btn ${filterKey === "rejected" ? "active" : ""}" onclick="STATE.adminJournalFilter='rejected';renderCurrentPortal(false)">AI Rejected (${rejected.length})</button>
+        <button class="seg-btn ${filterKey === "approved" ? "active" : ""}" onclick="STATE.adminJournalFilter='approved';renderCurrentPortal(false)">Published Live (${approved.length})</button>
+        <button class="seg-btn ${filterKey === "all" ? "active" : ""}" onclick="STATE.adminJournalFilter='all';renderCurrentPortal(false)">All (${allPosts.length})</button>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="switchTab('accounts')">Manage Account Permissions →</button>
+    </div>
+
+    ${
+      shown.length === 0
+        ? `<div class="card anim-up" style="text-align:center;color:var(--muted);padding:38px;">No posts in this view right now.</div>`
+        : `<div class="list-group anim-up">
+            ${shown
+              .map((p) => {
+                const status = p.status || "approved";
+                const aiStatus = p.aiStatus || p.ai_status || "";
+                const aiReason = p.aiReason || p.ai_reason || "";
+                const authorName = p.authorName || p.author_name || "Speako Member";
+                const authorAvatar = p.authorAvatar || p.author_avatar || "";
+                const authorUser = STATE.users.find((u) => u.id === p.authorId || u.id === p.author_id);
+                const statusPill =
+                  status === "pending"
+                    ? `<span class="pill-tag amber">⏳ Pending Admin Approval</span>`
+                    : status === "rejected"
+                      ? `<span class="pill-tag red">🛑 Rejected / Flagged</span>`
+                      : `<span class="pill-tag" style="background:rgba(15,166,163,.12);color:#0B7F7C;">✅ Published Live</span>`;
+                const aiBadge =
+                  aiStatus === "passed"
+                    ? `<span class="pill-tag" style="background:rgba(15,166,163,.1);color:#0B7F7C;">🤖 AI Reputation Check: Passed</span>`
+                    : aiStatus
+                      ? `<span class="pill-tag red">🤖 AI Guard (${esc(aiStatus)})</span>`
+                      : "";
+                const cover = p.coverImage || p.cover_image || "";
+
+                return `
+                  <div class="list-row" style="flex-direction:column;align-items:stretch;gap:12px;">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+                      <div style="display:flex;align-items:center;gap:12px;">
+                        ${
+                          authorAvatar
+                            ? `<div class="avatar-circle has-photo" style="width:40px;height:40px;"><img src="${esc(authorAvatar)}" alt="${esc(authorName)}" /></div>`
+                            : `<div class="avatar-circle" style="width:40px;height:40px;">${esc((authorName || "SP").slice(0, 2).toUpperCase())}</div>`
+                        }
+                        <div>
+                          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong>${esc(authorName)}</strong>
+                            ${authorUser ? `<span class="role-portal-badge ${esc(authorUser.role)}">${esc(authorUser.role)}</span>` : ""}
+                            ${statusPill}
+                            ${p.featured ? `<span class="pill-tag dark">⭐ Featured</span>` : ""}
+                            ${aiBadge}
+                          </div>
+                          <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">
+                            ${esc(p.category || "Article")} · ${esc((p.createdAt || p.created_at || "").slice(0, 10))}
+                          </div>
+                        </div>
+                      </div>
+
+                      ${
+                        authorUser && authorUser.role !== "admin"
+                          ? `<div style="display:flex;align-items:center;gap:6px;">
+                              <span style="font-size:11.5px;color:var(--muted);font-weight:600;">Author Mode:</span>
+                              <select class="input-clean" style="padding:6px 10px;font-size:12.5px;min-width:170px;" onchange="adminChangePostPermission('${esc(authorUser.id)}', this.value)">
+                                <option value="approval" ${effectivePostPerm(authorUser) === "approval" ? "selected" : ""}>⏳ Admin Approval</option>
+                                <option value="ai_auto" ${effectivePostPerm(authorUser) === "ai_auto" ? "selected" : ""}>🤖 AI Auto-Publish</option>
+                                <option value="disabled" ${effectivePostPerm(authorUser) === "disabled" ? "selected" : ""}>🚫 Disabled</option>
+                              </select>
+                            </div>`
+                          : ""
+                      }
+                    </div>
+
+                    <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
+                      ${cover ? `<img src="${esc(cover)}" alt="" style="width:110px;height:76px;object-fit:cover;border-radius:12px;border:1px solid var(--line);flex-shrink:0;" />` : ""}
+                      <div style="flex:1;min-width:220px;">
+                        <h3 style="font-size:17px;margin-bottom:4px;">${esc(p.title || "(Untitled)")}</h3>
+                        <p style="font-size:13.5px;color:var(--muted);line-height:1.5;">${esc((p.excerpt || p.body || "").slice(0, 220))}${(p.body || "").length > 220 ? "…" : ""}</p>
+                        ${aiReason ? `<div style="margin-top:6px;font-size:12.5px;padding:6px 10px;border-radius:10px;background:rgba(11,42,91,.05);color:var(--navy);"><strong>AI Guard note:</strong> ${esc(aiReason)}</div>` : ""}
+                      </div>
+                    </div>
+
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+                      <button class="btn btn-ghost btn-sm" onclick="previewAdminPost('${esc(p.slug)}')">Preview Full</button>
+                      ${status !== "approved" ? `<button class="btn btn-primary btn-sm" onclick="moderateAdminPost('${esc(p.slug)}', 'approve')">✅ Approve &amp; Publish</button>` : ""}
+                      ${status !== "rejected" ? `<button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="promptRejectAdminPost('${esc(p.slug)}')">✕ Reject</button>` : ""}
+                      ${status === "approved" ? `<button class="btn btn-ghost btn-sm" onclick="moderateAdminPost('${esc(p.slug)}', '${p.featured ? "unfeature" : "feature"}')">${p.featured ? "Unfeature" : "⭐ Feature"}</button>` : ""}
+                      <button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="moderateAdminPost('${esc(p.slug)}', 'delete')">Delete</button>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>`
+    }
+  `;
+}
+
+function previewAdminPost(slug) {
+  const p = (STATE.posts || []).find((x) => x.slug === slug);
+  if (!p) return;
+  const cover = p.coverImage || p.cover_image || "";
+  const aiReason = p.aiReason || p.ai_reason || "";
+  const aiStatus = p.aiStatus || p.ai_status || "";
+  openModal(`
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <span class="pill-tag">${esc(p.category || "Journal")} · ${esc(p.status || "approved")}</span>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕ Close</button>
+      </div>
+      <h2 style="font-size:22px;margin-bottom:6px;">${esc(p.title || "(Untitled)")}</h2>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;">By ${esc(p.authorName || p.author_name || "Member")}</div>
+      ${aiReason ? `<div style="margin-bottom:14px;padding:10px 14px;border-radius:12px;background:var(--bg);font-size:13px;"><strong>AI Guard (${esc(aiStatus || "checked")}):</strong> ${esc(aiReason)}</div>` : ""}
+      ${cover ? `<img src="${esc(cover)}" alt="" style="width:100%;max-height:280px;object-fit:cover;border-radius:14px;margin-bottom:14px;" />` : ""}
+      <div style="white-space:pre-wrap;font-size:14.5px;line-height:1.65;color:var(--ink);max-height:42vh;overflow-y:auto;padding-right:4px;">${esc(p.body || p.excerpt || "")}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap;">
+        ${p.status !== "approved" ? `<button class="btn btn-primary btn-sm" onclick="closeModal();moderateAdminPost('${esc(p.slug)}', 'approve')">✅ Approve &amp; Publish</button>` : `<a href="/post/#/post/${encodeURIComponent(p.slug)}" class="btn btn-ghost btn-sm">Open on Journal ↗</a>`}
+        ${p.status !== "rejected" ? `<button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="closeModal();promptRejectAdminPost('${esc(p.slug)}')">✕ Reject</button>` : ""}
+      </div>
+    </div>
+  `);
+}
+
+function promptRejectAdminPost(slug) {
+  const note = prompt("Optional reason for rejecting this post (shown to admin audit & author alert):", "Does not meet Speako community guidelines.");
+  if (note === null) return;
+  moderateAdminPost(slug, "reject", note);
+}
+
+async function moderateAdminPost(slug, action, note = "") {
+  if (action === "delete" && !confirm("Permanently delete this Journal post?")) return;
+  try {
+    await api("/api/admin/posts/moderate", { slug, action, note });
+    await refreshState();
+    renderCurrentPortal(false);
+    const msgs = {
+      approve: "Post approved and published to Speako Journal.",
+      reject: "Post rejected and hidden from public feed.",
+      pending: "Post moved back to pending review.",
+      feature: "Post pinned as Featured.",
+      unfeature: "Removed Featured pin.",
+      delete: "Post deleted.",
+    };
+    showToast(msgs[action] || "Post updated.");
+  } catch (err) {
+    showToast(err.message || "Could not moderate post.");
+  }
+}
+
+function openAccountSettingsModal() {
+  const u = STATE.user;
+  if (!u) return;
+  STATE.stagedAvatarUrl = undefined;
+  const currentAvatar = u.avatar_url || "";
+  const isKendrick =
+    STATE.portal === "teacher" ||
+    STATE.portal === "admin" ||
+    (u.name || "").toLowerCase().includes("kendrick");
+  const displayAvatar = currentAvatar || (isKendrick ? "portrait.png" : "");
+  const perm = effectivePostPerm(u);
+  const permLabel =
+    perm === "auto"
+      ? "🛡️ Admin Direct Publish"
+      : perm === "ai_auto"
+        ? "🤖 AI-Verified Auto-Publish"
+        : perm === "disabled"
+          ? "🚫 Journal Posting Disabled"
+          : "⏳ Journal Posts Reviewed by Admin";
+
+  openModal(`
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <span class="pill-tag">Account Settings &amp; Profile Photo</span>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕ Close</button>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:16px;padding:16px;border-radius:16px;background:var(--bg);margin-bottom:16px;flex-wrap:wrap;">
+        <div id="portal-set-avatar-preview" class="avatar-circle ${displayAvatar ? "has-photo" : ""}" style="width:68px;height:68px;font-size:22px;flex-shrink:0;">
+          ${displayAvatar ? `<img src="${esc(displayAvatar)}" alt="${esc(u.name)}" />` : esc(u.avatar || "SP")}
+        </div>
+        <div style="flex:1;min-width:190px;">
+          <strong style="font-size:16px;display:block;">${esc(u.name)}</strong>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">${esc(u.email)} · <span class="role-portal-badge ${esc(u.role)}">${esc(u.role)}</span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="portal-avatar-file" type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="handlePortalAvatarSelected(this)" />
+            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('portal-avatar-file').click()">📷 Upload Photo</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="clearStagedPortalAvatar()">Remove Photo</button>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">Syncs immediately across Portal, Main Site &amp; Speako Journal.</div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:rgba(15,166,163,.08);margin-bottom:16px;">
+        <span style="font-size:12.5px;font-weight:600;color:var(--navy);">${permLabel}</span>
+        <a href="/post/#/author/${encodeURIComponent(u.id)}" class="btn btn-ghost btn-sm" style="padding:4px 10px;">My Journal Profile →</a>
+      </div>
+
+      <div class="grid-2" style="gap:12px;margin-bottom:12px;">
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px;">Display Name</label>
+          <input id="set-acc-name" type="text" class="input-clean" value="${esc(u.name || "")}" />
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px;">Phone / LINE / WhatsApp</label>
+          <input id="set-acc-phone" type="text" class="input-clean" value="${esc(u.phone || "")}" placeholder="+66 ..." />
+        </div>
+      </div>
+
+      <div class="grid-2" style="gap:12px;margin-bottom:12px;">
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px;">Timezone</label>
+          <input id="set-acc-timezone" type="text" class="input-clean" value="${esc(u.timezone || "Asia/Bangkok")}" />
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px;">Learning Goal</label>
+          <input id="set-acc-goal" type="text" class="input-clean" value="${esc(u.learning_goal || "")}" placeholder="Everyday Thai, Business English..." />
+        </div>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px;">Short Bio (shown on Speako Journal)</label>
+        <textarea id="set-acc-bio" rows="2" class="input-clean" style="resize:vertical;" placeholder="Introduce yourself to fellow Speako learners & teachers...">${esc(u.bio || "")}</textarea>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+        ${STATE.portal === "student" ? `<button type="button" class="btn btn-ghost btn-sm" onclick="closeModal();switchTab('credits')">Credits &amp; Receipts</button>` : `<span></span>`}
+        <button type="button" class="btn btn-primary" onclick="savePortalAccountSettings()">Save Profile Changes</button>
+      </div>
+
+      <details style="padding:14px;border-radius:14px;background:var(--bg);">
+        <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--navy);">Security · Change Password</summary>
+        <p style="font-size:12px;color:var(--muted);margin:8px 0 10px;">If you signed up with Google and have not set a portal password yet, you can leave Current Password blank.</p>
+        <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+          <input id="set-pw-current" type="password" class="input-clean" placeholder="Current password (if set)" />
+          <input id="set-pw-new" type="password" class="input-clean" placeholder="New password (min 6 chars)" />
+        </div>
+        <button type="button" class="btn btn-dark btn-sm" onclick="changePortalPassword()">Update Password</button>
+      </details>
+    </div>
+  `);
+}
+
+function cropImageFileToDataUrl(file, maxSize = 256, quality = 0.84) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image format."));
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const sx = Math.max(0, (img.width - side) / 2);
+        const sy = Math.max(0, (img.height - side) / 2);
+        const out = Math.min(maxSize, side);
+        const canvas = document.createElement("canvas");
+        canvas.width = out;
+        canvas.height = out;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handlePortalAvatarSelected(input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+  try {
+    const dataUrl = await cropImageFileToDataUrl(file, 256, 0.84);
+    STATE.stagedAvatarUrl = dataUrl;
+    const prev = document.getElementById("portal-set-avatar-preview");
+    if (prev) {
+      prev.classList.add("has-photo");
+      prev.innerHTML = `<img src="${esc(dataUrl)}" alt="Preview" />`;
+    }
+    showToast("Photo cropped & ready — click Save Profile Changes.");
+  } catch (err) {
+    showToast(err.message || "Could not process photo.");
+  }
+}
+
+function clearStagedPortalAvatar() {
+  STATE.stagedAvatarUrl = "";
+  const prev = document.getElementById("portal-set-avatar-preview");
+  if (prev) {
+    prev.classList.remove("has-photo");
+    prev.textContent = STATE.user?.avatar || "SP";
+  }
+  const fi = document.getElementById("portal-avatar-file");
+  if (fi) fi.value = "";
+}
+
+async function savePortalAccountSettings() {
+  const name = (document.getElementById("set-acc-name")?.value || "").trim();
+  const phone = (document.getElementById("set-acc-phone")?.value || "").trim();
+  const timezone = (document.getElementById("set-acc-timezone")?.value || "").trim();
+  const learning_goal = (document.getElementById("set-acc-goal")?.value || "").trim();
+  const bio = (document.getElementById("set-acc-bio")?.value || "").trim();
+  if (!name) {
+    showToast("Please enter a display name.");
+    return;
+  }
+  const payload = { name, phone, timezone, learning_goal, bio };
+  if (STATE.stagedAvatarUrl !== undefined) {
+    payload.avatar_url = STATE.stagedAvatarUrl;
+  }
+  try {
+    const res = await api("/api/profile/update", payload);
+    if (res?.user) {
+      STATE.user = res.user;
+      try { localStorage.setItem("speako_user_cache", JSON.stringify(res.user)); } catch (_) {}
+    }
+    STATE.stagedAvatarUrl = undefined;
+    closeModal();
+    await refreshState();
+    renderCurrentPortal(false);
+    showToast("Account settings saved across Portal, Journal & Website.");
+  } catch (err) {
+    showToast(err.message || "Could not save settings.");
+  }
+}
+
+async function changePortalPassword() {
+  const current_password = document.getElementById("set-pw-current")?.value || "";
+  const new_password = document.getElementById("set-pw-new")?.value || "";
+  if (new_password.length < 6) {
+    showToast("New password must be at least 6 characters.");
+    return;
+  }
+  try {
+    await api("/api/profile/password", { current_password, new_password });
+    if (document.getElementById("set-pw-current")) document.getElementById("set-pw-current").value = "";
+    if (document.getElementById("set-pw-new")) document.getElementById("set-pw-new").value = "";
+    showToast("Password updated successfully.");
+  } catch (err) {
+    showToast(err.message || "Could not update password.");
   }
 }
 

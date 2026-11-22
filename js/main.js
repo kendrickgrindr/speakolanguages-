@@ -1211,13 +1211,348 @@
     });
   }
 
-  /* 5H. Portal Sign-In State Sync */
-  if (localStorage.getItem('speako_token')) {
-    $$('[data-portal-link]').forEach(link => {
-      link.textContent = 'My Portal';
-      link.href = `${SCHEDULE_BASE}/`;
+  /* 5H. Unified Cross-Site Portal & Profile Settings Sync */
+  (() => {
+    const esc = s => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const portalPageForRole = role => role === 'admin' ? `${SCHEDULE_BASE}/admin.html` : role === 'teacher' ? `${SCHEDULE_BASE}/teacher.html` : `${SCHEDULE_BASE}/student.html`;
+    const firstName = u => ((u?.name || 'Account').split(' (')[0].split(' ')[0] || 'Account');
+    const avatarSrcFor = u => {
+      if (!u) return '';
+      if (u.avatar_url) return u.avatar_url;
+      if (u.role === 'admin' || u.role === 'teacher' || (u.name || '').toLowerCase().includes('kendrick')) {
+        return `${SCHEDULE_BASE}/portrait.png`;
+      }
+      return '';
+    };
+    const avatarHtml = (u, cls = 'sp-acc-av') => {
+      const src = avatarSrcFor(u);
+      return src
+        ? `<span class="${cls}"><img src="${esc(src)}" alt="${esc(u?.name || 'Profile')}"></span>`
+        : `<span class="${cls}">${esc(u?.avatar || firstName(u).slice(0, 2).toUpperCase())}</span>`;
+    };
+
+    const showAccToast = msg => {
+      document.querySelectorAll('.sp-acc-toast').forEach(el => el.remove());
+      const t = document.createElement('div');
+      t.className = 'sp-acc-toast';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 3200);
+    };
+
+    let currentUser = null;
+    try {
+      const cached = localStorage.getItem('speako_user_cache');
+      if (cached) currentUser = JSON.parse(cached);
+    } catch (_) {}
+
+    let activeMenu = null;
+    const closeMenu = () => {
+      if (activeMenu) {
+        activeMenu.remove();
+        activeMenu = null;
+      }
+    };
+    document.addEventListener('click', e => {
+      if (activeMenu && !e.target.closest('.sp-acc-menu') && !e.target.closest('.sp-acc-btn')) {
+        closeMenu();
+      }
     });
-  }
+
+    const restoreSignInState = () => {
+      closeMenu();
+      $$('[data-sp-acc-injected]').forEach(el => {
+        const a = document.createElement('a');
+        a.className = el.dataset.origClass || 'btn btn-ghost btn-sm';
+        a.href = el.dataset.origHref || `${SCHEDULE_BASE}/?mode=signin`;
+        a.setAttribute('data-portal-link', '');
+        a.textContent = 'Sign In';
+        el.replaceWith(a);
+      });
+      $$('[data-sp-mobile-extra]').forEach(el => el.remove());
+      $$('[data-portal-link]').forEach(link => {
+        link.textContent = link.classList.contains('hero-signin-link') ? 'Sign in' : 'Sign In';
+        link.href = `${SCHEDULE_BASE}/?mode=signin`;
+      });
+    };
+
+    const doSignOut = async () => {
+      closeMenu();
+      const token = localStorage.getItem('speako_token');
+      if (token) {
+        try {
+          await fetch(`${SCHEDULE_BASE}/api/logout`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: '{}',
+          });
+        } catch (_) {}
+      }
+      localStorage.removeItem('speako_token');
+      localStorage.removeItem('speako_user_cache');
+      currentUser = null;
+      restoreSignInState();
+      showAccToast('Signed out.');
+    };
+
+    const cropAvatar = file => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file.'));
+        img.onload = () => {
+          const side = Math.min(img.width, img.height);
+          const sx = Math.max(0, (img.width - side) / 2);
+          const sy = Math.max(0, (img.height - side) / 2);
+          const out = Math.min(256, side);
+          const c = document.createElement('canvas');
+          c.width = out;
+          c.height = out;
+          c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, out, out);
+          resolve(c.toDataURL('image/jpeg', 0.84));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const openSettingsModal = () => {
+      closeMenu();
+      if (!currentUser) {
+        window.location.href = `${SCHEDULE_BASE}/?mode=signin`;
+        return;
+      }
+      document.querySelectorAll('.sp-acc-backdrop').forEach(el => el.remove());
+      let stagedAvatar = undefined;
+
+      const bd = document.createElement('div');
+      bd.className = 'sp-acc-backdrop';
+      bd.innerHTML = `
+        <div class="sp-acc-modal" role="dialog" aria-modal="true" aria-label="Account Settings">
+          <div class="sp-acc-modal-top">
+            <span class="sp-acc-pill-tag">Account Settings &amp; Photo</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="sp-set-close">✕ Close</button>
+          </div>
+          <div class="sp-acc-photo-box">
+            <div id="sp-set-av-prev">${avatarHtml(currentUser)}</div>
+            <div style="flex:1;min-width:190px">
+              <div style="font-weight:700;font-size:15.5px;color:var(--navy)">${esc(currentUser.name)}</div>
+              <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">${esc(currentUser.email)} · ${esc(currentUser.role || 'student')}</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input type="file" id="sp-set-file" accept="image/png,image/jpeg,image/webp" hidden>
+                <button type="button" class="btn btn-primary btn-sm" id="sp-set-pick">📷 Upload Photo</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="sp-set-clear">Remove</button>
+              </div>
+            </div>
+          </div>
+          <div class="sp-acc-grid">
+            <div class="sp-acc-field"><label>Display Name</label><input id="sp-set-name" class="sp-acc-input" value="${esc(currentUser.name || '')}"></div>
+            <div class="sp-acc-field"><label>Phone / LINE / WhatsApp</label><input id="sp-set-phone" class="sp-acc-input" value="${esc(currentUser.phone || '')}" placeholder="+66 ..."></div>
+          </div>
+          <div class="sp-acc-grid">
+            <div class="sp-acc-field"><label>Timezone</label><input id="sp-set-tz" class="sp-acc-input" value="${esc(currentUser.timezone || 'Asia/Bangkok')}"></div>
+            <div class="sp-acc-field"><label>Learning Goal</label><input id="sp-set-goal" class="sp-acc-input" value="${esc(currentUser.learning_goal || '')}" placeholder="Everyday Thai..."></div>
+          </div>
+          <div class="sp-acc-field" style="margin-bottom:14px">
+            <label>Short Bio (shown on Speako Journal)</label>
+            <textarea id="sp-set-bio" rows="2" class="sp-acc-input" placeholder="Introduce yourself to fellow Speako learners...">${esc(currentUser.bio || '')}</textarea>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+            <a href="${esc(portalPageForRole(currentUser.role))}" class="btn btn-ghost btn-sm">Open My Portal →</a>
+            <button type="button" class="btn btn-primary btn-sm" id="sp-set-save">Save Changes</button>
+          </div>
+          <details style="padding:12px 14px;border-radius:14px;background:#f4f7fb">
+            <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--navy)">Change Password</summary>
+            <div class="sp-acc-grid" style="margin-top:10px">
+              <input id="sp-pw-cur" type="password" class="sp-acc-input" placeholder="Current password (blank if Google-only)">
+              <input id="sp-pw-new" type="password" class="sp-acc-input" placeholder="New password (min 6 chars)">
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="sp-pw-btn">Update Password</button>
+          </details>
+        </div>
+      `;
+      document.body.appendChild(bd);
+
+      const prevEl = $('#sp-set-av-prev', bd);
+      const fileEl = $('#sp-set-file', bd);
+      $('#sp-set-close', bd).onclick = () => bd.remove();
+      bd.addEventListener('click', e => { if (e.target === bd) bd.remove(); });
+      $('#sp-set-pick', bd).onclick = () => fileEl.click();
+      fileEl.onchange = async () => {
+        const f = fileEl.files?.[0];
+        if (!f) return;
+        try {
+          stagedAvatar = await cropAvatar(f);
+          prevEl.innerHTML = `<span class="sp-acc-av"><img src="${esc(stagedAvatar)}" alt="Preview"></span>`;
+          showAccToast('Photo cropped & ready — click Save Changes.');
+        } catch (err) {
+          showAccToast(err.message || 'Could not process image.');
+        }
+      };
+      $('#sp-set-clear', bd).onclick = () => {
+        stagedAvatar = '';
+        fileEl.value = '';
+        prevEl.innerHTML = `<span class="sp-acc-av">${esc(currentUser.avatar || firstName(currentUser).slice(0, 2).toUpperCase())}</span>`;
+      };
+      $('#sp-set-save', bd).onclick = async () => {
+        const name = ($('#sp-set-name', bd).value || '').trim();
+        if (!name) return showAccToast('Please enter your display name.');
+        const body = {
+          name,
+          phone: ($('#sp-set-phone', bd).value || '').trim(),
+          timezone: ($('#sp-set-tz', bd).value || '').trim(),
+          learning_goal: ($('#sp-set-goal', bd).value || '').trim(),
+          bio: ($('#sp-set-bio', bd).value || '').trim(),
+        };
+        if (stagedAvatar !== undefined) body.avatar_url = stagedAvatar;
+        const btn = $('#sp-set-save', bd);
+        btn.disabled = true;
+        try {
+          const r = await fetch(`${SCHEDULE_BASE}/api/profile/update`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${localStorage.getItem('speako_token')}`,
+            },
+            body: JSON.stringify(body),
+          });
+          const data = await r.json();
+          if (!r.ok) throw new Error(data.error || 'Could not save profile.');
+          currentUser = data.user;
+          try { localStorage.setItem('speako_user_cache', JSON.stringify(currentUser)); } catch (_) {}
+          renderAccountUI(currentUser);
+          bd.remove();
+          showAccToast('Profile & photo synced across Speako.');
+        } catch (err) {
+          btn.disabled = false;
+          showAccToast(err.message || 'Save failed.');
+        }
+      };
+      $('#sp-pw-btn', bd).onclick = async () => {
+        const current_password = $('#sp-pw-cur', bd).value || '';
+        const new_password = $('#sp-pw-new', bd).value || '';
+        if (new_password.length < 6) return showAccToast('New password must be at least 6 characters.');
+        try {
+          const r = await fetch(`${SCHEDULE_BASE}/api/profile/password`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${localStorage.getItem('speako_token')}`,
+            },
+            body: JSON.stringify({ current_password, new_password }),
+          });
+          const data = await r.json();
+          if (!r.ok) throw new Error(data.error || 'Could not update password.');
+          $('#sp-pw-cur', bd).value = '';
+          $('#sp-pw-new', bd).value = '';
+          showAccToast('Password updated.');
+        } catch (err) {
+          showAccToast(err.message || 'Could not update password.');
+        }
+      };
+    };
+
+    const toggleMenu = anchorBtn => {
+      if (activeMenu) {
+        closeMenu();
+        return;
+      }
+      const u = currentUser || { name: 'My Account', email: '', role: 'student' };
+      const menu = document.createElement('div');
+      menu.className = 'sp-acc-menu';
+      menu.innerHTML = `
+        <div class="sp-acc-head">
+          ${avatarHtml(u)}
+          <div class="sp-acc-meta">
+            <div class="sp-acc-name">${esc(u.name || 'Speako Account')}</div>
+            <div class="sp-acc-email">${esc(u.email || '')}</div>
+            <span class="sp-acc-role">${esc(u.role || 'student')}</span>
+          </div>
+        </div>
+        <a class="sp-acc-item" href="${esc(portalPageForRole(u.role))}"><span>📅 My Portal</span><span>→</span></a>
+        <a class="sp-acc-item" href="/post/"><span>✍️ Speako Journal</span><span>→</span></a>
+        <button type="button" class="sp-acc-item" id="sp-acc-open-settings"><span>⚙️ Account Settings &amp; Photo</span><span></span></button>
+        <button type="button" class="sp-acc-item danger" id="sp-acc-logout"><span>Sign Out</span><span></span></button>
+      `;
+      document.body.appendChild(menu);
+      const rect = anchorBtn.getBoundingClientRect();
+      const left = Math.max(12, Math.min(window.innerWidth - 284, rect.right - 272));
+      menu.style.left = `${left}px`;
+      menu.style.top = `${Math.round(rect.bottom + 10)}px`;
+      activeMenu = menu;
+      $('#sp-acc-open-settings', menu).onclick = openSettingsModal;
+      $('#sp-acc-logout', menu).onclick = doSignOut;
+    };
+
+    const renderAccountUI = u => {
+      currentUser = u;
+      $$('.nav-actions [data-portal-link], .nav-actions [data-sp-acc-injected]').forEach(el => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sp-acc-btn';
+        btn.setAttribute('data-sp-acc-injected', '1');
+        btn.dataset.origClass = el.dataset.origClass || el.className || 'btn btn-ghost btn-sm';
+        btn.dataset.origHref = el.dataset.origHref || el.getAttribute('href') || `${SCHEDULE_BASE}/?mode=signin`;
+        btn.innerHTML = `${avatarHtml(u)}<span>${esc(u ? firstName(u) : 'Account')}</span><span class="sp-acc-caret">▾</span>`;
+        btn.onclick = () => toggleMenu(btn);
+        el.replaceWith(btn);
+      });
+
+      $$('.nav-cta-mobile').forEach(wrap => {
+        const portalLink = $('[data-portal-link]', wrap);
+        if (portalLink) {
+          portalLink.textContent = u ? `My Portal (${firstName(u)})` : 'My Portal';
+          portalLink.href = u ? portalPageForRole(u.role) : `${SCHEDULE_BASE}/`;
+        }
+        $$('[data-sp-mobile-extra]', wrap).forEach(x => x.remove());
+        const settingsBtn = document.createElement('button');
+        settingsBtn.type = 'button';
+        settingsBtn.className = 'btn btn-ghost';
+        settingsBtn.setAttribute('data-sp-mobile-extra', '1');
+        settingsBtn.textContent = 'Account Settings & Photo';
+        settingsBtn.onclick = () => {
+          const burger = $('#burger');
+          if (burger?.getAttribute('aria-expanded') === 'true') burger.click();
+          openSettingsModal();
+        };
+        const outBtn = document.createElement('button');
+        outBtn.type = 'button';
+        outBtn.className = 'btn btn-ghost';
+        outBtn.setAttribute('data-sp-mobile-extra', '1');
+        outBtn.textContent = 'Sign Out';
+        outBtn.onclick = doSignOut;
+        wrap.appendChild(settingsBtn);
+        wrap.appendChild(outBtn);
+      });
+
+      $$('.hero-signin-link[data-portal-link]').forEach(link => {
+        link.textContent = u ? `Open My Portal (${firstName(u)})` : 'My Portal';
+        link.href = u ? portalPageForRole(u.role) : `${SCHEDULE_BASE}/`;
+      });
+    };
+
+    const token = localStorage.getItem('speako_token');
+    if (token) {
+      renderAccountUI(currentUser);
+      fetch(`${SCHEDULE_BASE}/api/me`, { headers: { 'Authorization': `Bearer ${token}` } })
+        .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
+        .then(data => {
+          if (data?.user) {
+            try { localStorage.setItem('speako_user_cache', JSON.stringify(data.user)); } catch (_) {}
+            renderAccountUI(data.user);
+          }
+        })
+        .catch(status => {
+          if (status === 401) {
+            localStorage.removeItem('speako_token');
+            localStorage.removeItem('speako_user_cache');
+            currentUser = null;
+            restoreSignInState();
+          }
+        });
+    }
+  })();
 
   /* 5I. Web3Forms Quick Inquiry Fallback (#bookingForm) */
   const date = $('#dateInput');

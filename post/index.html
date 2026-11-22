@@ -1,8 +1,3 @@
-<!--
-  DESIGN MOCKUP — sample content & interactive X-inspired Teacher Channel + Linked Account System.
-  Intended URL: speakolanguages.com/post/ (listing), /post/<slug> (article), /post/#/compose (composer), /post/#/author/<id> (channel).
-  All copy, dates, and demo switchers below are for visual & UX review only.
--->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --bg: #EEF2F7;
@@ -574,12 +570,59 @@
       display: flex; align-items: center; justify-content: center; padding: 20px;
     }
     .modal-card {
-      width: 100%; max-width: 440px; border-radius: var(--radius-xl); background: rgba(255, 255, 255, 0.96);
+      width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; border-radius: var(--radius-xl); background: rgba(255, 255, 255, 0.98);
       border: 1px solid var(--glass-border); box-shadow: var(--shadow-lg); padding: 26px; position: relative;
     }
     .lightbox-card { max-width: 820px; background: rgba(11, 20, 38, 0.94); color: #fff; padding: 18px; border-color: rgba(255, 255, 255, 0.2); }
     .lightbox-img { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 16px; display: block; }
     .lightbox-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+
+    /* Auth Modal, Profile Upload, AI Guard & Moderation Queue */
+    .google-signin-slot { min-height: 44px; display: flex; align-items: center; justify-content: center; margin: 10px 0 4px; }
+    .auth-divider { display: flex; align-items: center; gap: 10px; margin: 12px 0; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+    .status-pill, .ai-guard-badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+    }
+    .status-pill.pending { background: rgba(255, 159, 10, 0.16); color: #9A5B00; }
+    .status-pill.rejected { background: rgba(239, 68, 68, 0.13); color: #B91C1C; }
+    .status-pill.approved { background: rgba(16, 185, 129, 0.14); color: #047857; }
+    .ai-guard-badge.passed, .ai-guard-badge.bypass_admin { background: rgba(15, 166, 163, 0.13); color: var(--teal-dark); }
+    .ai-guard-badge.flagged, .ai-guard-badge.fallback { background: rgba(255, 159, 10, 0.15); color: #9A5B00; }
+    .ai-guard-badge.rejected { background: rgba(239, 68, 68, 0.13); color: #B91C1C; }
+    .guard-alert-box {
+      padding: 13px 16px; border-radius: 16px; margin-bottom: 14px; font-size: 13.5px; line-height: 1.5;
+      border: 1px solid rgba(239, 68, 68, 0.25); background: rgba(254, 242, 242, 0.92); color: #991B1B;
+    }
+    .guard-alert-box.is-pending {
+      border-color: rgba(255, 159, 10, 0.35); background: rgba(255, 251, 235, 0.94); color: #92400E;
+    }
+    .pending-alert-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 12px 18px; border-radius: 18px; margin-bottom: 16px;
+      background: rgba(255, 251, 235, 0.9); border: 1px solid rgba(255, 159, 10, 0.32);
+      color: #78350F; font-size: 13.5px; font-weight: 600;
+    }
+    .profile-upload-row { display: flex; align-items: center; gap: 16px; padding: 14px; border-radius: 18px; background: rgba(238, 242, 247, 0.72); border: 1px solid var(--line); margin-bottom: 14px; }
+    .profile-avatar-preview { width: 72px; height: 72px; font-size: 22px; }
+    .modal-form-grid { display: flex; flex-direction: column; gap: 11px; }
+    .modal-field-label { display: block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 4px; }
+    .mod-view { padding: 14px 0 70px; }
+    .mod-list { display: flex; flex-direction: column; gap: 16px; margin-top: 18px; }
+    .mod-card {
+      padding: 20px 22px; border-radius: var(--radius-lg); background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--glass-border); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 12px;
+    }
+    .mod-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .mod-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); }
+    .mod-perm-select {
+      padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: #fff; font-size: 12.5px; font-weight: 600; color: var(--ink);
+    }
+    .nav-mod-pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px;
+      background: rgba(255, 159, 10, 0.16); color: #9A5B00; font-size: 12px; font-weight: 800; border: 1px solid rgba(255, 159, 10, 0.35);
+    }
+    .nav-mod-pill:hover { background: rgba(255, 159, 10, 0.26); }
 
     /* Footer & Toast */
     .site-footer { border-top: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.56); backdrop-filter: blur(18px); padding: 42px 0 30px; position: relative; z-index: 1; }
@@ -760,7 +803,12 @@
     <section id="author-view" class="author-profile-view" hidden aria-label="Author Profile"></section>
 
     <!-- =========================================================
-         4. ARTICLE DETAIL VIEW (#/post/<slug>)
+         4. ADMIN MODERATION QUEUE (#/moderation)
+         ========================================================= -->
+    <section id="moderation-view" class="mod-view" hidden aria-label="Admin Moderation Queue"></section>
+
+    <!-- =========================================================
+         5. ARTICLE DETAIL VIEW (#/post/<slug>)
          ========================================================= -->
     <article id="article-view" class="article-view" hidden></article>
   </main>
@@ -826,59 +874,69 @@
       'use strict';
 
       // =========================================================
-      // 1. LINKED ACCOUNTS REGISTRY (SYNCED WITH SPEAKO PORTALS)
+      // 1. AUTHENTICATED LINKED ACCOUNTS & AUTHOR REGISTRY
       // =========================================================
-      const ACCOUNTS = {
+      const GOOGLE_CLIENT_ID = '79359271791-9vlm6a8gmtbbv5vpa17frd568le3srfl.apps.googleusercontent.com';
+
+      const GUEST_USER = {
+        id: 'guest',
+        name: 'Guest',
+        fullName: 'Guest Visitor',
+        handle: '@guest',
+        role: 'guest',
+        roleBadge: 'Guest',
+        title: 'Not signed in',
+        photo: '',
+        initials: 'SP',
+        bg: 'linear-gradient(135deg, #64748B, #0B2A5B)',
+        bio: 'Sign in with Google or your Speako account to publish stories and customize your profile.',
+        portalUrl: '/schedule/',
+        email: '',
+        postPermission: 'disabled',
+        phone: '',
+        timezone: 'Thailand (GMT+7)',
+        learning_goal: ''
+      };
+
+      const LEGACY_AUTHORS = {
         kendrick: {
           id: 'kendrick', name: 'Kendrick', fullName: 'Kendrick (Piya)', handle: '@kendrick',
           role: 'teacher', roleBadge: 'Lead Teacher', title: 'Founder & Lead Thai / English Teacher',
           photo: '/schedule/portrait.png', initials: 'KN', bg: 'linear-gradient(135deg, #0B2A5B, #0FA6A3)',
           bio: "Hi! I'm Kendrick (Piya), founder of Speako Languages in Bangkok. I specialize in helping beginners speak Thai and English with real-life confidence.",
-          portalUrl: '/schedule/teacher.html', email: 'kendrick@speakolanguages.com'
+          portalUrl: '/schedule/teacher.html', email: '', postPermission: 'ai_auto'
         },
         admin: {
           id: 'admin', name: 'Kendrick (Admin)', fullName: 'Kendrick · Speako Team', handle: '@speako',
           role: 'admin', roleBadge: 'Admin', title: 'Founder & Main Admin',
           photo: '/schedule/portrait.png', initials: 'KA', bg: 'linear-gradient(135deg, #B91C1C, #0B2A5B)',
           bio: 'Official announcements, platform releases, and community updates from Speako Languages.',
-          portalUrl: '/schedule/admin.html', email: 'admin@speakolanguages.com'
+          portalUrl: '/schedule/admin.html', email: '', postPermission: 'auto'
         },
         kruploy: {
           id: 'kruploy', name: 'Kru Ploy', fullName: 'Kru Ploy', handle: '@kruploy',
           role: 'teacher', roleBadge: 'Teacher', title: 'Thai Culture & Everyday Speaking Coach',
           photo: '', initials: 'KP', bg: 'linear-gradient(135deg, #F47C6B, #FF9F0A)',
           bio: 'Lead Thai instructor at Speako. Loves street markets, idioms, and helping newcomers speak naturally.',
-          portalUrl: '/schedule/teacher.html', email: 'ploy.teacher@speakolanguages.com'
+          portalUrl: '/schedule/teacher.html', email: '', postPermission: 'ai_auto'
         },
         krumint: {
           id: 'krumint', name: 'Kru Mint', fullName: 'Kru Mint', handle: '@krumint',
           role: 'teacher', roleBadge: 'Teacher', title: 'Thai & English Pronunciation Coach',
           photo: '', initials: 'KM', bg: 'linear-gradient(135deg, #0FA6A3, #0EA5E9)',
           bio: 'Thai & English coach focusing on pronunciation clarity, tone confidence, and workplace communication.',
-          portalUrl: '/schedule/teacher.html', email: 'mint.teacher@speakolanguages.com'
+          portalUrl: '/schedule/teacher.html', email: '', postPermission: 'ai_auto'
         },
         daniel: {
           id: 'daniel', name: 'Daniel R.', fullName: 'Daniel R.', handle: '@daniel_bkk',
-          role: 'teacher', roleBadge: 'Contributor', title: 'Expat Guide & Community Writer',
+          role: 'student', roleBadge: 'Contributor', title: 'Expat Guide & Community Writer',
           photo: '', initials: 'DR', bg: 'linear-gradient(135deg, #8B5CF6, #0B2A5B)',
           bio: 'Bangkok-based writer and Speako learner sharing practical guides on moving to and thriving in Thailand.',
-          portalUrl: '/schedule/student.html', email: 'daniel@example.com'
-        },
-        alex: {
-          id: 'alex', name: 'Alex Mercer', fullName: 'Alex Mercer', handle: '@alex',
-          role: 'student', roleBadge: 'Student · 7 cr', title: 'Speako Student · Bangkok',
-          photo: '', initials: 'AM', bg: 'linear-gradient(135deg, #0B2A5B, #1E40AF)',
-          bio: 'Communicating confidently in daily life in Bangkok, ordering food politely, and introducing myself in Thai.',
-          portalUrl: '/schedule/student.html', email: 'alex@example.com'
-        },
-        guest: {
-          id: 'guest', name: 'Guest', fullName: 'Guest Visitor', handle: '@guest',
-          role: 'guest', roleBadge: 'Guest', title: 'Not signed in',
-          photo: '', initials: 'SP', bg: 'linear-gradient(135deg, #64748B, #0B2A5B)',
-          bio: 'Sign in with your Speako account to publish updates or manage your channel.',
-          portalUrl: '/schedule/', email: ''
+          portalUrl: '/schedule/student.html', email: '', postPermission: 'approval'
         }
       };
+
+      const ACCOUNTS = { ...LEGACY_AUTHORS };
 
       const CATEGORIES = [
         { name: 'All', color: '#0B2A5B' },
@@ -1123,25 +1181,22 @@
       ];
 
       // =========================================================
-      // 2. PERSISTENCE, LIVE SERVER API SYNC & STATE
+      // 2. PERSISTENCE, REAL AUTH SESSION SYNC & STATE
       // =========================================================
       const PORTAL_BASE = window.location.pathname.startsWith('/schedule') ? '/schedule' : '';
-      const STORAGE_ACCOUNT_KEY = 'speako_journal_account_v1';
-      const STORAGE_POSTS_KEY = 'speako_journal_posts_v1';
+      const STORAGE_POSTS_KEY = 'speako_journal_posts_v2';
       const STORAGE_DRAFTS_KEY = 'speako_journal_drafts_v1';
 
-      function encodeUserHeader(u) {
-        if (!u || !u.id || !u.email) return '';
-        try {
-          const json = JSON.stringify({
-            id: u.id, name: u.name, email: u.email, role: u.role || 'student',
-            thai_credits: u.thai_credits || 0, english_credits: u.english_credits || 0,
-            phone: u.phone || '', timezone: u.timezone || 'Thailand (GMT+7)', avatar: u.avatar || ''
-          });
-          return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        } catch (_) {
-          return '';
+      function apiPhotoSrc(val) {
+        const s = String(val || '').trim();
+        if (!s) return '';
+        if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('/') || s.startsWith('data:image/')) {
+          return s;
         }
+        if (s.includes('.png') || s.includes('.jpg') || s.includes('.jpeg') || s.includes('.webp')) {
+          return `/schedule/${s.replace(/^\/+/, '')}`;
+        }
+        return '';
       }
 
       async function apiRequest(path, body = null, useAuth = true) {
@@ -1152,15 +1207,7 @@
         if (useAuth) {
           const tok = localStorage.getItem('speako_token') || '';
           if (tok) headers['Authorization'] = `Bearer ${tok}`;
-          const vault = localStorage.getItem('speako_vault_v3') || '';
-          if (vault) headers['X-Speako-Vault'] = vault;
-          try {
-            const cached = JSON.parse(localStorage.getItem('speako_user_cache') || 'null');
-            const uh = encodeUserHeader(cached);
-            if (uh) headers['X-Speako-User'] = uh;
-          } catch (_) {}
         }
-
         const opts = { method: body ? 'POST' : 'GET', headers };
         if (body) {
           headers['Content-Type'] = 'application/json';
@@ -1169,10 +1216,7 @@
         const url = path.startsWith('/') ? `${PORTAL_BASE}${path}` : path;
         const res = await fetch(url, opts);
         const data = await res.json().catch(() => ({}));
-        if (data && data.vault) {
-          try { localStorage.setItem('speako_vault_v3', data.vault); } catch (_) {}
-        }
-        if (data && data.user) {
+        if (data && data.user && useAuth) {
           try { localStorage.setItem('speako_user_cache', JSON.stringify(data.user)); } catch (_) {}
         }
         if (!res.ok) {
@@ -1181,56 +1225,71 @@
         return data;
       }
 
-      function mapServerUserToAccountId(u) {
-        if (!u) return null;
-        if (u.id === 'admin-main' || u.role === 'admin') return 'admin';
-        if (u.id === 'user-teacher-kendrick' || (u.email || '').toLowerCase() === 'kendrick@speakolanguages.com') return 'kendrick';
-        if (u.id === 'student-alex') return 'alex';
+      function mapServerUserToProfile(u) {
+        if (!u || !u.id) return GUEST_USER;
         const role = u.role || 'student';
-        const isKendrick = (u.name || '').toLowerCase().includes('kendrick');
-        const initials = u.avatar || (u.name || 'SP').split(/\s+/).map((x) => x[0]).join('').slice(0, 2).toUpperCase();
-        ACCOUNTS[u.id] = {
+        const avPhoto = apiPhotoSrc(u.avatar_url) || ((u.id === 'admin-main' || u.id === 'user-teacher-kendrick') ? '/schedule/portrait.png' : '');
+        const inits = u.avatar || (u.name || 'SP').split(/\s+/).map((x) => x[0]).filter(Boolean).join('').slice(0, 2).toUpperCase() || 'SP';
+        const roleBadge = role === 'admin' ? 'Admin' : role === 'teacher' ? 'Teacher' : 'Student';
+        return {
           id: u.id,
           name: (u.name || 'Member').split(' (')[0],
           fullName: u.name || 'Speako Member',
-          handle: '@' + (u.email || u.name || 'user').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, ''),
+          handle: u.handle || ('@' + (u.email || u.name || u.id || 'user').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '')),
           role,
-          roleBadge: role === 'admin' ? 'Admin' : role === 'teacher' ? 'Teacher' : `Student · ${(u.thai_credits || 0) + (u.english_credits || 0)} cr`,
-          title: u.learning_goal || (role === 'teacher' ? 'Speako Language Teacher' : 'Speako Member'),
-          photo: isKendrick ? '/schedule/portrait.png' : '',
-          initials,
+          roleBadge,
+          title: u.title || (role === 'admin' ? 'Founder & Main Admin' : role === 'teacher' ? 'Speako Language Teacher' : 'Speako Student'),
+          photo: avPhoto,
+          initials: inits,
           bg: role === 'admin' ? 'linear-gradient(135deg, #B91C1C, #0B2A5B)' : role === 'teacher' ? 'linear-gradient(135deg, #0B2A5B, #0FA6A3)' : 'linear-gradient(135deg, #0B2A5B, #1E40AF)',
-          bio: u.learning_goal || 'Member of the Speako Languages community.',
+          bio: u.bio || u.learning_goal || 'Member of the Speako Languages community.',
           portalUrl: role === 'admin' ? '/schedule/admin.html' : role === 'teacher' ? '/schedule/teacher.html' : '/schedule/student.html',
-          email: u.email || ''
+          email: u.email || '',
+          phone: u.phone || '',
+          timezone: u.timezone || 'Thailand (GMT+7)',
+          learning_goal: u.learning_goal || '',
+          postPermission: u.post_permission || (role === 'admin' ? 'auto' : role === 'teacher' ? 'ai_auto' : 'approval')
         };
-        return u.id;
+      }
+
+      function registerAuthorEntry(authorObj) {
+        if (!authorObj || !authorObj.id) return;
+        const prof = mapServerUserToProfile(authorObj);
+        ACCOUNTS[authorObj.id] = prof;
+        if (authorObj.id === 'user-teacher-kendrick') {
+          ACCOUNTS.kendrick = { ...ACCOUNTS.kendrick, ...prof, id: 'kendrick' };
+        } else if (authorObj.id === 'admin-main') {
+          ACCOUNTS.admin = { ...ACCOUNTS.admin, ...prof, id: 'admin' };
+        }
       }
 
       function registerPostAuthor(sp) {
-        if (!sp || !sp.authorId || ACCOUNTS[sp.authorId]) return;
+        if (!sp || !sp.authorId) return;
+        const existing = ACCOUNTS[sp.authorId];
+        const photo = apiPhotoSrc(sp.authorAvatar) || existing?.photo || '';
         ACCOUNTS[sp.authorId] = {
           id: sp.authorId,
-          name: sp.authorName || 'Speako Teacher',
-          fullName: sp.authorName || 'Speako Teacher',
-          handle: sp.authorHandle || '@' + sp.authorId,
-          role: sp.authorRole || 'teacher',
-          roleBadge: sp.authorBadge || 'Teacher',
-          title: 'Speako Languages Contributor',
-          photo: sp.authorAvatar && sp.authorAvatar.includes('/') ? sp.authorAvatar : '',
-          initials: (sp.authorName || 'ST').split(/\s+/).map((x) => x[0]).join('').slice(0, 2).toUpperCase(),
-          bg: 'linear-gradient(135deg, #0B2A5B, #0FA6A3)',
-          bio: 'Sharing stories, news, and lessons on The Speako Journal.',
-          portalUrl: '/schedule/teacher.html',
-          email: ''
+          name: sp.authorName || existing?.name || 'Speako Member',
+          fullName: sp.authorName || existing?.fullName || 'Speako Member',
+          handle: sp.authorHandle || existing?.handle || ('@' + sp.authorId),
+          role: sp.authorRole || existing?.role || 'student',
+          roleBadge: sp.authorBadge || existing?.roleBadge || 'Member',
+          title: existing?.title || (sp.authorRole === 'teacher' ? 'Speako Language Teacher' : 'Speako Community Contributor'),
+          photo,
+          initials: (sp.authorName || 'SM').split(/\s+/).map((x) => x[0]).filter(Boolean).join('').slice(0, 2).toUpperCase(),
+          bg: sp.authorRole === 'admin' ? 'linear-gradient(135deg, #B91C1C, #0B2A5B)' : sp.authorRole === 'teacher' ? 'linear-gradient(135deg, #0B2A5B, #0FA6A3)' : 'linear-gradient(135deg, #0B2A5B, #1E40AF)',
+          bio: sp.authorBio || existing?.bio || 'Sharing stories and updates on The Speako Journal.',
+          portalUrl: sp.authorRole === 'admin' ? '/schedule/admin.html' : sp.authorRole === 'teacher' ? '/schedule/teacher.html' : '/schedule/student.html',
+          email: '',
+          postPermission: sp.authorPostPermission || existing?.postPermission || 'approval'
         };
       }
 
       function mergeServerPosts(serverPosts) {
-        if (!Array.isArray(serverPosts) || !serverPosts.length) return;
+        const list = Array.isArray(serverPosts) ? serverPosts : [];
         const serverMap = new Map();
         const deletedSlugs = new Set();
-        for (const sp of serverPosts) {
+        for (const sp of list) {
           if (!sp || !sp.slug) continue;
           if (sp.is_deleted) deletedSlugs.add(sp.slug);
           else {
@@ -1240,84 +1299,85 @@
         }
         const defaultSlugs = new Set(DEFAULT_POSTS.map((d) => d.slug));
         const merged = [];
-        for (const sp of serverPosts) {
+        for (const sp of list) {
           if (sp && !sp.is_deleted && !defaultSlugs.has(sp.slug)) merged.push(sp);
         }
         for (const d of DEFAULT_POSTS) {
-          if (!deletedSlugs.has(d.slug)) merged.push(serverMap.get(d.slug) || d);
-        }
-        // Preserve any unsynced local-only posts created offline
-        const mergedSlugs = new Set(merged.map((m) => m.slug));
-        for (const lp of POSTS) {
-          if (lp._custom && !mergedSlugs.has(lp.slug) && !deletedSlugs.has(lp.slug)) {
-            merged.unshift(lp);
+          if (!deletedSlugs.has(d.slug)) {
+            const ov = serverMap.get(d.slug);
+            merged.push(ov ? { ...d, ...ov } : { ...d, status: 'approved' });
           }
         }
         POSTS = merged;
-        savePostsState();
+        saveApprovedPostsCache();
       }
+
+      let AUTH_USER = (() => {
+        try {
+          if (!localStorage.getItem('speako_token')) return null;
+          const cached = JSON.parse(localStorage.getItem('speako_user_cache') || 'null');
+          if (cached && cached.id) {
+            registerAuthorEntry(cached);
+            return cached;
+          }
+        } catch (_) {}
+        return null;
+      })();
+      let PENDING_COUNT = 0;
 
       async function fetchServerPostsAndSession() {
         try {
-          const res = await apiRequest('/api/posts');
+          const hadToken = Boolean(localStorage.getItem('speako_token'));
+          const res = await apiRequest('/api/posts', null, hadToken);
           if (res.user) {
-            const mappedId = mapServerUserToAccountId(res.user);
-            if (mappedId && !sessionStorage.getItem('speako_journal_demo_switch')) {
-              activeAccountId = mappedId;
-              localStorage.setItem(STORAGE_ACCOUNT_KEY, mappedId);
+            AUTH_USER = res.user;
+            try { localStorage.setItem('speako_user_cache', JSON.stringify(res.user)); } catch (_) {}
+            registerAuthorEntry(res.user);
+          } else {
+            AUTH_USER = null;
+            if (hadToken) {
+              localStorage.removeItem('speako_token');
+              localStorage.removeItem('speako_user_cache');
             }
           }
-          if (Array.isArray(res.posts) && res.posts.length) {
-            mergeServerPosts(res.posts);
+          if (Array.isArray(res.authors)) {
+            res.authors.forEach(registerAuthorEntry);
           }
+          PENDING_COUNT = Number(res.pending_count || 0);
+          mergeServerPosts(res.posts || []);
           renderNavbarActions();
           renderTeacherChannelBar();
           syncRoute();
         } catch (_) {}
       }
 
-      function loadActiveAccountId() {
-        const saved = localStorage.getItem(STORAGE_ACCOUNT_KEY);
-        if (saved && ACCOUNTS[saved]) return saved;
-        try {
-          const cached = JSON.parse(localStorage.getItem('speako_user_cache') || 'null');
-          if (cached) {
-            const mapped = mapServerUserToAccountId(cached);
-            if (mapped) return mapped;
-          }
-        } catch (_) {}
-        return 'kendrick';
-      }
-
-      function loadPosts() {
+      function loadCachedPosts() {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_POSTS_KEY) || 'null');
-          if (saved && Array.isArray(saved.custom)) {
+          if (saved && Array.isArray(saved.approved)) {
             const deleted = new Set(saved.deleted || []);
-            const editedMap = new Map((saved.custom || []).map((p) => [p.slug, p]));
+            const editedMap = new Map((saved.approved || []).map((p) => [p.slug, p]));
             const merged = [];
-            for (const p of saved.custom) {
+            for (const p of saved.approved) {
               if (!DEFAULT_POSTS.some((d) => d.slug === p.slug) && !deleted.has(p.slug)) merged.push(p);
             }
             for (const d of DEFAULT_POSTS) {
-              if (!deleted.has(d.slug)) merged.push(editedMap.get(d.slug) || d);
+              if (!deleted.has(d.slug)) merged.push(editedMap.get(d.slug) || { ...d, status: 'approved' });
             }
             return merged;
           }
         } catch (_) {}
-        return DEFAULT_POSTS.slice();
+        return DEFAULT_POSTS.map((d) => ({ ...d, status: 'approved' }));
       }
 
-      function savePostsState() {
+      function saveApprovedPostsCache() {
         const defaultSlugs = new Set(DEFAULT_POSTS.map((d) => d.slug));
         const currentSlugs = new Set(POSTS.map((p) => p.slug));
         const deleted = Array.from(defaultSlugs).filter((s) => !currentSlugs.has(s));
-        const custom = POSTS.filter((p) => p._custom || !defaultSlugs.has(p.slug));
+        const approved = POSTS.filter((p) => (p.status || 'approved') === 'approved' && !defaultSlugs.has(p.slug));
         try {
-          localStorage.setItem(STORAGE_POSTS_KEY, JSON.stringify({ custom, deleted }));
-        } catch (_) {
-          showToast('Saved in session (browser storage limit reached for large images)');
-        }
+          localStorage.setItem(STORAGE_POSTS_KEY, JSON.stringify({ approved, deleted }));
+        } catch (_) {}
       }
 
       function loadDrafts() {
@@ -1335,13 +1395,13 @@
         } catch (_) {}
       }
 
-      let activeAccountId = loadActiveAccountId();
-      let POSTS = loadPosts();
+      let POSTS = loadCachedPosts();
       let DRAFTS = loadDrafts();
       let activeCategory = 'All';
       let searchQuery = '';
       let hubOpen = false;
       let authorProfileTab = 'posts';
+      let modFilter = 'pending';
 
       function blankComposerState() {
         return {
@@ -1362,7 +1422,9 @@
           showPhrasePanel: false,
           showQuotePanel: false,
           showCoverPanel: false,
-          phrases: [{ thai: '', roman: '', eng: '' }]
+          phrases: [{ thai: '', roman: '', eng: '' }],
+          lastRejection: '',
+          isSubmitting: false
         };
       }
 
@@ -1372,6 +1434,7 @@
       const listingView = document.getElementById('listing-view');
       const composeView = document.getElementById('compose-view');
       const authorView = document.getElementById('author-view');
+      const moderationView = document.getElementById('moderation-view');
       const articleView = document.getElementById('article-view');
       const navActions = document.getElementById('nav-actions');
       const mobileMenu = document.getElementById('mobile-menu');
@@ -1400,11 +1463,15 @@
       }
 
       function currentUser() {
-        return ACCOUNTS[activeAccountId] || ACCOUNTS.kendrick;
+        return AUTH_USER ? mapServerUserToProfile(AUTH_USER) : GUEST_USER;
       }
 
       function canWrite(user = currentUser()) {
-        return user.role === 'teacher' || user.role === 'admin';
+        return Boolean(user && user.role !== 'guest' && user.postPermission !== 'disabled');
+      }
+
+      function isAdmin(user = currentUser()) {
+        return Boolean(user && user.role === 'admin');
       }
 
       function showToast(msg) {
@@ -1416,15 +1483,21 @@
           el.style.opacity = '0';
           el.style.transition = 'opacity 0.2s ease';
           setTimeout(() => el.remove(), 220);
-        }, 2600);
+        }, 2800);
+      }
+
+      function resolveAuthorAccount(authorId) {
+        const user = currentUser();
+        if (user.role !== 'guest' && authorId === user.id) return user;
+        return ACCOUNTS[authorId] || LEGACY_AUTHORS[authorId] || GUEST_USER;
       }
 
       function renderAvatar(account, extraClass = '') {
-        const a = account || ACCOUNTS.admin;
+        const a = account || GUEST_USER;
         if (a.photo) {
           return `<span class="avatar-circle has-photo ${extraClass}"><img src="${esc(a.photo)}" alt="${esc(a.name)}" /></span>`;
         }
-        return `<span class="avatar-circle ${extraClass}" style="background:${a.bg};">${esc(a.initials)}</span>`;
+        return `<span class="avatar-circle ${extraClass}" style="background:${a.bg || 'linear-gradient(135deg,#0B2A5B,#0FA6A3)'};">${esc(a.initials || 'SP')}</span>`;
       }
 
       function renderCatPill(category) {
@@ -1432,8 +1505,23 @@
         return `<span class="cat-pill" style="background:${meta.bg}; color:${meta.text};"><span class="chip-dot" style="background:${meta.color};"></span>${esc(category)}</span>`;
       }
 
+      function renderPostStatusPill(post) {
+        const st = post?.status || 'approved';
+        if (st === 'pending') return `<span class="status-pill pending">⏳ Pending Approval</span>`;
+        if (st === 'rejected') return `<span class="status-pill rejected">🚫 Not Accepted</span>`;
+        return '';
+      }
+
+      function renderAiBadge(post) {
+        const ai = post?.aiStatus || '';
+        if (!ai || ai === 'bypass_admin') return '';
+        if (ai === 'passed') return `<span class="ai-guard-badge passed">🤖 AI Verified Safe</span>`;
+        if (ai === 'rejected') return `<span class="ai-guard-badge rejected">🤖 AI Blocked</span>`;
+        return `<span class="ai-guard-badge ${esc(ai)}">🤖 AI Flagged for Review</span>`;
+      }
+
       function renderAuthorChip(post) {
-        const acc = ACCOUNTS[post.authorId] || ACCOUNTS.admin;
+        const acc = resolveAuthorAccount(post.authorId);
         return `
           <a class="author-link" href="#/author/${esc(acc.id)}" title="View ${esc(acc.name)}'s channel">
             ${renderAvatar(acc)}
@@ -1514,40 +1602,40 @@
         `;
       }
 
-      function switchAccount(id) {
-        if (!ACCOUNTS[id]) return;
-        activeAccountId = id;
-        localStorage.setItem(STORAGE_ACCOUNT_KEY, id);
-        sessionStorage.setItem('speako_journal_demo_switch', '1');
+      async function signOutJournal() {
+        const tok = localStorage.getItem('speako_token');
+        if (tok) {
+          try { await apiRequest('/api/logout', {}, true); } catch (_) {}
+        }
+        localStorage.removeItem('speako_token');
+        localStorage.removeItem('speako_user_cache');
+        AUTH_USER = null;
+        PENDING_COUNT = 0;
         hubOpen = false;
-        renderNavbarActions();
-        renderTeacherChannelBar();
-        const hash = window.location.hash || '';
-        if (hash.startsWith('#/compose')) renderComposer();
-        else if (hash.startsWith('#/author/')) renderAuthorProfile(hash.slice('#/author/'.length));
-        else if (hash.startsWith('#/post/')) renderArticle(hash.slice('#/post/'.length));
-        const acc = ACCOUNTS[id];
-        showToast(acc.role === 'guest' ? 'Signed out to Guest view' : `Switched to ${acc.name} (${acc.handle})`);
+        showToast('Signed out');
+        await fetchServerPostsAndSession();
+        if (window.location.hash === '#/moderation') {
+          window.location.hash = '#/';
+        }
       }
 
       // =========================================================
-      // 4. NAVBAR & ACCOUNT HUB
+      // 4. NAVBAR & AUTHENTICATED ACCOUNT HUB
       // =========================================================
       function renderNavbarActions() {
         const user = currentUser();
-        const switcherAccounts = ['kendrick', 'admin', 'kruploy', 'krumint', 'daniel', 'alex'];
+        const pendingCount = isAdmin(user)
+          ? POSTS.filter((p) => !p.is_deleted && p.status === 'pending').length || PENDING_COUNT
+          : 0;
 
         let rightHtml = '';
-        if (canWrite(user)) {
-          rightHtml += `<a href="#/compose" class="btn-write" id="nav-write-btn" data-new-compose="1">✍️ Write a post</a>`;
-        } else if (user.role === 'student') {
-          rightHtml += `<button type="button" class="btn-primary" id="nav-trial-btn">Book a free trial</button>`;
-        } else {
-          rightHtml += `<button type="button" class="btn-ghost" id="nav-signin-btn">Sign in</button>`;
-          rightHtml += `<button type="button" class="btn-primary" id="nav-trial-btn">Book a free trial</button>`;
-        }
-
         if (user.role !== 'guest') {
+          if (isAdmin(user) && pendingCount > 0) {
+            rightHtml += `<a href="#/moderation" class="nav-mod-pill" title="Review pending posts">🛡️ Review (${pendingCount})</a>`;
+          }
+          if (canWrite(user)) {
+            rightHtml += `<a href="#/compose" class="btn-write" id="nav-write-btn" data-new-compose="1">✍️ Write a post</a>`;
+          }
           rightHtml += `
             <button type="button" class="account-pill-btn" id="account-pill-btn" aria-expanded="${hubOpen}" aria-haspopup="true">
               ${renderAvatar(user)}
@@ -1555,6 +1643,9 @@
               <span class="role-badge ${esc(user.role)}">${esc(user.roleBadge)}</span>
             </button>
           `;
+        } else {
+          rightHtml += `<button type="button" class="btn-ghost" id="nav-signin-btn">Sign in</button>`;
+          rightHtml += `<button type="button" class="btn-primary" id="nav-trial-btn">Book free trial</button>`;
         }
 
         rightHtml += `
@@ -1567,47 +1658,24 @@
 
         if (hubOpen && user.role !== 'guest') {
           rightHtml += `
-            <div class="account-hub" id="account-hub" role="dialog" aria-label="Linked Speako Account Hub">
+            <div class="account-hub" id="account-hub" role="dialog" aria-label="Speako Account Hub">
               <div class="hub-header">
                 ${renderAvatar(user)}
-                <div>
+                <div style="min-width:0;">
                   <div class="hub-name">${esc(user.fullName)}</div>
-                  <div class="hub-handle">${esc(user.handle)} · <span class="role-badge ${esc(user.role)}">${esc(user.roleBadge)}</span></div>
+                  <div class="hub-handle">${esc(user.email || user.handle)} · <span class="role-badge ${esc(user.role)}">${esc(user.roleBadge)}</span></div>
                 </div>
               </div>
               <div class="hub-actions">
-                <a class="hub-item" href="#/author/${esc(user.id)}" data-close-hub><span>👤 View my channel &amp; posts</span><span>→</span></a>
+                <a class="hub-item" href="#/author/${esc(user.id)}" data-close-hub><span>👤 My channel &amp; posts</span><span>→</span></a>
                 ${canWrite(user) ? `<a class="hub-item" href="#/compose" data-close-hub data-new-compose="1"><span>✍️ Write a post / What's on your mind</span><span>→</span></a>` : ''}
                 ${canWrite(user) ? `<button type="button" class="hub-item" id="hub-drafts-btn"><span>🗂️ Drafts (${DRAFTS.length})</span><span>Open</span></button>` : ''}
-                <a class="hub-item" href="${esc(user.portalUrl)}" target="_blank" rel="noopener"><span>↗ Open Speako ${esc(user.role === 'student' ? 'Portal' : 'Workspace')}</span></a>
+                <button type="button" class="hub-item" id="hub-settings-btn"><span>⚙️ Account Settings &amp; Photo</span><span>Edit</span></button>
+                ${isAdmin(user) ? `<a class="hub-item" href="#/moderation" data-close-hub><span>🛡️ Admin Moderation Queue${pendingCount ? ` (${pendingCount})` : ''}</span><span>→</span></a>` : ''}
+                <a class="hub-item" href="${esc(user.portalUrl)}" rel="noopener"><span>↗ Open My ${esc(user.role === 'student' ? 'Student Portal' : user.role === 'admin' ? 'Admin Portal' : 'Teacher Portal')}</span></a>
               </div>
-              <div class="hub-section-label">Switch Linked Account</div>
-              <div class="hub-switcher">
-                ${switcherAccounts.map((id) => {
-                  const a = ACCOUNTS[id];
-                  const active = id === activeAccountId;
-                  return `
-                    <button type="button" class="switch-row ${active ? 'is-current' : ''}" data-switch-acc="${esc(id)}">
-                      <span class="switch-left">
-                        ${renderAvatar(a)}
-                        <span class="switch-meta">
-                          <div class="switch-name">${esc(a.name)}</div>
-                          <div class="switch-role">${esc(a.roleBadge)} · ${esc(a.handle)}</div>
-                        </span>
-                      </span>
-                      ${active ? '<span class="switch-check">✓</span>' : ''}
-                    </button>
-                  `;
-                }).join('')}
-                <button type="button" class="switch-row" data-switch-acc="guest">
-                  <span class="switch-left">
-                    ${renderAvatar(ACCOUNTS.guest)}
-                    <span class="switch-meta">
-                      <div class="switch-name">Sign out (Guest)</div>
-                      <div class="switch-role">Preview public reader view</div>
-                    </span>
-                  </span>
-                </button>
+              <div class="hub-actions" style="border-bottom:none;padding-bottom:0;">
+                <button type="button" class="hub-item" id="hub-signout-btn" style="color:#B91C1C;"><span>🚪 Sign out</span></button>
               </div>
             </div>
           `;
@@ -1618,15 +1686,19 @@
         const portalNav = document.getElementById('nav-portal-link');
         if (portalNav) portalNav.setAttribute('href', user.portalUrl || '/schedule/');
 
-        // Mobile menu links
         mobileMenu.innerHTML = `
           <a href="/">Home</a>
           <a href="/thai.html">Thai Courses</a>
           <a href="/english.html">English Courses</a>
           <a href="#/" class="is-active" aria-current="page">Journal</a>
           <a href="${esc(user.portalUrl || '/schedule/')}">Portal</a>
-          ${user.role !== 'guest' ? `<a href="#/author/${esc(user.id)}">👤 My Channel (${esc(user.name)})</a>` : `<button type="button" id="mobile-signin-btn">Sign in to Speako</button>`}
-          ${canWrite(user) ? `<a href="#/compose" class="mobile-write-btn" data-new-compose="1">✍️ Write a post / What's on your mind</a>` : `<button type="button" class="mobile-write-btn" id="mobile-switch-teacher">Switch to Teacher Channel</button>`}
+          ${user.role !== 'guest'
+            ? `<a href="#/author/${esc(user.id)}">👤 My Channel (${esc(user.name)})</a>
+               <button type="button" id="mobile-settings-btn">⚙️ Account Settings &amp; Photo</button>
+               ${isAdmin(user) ? `<a href="#/moderation">🛡️ Moderation Queue${pendingCount ? ` (${pendingCount})` : ''}</a>` : ''}
+               ${canWrite(user) ? `<a href="#/compose" class="mobile-write-btn" data-new-compose="1">✍️ Write a post</a>` : ''}
+               <button type="button" id="mobile-signout-btn" style="color:#B91C1C;">🚪 Sign out</button>`
+            : `<button type="button" class="mobile-write-btn" id="mobile-signin-btn">Sign in with Google / Speako</button>`}
         `;
 
         wireNavListeners();
@@ -1642,11 +1714,9 @@
           });
         }
         const signin = document.getElementById('nav-signin-btn');
-        if (signin) signin.addEventListener('click', openSignInModal);
+        if (signin) signin.addEventListener('click', () => openSignInModal('signin'));
         const mSignin = document.getElementById('mobile-signin-btn');
-        if (mSignin) mSignin.addEventListener('click', openSignInModal);
-        const mSwitch = document.getElementById('mobile-switch-teacher');
-        if (mSwitch) mSwitch.addEventListener('click', () => switchAccount('kendrick'));
+        if (mSignin) mSignin.addEventListener('click', () => openSignInModal('signin'));
         const trial = document.getElementById('nav-trial-btn');
         if (trial) trial.addEventListener('click', () => { window.location.href = '/schedule/?mode=signup&course=thai'; });
 
@@ -1663,9 +1733,26 @@
           });
         }
 
-        document.querySelectorAll('[data-switch-acc]').forEach((btn) => {
-          btn.addEventListener('click', () => switchAccount(btn.getAttribute('data-switch-acc')));
-        });
+        const settingsBtn = document.getElementById('hub-settings-btn');
+        if (settingsBtn) {
+          settingsBtn.addEventListener('click', () => {
+            hubOpen = false;
+            renderNavbarActions();
+            openProfileSettingsModal();
+          });
+        }
+        const mSettingsBtn = document.getElementById('mobile-settings-btn');
+        if (mSettingsBtn) {
+          mSettingsBtn.addEventListener('click', () => {
+            mobileMenu.classList.remove('is-open');
+            openProfileSettingsModal();
+          });
+        }
+        const signOutBtn = document.getElementById('hub-signout-btn');
+        if (signOutBtn) signOutBtn.addEventListener('click', signOutJournal);
+        const mSignOutBtn = document.getElementById('mobile-signout-btn');
+        if (mSignOutBtn) mSignOutBtn.addEventListener('click', signOutJournal);
+
         document.querySelectorAll('[data-close-hub]').forEach((el) => {
           el.addEventListener('click', () => { hubOpen = false; renderNavbarActions(); });
         });
@@ -1680,61 +1767,81 @@
       }
 
       // =========================================================
-      // 5. TEACHER CHANNEL BAR ("WHAT'S ON YOUR MIND?")
+      // 5. COMMUNITY & TEACHER CHANNEL BAR ("WHAT'S ON YOUR MIND?")
       // =========================================================
       function renderTeacherChannelBar() {
         const user = currentUser();
-        if (canWrite(user)) {
-          teacherChannelSection.innerHTML = `
-            <div class="channel-card">
-              <div class="channel-top-row">
-                <a href="#/author/${esc(user.id)}" class="channel-avatar-wrap" title="View ${esc(user.name)}'s channel">
-                  ${renderAvatar(user)}
-                  <span class="online-dot" aria-hidden="true"></span>
-                </a>
-                <button type="button" class="channel-prompt-btn" id="channel-mind-btn">
-                  What's on your mind, ${esc(user.name)}? Share a lesson note, photo story, or article…
-                </button>
-                <a href="#/compose" class="btn-write" data-new-compose="1">✍️ Write a post</a>
-              </div>
-              <div class="channel-actions-row">
-                <div class="channel-quick-pills">
-                  <button type="button" class="quick-action-chip" data-compose-launch="photo">🖼️ Upload Pics</button>
-                  <button type="button" class="quick-action-chip" data-compose-launch="phrase">🇹🇭 Thai Phrase Card</button>
-                  <button type="button" class="quick-action-chip" data-compose-launch="update">💬 Quick Update</button>
-                  <button type="button" class="quick-action-chip" data-compose-launch="article">📰 Full Article</button>
-                </div>
-                <span class="channel-role-hint">Signed in as ${esc(user.handle)} · ${esc(user.roleBadge)}</span>
-              </div>
-            </div>
-          `;
-          document.getElementById('channel-mind-btn').addEventListener('click', () => {
-            composer = blankComposerState();
-            location.hash = '#/compose';
-          });
-          teacherChannelSection.querySelectorAll('[data-compose-launch]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const mode = btn.getAttribute('data-compose-launch');
-              composer = blankComposerState();
-              if (mode === 'article') composer.format = 'article';
-              if (mode === 'phrase') composer.showPhrasePanel = true;
-              location.hash = mode === 'photo' ? '#/compose?action=photo' : '#/compose';
-            });
-          });
-        } else {
-          const label = user.role === 'student' ? `Student (${user.name})` : 'Guest';
+        if (user.role === 'guest') {
           teacherChannelSection.innerHTML = `
             <div class="guest-channel-bar">
-              <span>Viewing as <strong>${esc(label)}</strong> — switch to a Teacher account in the top-right pill to write a post.</span>
-              <button type="button" class="btn-write" id="quick-switch-teacher">Switch to Teacher (${esc(ACCOUNTS.kendrick.name)})</button>
+              <span><strong>Join The Speako Journal</strong> — Sign in with Google or your Speako account to post stories, photos, and set your profile picture.</span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn-write" id="guest-signin-cta">Sign in with Google / Email</button>
+              </div>
             </div>
           `;
-          document.getElementById('quick-switch-teacher').addEventListener('click', () => switchAccount('kendrick'));
+          document.getElementById('guest-signin-cta').addEventListener('click', () => openSignInModal('signin'));
+          return;
         }
+
+        if (!canWrite(user)) {
+          teacherChannelSection.innerHTML = `
+            <div class="guest-channel-bar">
+              <span>Signed in as <strong>${esc(user.name)}</strong> · Posting is currently disabled by Admin for your account.</span>
+              <button type="button" class="btn-ghost" id="disabled-settings-btn">⚙️ Account Settings</button>
+            </div>
+          `;
+          document.getElementById('disabled-settings-btn').addEventListener('click', openProfileSettingsModal);
+          return;
+        }
+
+        const permHint =
+          user.role === 'admin'
+            ? 'Direct publish · Admin privileges'
+            : user.postPermission === 'ai_auto'
+              ? '🤖 AI Guard auto-publishes safe posts'
+              : '🤖 AI Guard checked + Admin approval before going public';
+
+        teacherChannelSection.innerHTML = `
+          <div class="channel-card">
+            <div class="channel-top-row">
+              <a href="#/author/${esc(user.id)}" class="channel-avatar-wrap" title="View ${esc(user.name)}'s channel">
+                ${renderAvatar(user)}
+                <span class="online-dot" aria-hidden="true"></span>
+              </a>
+              <button type="button" class="channel-prompt-btn" id="channel-mind-btn">
+                What's on your mind, ${esc(user.name)}? Share a photo story, study tip, or article…
+              </button>
+              <a href="#/compose" class="btn-write" data-new-compose="1">✍️ Write a post</a>
+            </div>
+            <div class="channel-actions-row">
+              <div class="channel-quick-pills">
+                <button type="button" class="quick-action-chip" data-compose-launch="photo">🖼️ Upload Pics</button>
+                <button type="button" class="quick-action-chip" data-compose-launch="phrase">🇹🇭 Thai Phrase Card</button>
+                <button type="button" class="quick-action-chip" data-compose-launch="update">💬 Quick Update</button>
+                <button type="button" class="quick-action-chip" data-compose-launch="article">📰 Full Article</button>
+              </div>
+              <span class="channel-role-hint">${esc(user.handle)} · ${permHint}</span>
+            </div>
+          </div>
+        `;
+        document.getElementById('channel-mind-btn').addEventListener('click', () => {
+          composer = blankComposerState();
+          location.hash = '#/compose';
+        });
+        teacherChannelSection.querySelectorAll('[data-compose-launch]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const mode = btn.getAttribute('data-compose-launch');
+            composer = blankComposerState();
+            if (mode === 'article') composer.format = 'article';
+            if (mode === 'phrase') composer.showPhrasePanel = true;
+            location.hash = mode === 'photo' ? '#/compose?action=photo' : '#/compose';
+          });
+        });
       }
 
       // =========================================================
-      // 6. LISTING VIEW (CHIPS, FEATURED, GRID)
+      // 6. LISTING VIEW (PUBLIC APPROVED FEED + MODERATION HINTS)
       // =========================================================
       function matchesFilters(post) {
         const catMatch = activeCategory === 'All' || post.category === activeCategory;
@@ -1744,7 +1851,7 @@
         return (
           post.title.toLowerCase().includes(q) ||
           post.excerpt.toLowerCase().includes(q) ||
-          (ACCOUNTS[post.authorId]?.name || '').toLowerCase().includes(q)
+          (resolveAuthorAccount(post.authorId).name || '').toLowerCase().includes(q)
         );
       }
 
@@ -1782,8 +1889,9 @@
         });
       }
 
-      function renderStoryCardHtml(post, visibleImmediately = false) {
+      function renderStoryCardHtml(post, visibleImmediately = false, showStatus = false) {
         const formatTag = post.format === 'update' ? '<span class="format-badge">💬 Update</span>' : '';
+        const statusTag = showStatus ? renderPostStatusPill(post) : '';
         return `
           <article class="story-card ${visibleImmediately ? 'is-visible' : ''}">
             ${renderCardCover(post, 'story-cover', false)}
@@ -1791,6 +1899,7 @@
               <div class="tag-row">
                 ${renderCatPill(post.category)}
                 ${formatTag}
+                ${statusTag}
               </div>
               <a href="#/post/${esc(post.slug)}"><h3 class="story-title">${esc(post.title)}</h3></a>
               <p class="story-excerpt">${esc(post.excerpt)}</p>
@@ -1804,9 +1913,36 @@
       }
 
       function renderListing() {
-        const featured = POSTS.find((p) => p.featured);
-        const gridPosts = POSTS.filter((p) => p !== featured);
+        const user = currentUser();
+        const publicPosts = POSTS.filter((p) => !p.is_deleted && (p.status || 'approved') === 'approved');
+        const featured = publicPosts.find((p) => p.featured);
+        const gridPosts = publicPosts.filter((p) => p !== featured);
         const isFiltered = activeCategory !== 'All' || searchQuery.trim() !== '';
+
+        // Show pending/review alert banner cleanly for Admin or Author with pending posts
+        const oldAlert = document.getElementById('listing-mod-alert');
+        if (oldAlert) oldAlert.remove();
+        const adminPending = isAdmin(user) ? POSTS.filter((p) => !p.is_deleted && p.status === 'pending').length : 0;
+        const myPending = user.role !== 'guest'
+          ? POSTS.filter((p) => !p.is_deleted && p.authorId === user.id && p.status !== 'approved').length
+          : 0;
+        if (adminPending > 0) {
+          featuredSection.insertAdjacentHTML(
+            'beforebegin',
+            `<div id="listing-mod-alert" class="pending-alert-banner">
+              <span>🛡️ <strong>${adminPending} ${adminPending === 1 ? 'post awaits' : 'posts await'}</strong> Admin approval before going public.</span>
+              <a href="#/moderation" class="btn-primary" style="padding:7px 14px;font-size:12.5px;">Open Review Queue →</a>
+            </div>`
+          );
+        } else if (myPending > 0) {
+          featuredSection.insertAdjacentHTML(
+            'beforebegin',
+            `<div id="listing-mod-alert" class="pending-alert-banner">
+              <span>⏳ You have <strong>${myPending}</strong> submitted ${myPending === 1 ? 'post' : 'posts'} in pending/review on your channel.</span>
+              <a href="#/author/${esc(user.id)}" class="btn-ghost" style="padding:7px 14px;font-size:12.5px;">View My Submissions →</a>
+            </div>`
+          );
+        }
 
         if (featured && (!isFiltered || matchesFilters(featured))) {
           featuredSection.hidden = false;
@@ -1844,7 +1980,7 @@
         } else {
           emptyState.hidden = true;
           loadMoreWrap.hidden = isFiltered;
-          storiesGrid.innerHTML = filteredGrid.map((p) => renderStoryCardHtml(p, false)).join('');
+          storiesGrid.innerHTML = filteredGrid.map((p) => renderStoryCardHtml(p, false, false)).join('');
           observeStoryCards();
         }
       }
@@ -1854,6 +1990,21 @@
       // =========================================================
       function renderComposer(autoOpenPhotoPicker = false) {
         const user = currentUser();
+        if (user.role === 'guest') {
+          composeView.innerHTML = `
+            <div class="compose-topbar">
+              <a class="back-pill" href="#/">← Back to Feed</a>
+            </div>
+            <div class="empty-state">
+              <img src="/schedule/mascot/cartoon/transparent/07_thinking.png" alt="Speako mascot" />
+              <h3>Sign in to share on The Speako Journal</h3>
+              <p>Sign in with your Google or Speako account so your story is linked to your real profile.</p>
+              <button type="button" class="btn-write" id="compose-signin-btn">Sign in with Google / Email</button>
+            </div>
+          `;
+          document.getElementById('compose-signin-btn').addEventListener('click', () => openSignInModal('signin'));
+          return;
+        }
         if (!canWrite(user)) {
           composeView.innerHTML = `
             <div class="compose-topbar">
@@ -1861,12 +2012,11 @@
             </div>
             <div class="empty-state">
               <img src="/schedule/mascot/cartoon/transparent/07_thinking.png" alt="Speako mascot" />
-              <h3>Teacher or Admin account needed to write posts</h3>
-              <p>You are currently viewing as <strong>${esc(user.name)}</strong>. Switch to a Teacher account to unlock the X-inspired Post Studio.</p>
-              <button type="button" class="btn-write" id="compose-switch-teacher">Switch to Kendrick (Lead Teacher)</button>
+              <h3>Posting disabled for your account</h3>
+              <p>Your account currently does not have posting permission. Contact Speako Admin if you would like to publish.</p>
+              <a href="#/" class="btn-ghost">Back to Journal</a>
             </div>
           `;
-          document.getElementById('compose-switch-teacher').addEventListener('click', () => switchAccount('kendrick'));
           return;
         }
 
@@ -1875,18 +2025,25 @@
         const pct = Math.min(1, words / 250);
         const circ = 2 * Math.PI * 10;
         const dashOffset = circ * (1 - pct);
+        const modBannerHtml = composer.lastRejection
+          ? `<div class="guard-alert-box"><strong>🤖 Speako AI Guard did not publish this submission:</strong> ${esc(composer.lastRejection)}<br><small>Please revise your text below to align with Speako community standards and try again.</small></div>`
+          : (!isAdmin(user) && user.postPermission !== 'ai_auto'
+            ? `<div class="guard-alert-box is-pending"><strong>🤖 AI Guard + Admin Review:</strong> Your post will be checked automatically for safety &amp; reputation, then approved by Admin before appearing in the public feed.</div>`
+            : '');
 
         composeView.innerHTML = `
           <div class="compose-topbar">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <a class="back-pill" href="#/">← Back to Feed</a>
-              <span class="compose-status-pill">${composer.editingSlug ? 'Editing published post' : 'Studio Ready'}</span>
+              <span class="compose-status-pill">${composer.editingSlug ? 'Editing post' : 'Studio Ready'}</span>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <button type="button" class="btn-ghost" id="save-draft-btn">Save draft</button>
-              <button type="button" class="btn-coral" id="top-publish-btn">${composer.editingSlug ? 'Update post →' : 'Publish post →'}</button>
+              <button type="button" class="btn-coral" id="top-publish-btn" ${composer.isSubmitting ? 'disabled' : ''}>${composer.isSubmitting ? 'Checking…' : (composer.editingSlug ? 'Update & Check →' : 'Submit Post →')}</button>
             </div>
           </div>
+
+          ${modBannerHtml}
 
           <div class="compose-studio-grid">
             <div class="composer-card">
@@ -1905,17 +2062,19 @@
                 </div>
               </div>
 
-              <!-- Category & Pin Featured -->
+              <!-- Category & Pin Featured (Admin only) -->
               <div class="composer-meta-controls">
                 <div class="cat-select-pills">
                   ${CATEGORIES.filter((c) => c.name !== 'All').map((c) => `
                     <button type="button" class="cat-opt-pill ${composer.category === c.name ? 'is-active' : ''}" data-comp-cat="${esc(c.name)}">${esc(c.name)}</button>
                   `).join('')}
                 </div>
-                <label class="pin-toggle">
-                  <input type="checkbox" id="comp-featured" ${composer.featured ? 'checked' : ''} />
-                  <span>★ Pin as Featured</span>
-                </label>
+                ${isAdmin(user) ? `
+                  <label class="pin-toggle">
+                    <input type="checkbox" id="comp-featured" ${composer.featured ? 'checked' : ''} />
+                    <span>★ Pin as Featured</span>
+                  </label>
+                ` : ''}
               </div>
 
               <!-- Title & Excerpt -->
@@ -2165,10 +2324,10 @@
         const quoteIn = document.getElementById('comp-quote');
         const thaiIn = document.getElementById('comp-cover-thai');
 
-        titleIn.addEventListener('input', () => { composer.title = titleIn.value; updateLivePreview(); });
-        excerptIn.addEventListener('input', () => { composer.excerpt = excerptIn.value; updateLivePreview(); });
-        bodyIn.addEventListener('input', () => { composer.bodyText = bodyIn.value; updateLivePreview(); });
-        featIn.addEventListener('change', () => { composer.featured = featIn.checked; updateLivePreview(); });
+        if (titleIn) titleIn.addEventListener('input', () => { composer.title = titleIn.value; updateLivePreview(); });
+        if (excerptIn) excerptIn.addEventListener('input', () => { composer.excerpt = excerptIn.value; updateLivePreview(); });
+        if (bodyIn) bodyIn.addEventListener('input', () => { composer.bodyText = bodyIn.value; updateLivePreview(); });
+        if (featIn) featIn.addEventListener('change', () => { composer.featured = featIn.checked; updateLivePreview(); });
         if (quoteIn) quoteIn.addEventListener('input', () => { composer.pullQuote = quoteIn.value; });
         if (thaiIn) thaiIn.addEventListener('input', () => { composer.coverThai = thaiIn.value; updateLivePreview(); });
 
@@ -2313,6 +2472,14 @@
 
       async function publishComposerPost() {
         const user = currentUser();
+        if (user.role === 'guest') {
+          openSignInModal('signin');
+          return;
+        }
+        if (!canWrite(user)) {
+          showToast('Posting is disabled for your account.');
+          return;
+        }
         const bodyClean = (composer.bodyText || '').trim();
         const titleClean = (composer.title || '').trim() || (composer.format === 'update' && bodyClean ? bodyClean.split('\n')[0].slice(0, 70) : '');
         if (!titleClean) {
@@ -2330,70 +2497,98 @@
         const slug = composer.editingSlug || slugify(titleClean);
         const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
-        if (composer.featured) {
-          POSTS.forEach((p) => { p.featured = false; });
-        }
-
-        const newPost = {
+        const payload = {
           slug,
           title: titleClean,
           category: composer.category,
           format: composer.format,
           excerpt: (composer.excerpt || '').trim() || bodyClean.replace(/^#+\s*/gm, '').slice(0, 150) || 'Shared on The Speako Journal.',
-          authorId: user.id,
-          authorName: user.name,
-          authorHandle: user.handle,
-          authorRole: user.role,
-          authorBadge: user.roleBadge,
-          authorAvatar: user.photo || user.initials,
           date: nowStr,
           readTime: `${Math.max(1, Math.ceil(words / 180))} min read`,
-          featured: composer.featured,
+          featured: isAdmin(user) ? composer.featured : false,
           photos: JSON.parse(JSON.stringify(composer.photos)),
           coverPhotoIdx: composer.coverPhotoIdx,
           coverMode: composer.photos.length ? composer.coverMode : 'gradient',
           cover: { from: grad.from, to: grad.to, thai: composer.coverThai || 'Speako', mascot: composer.coverMascot },
           bodyText: bodyClean,
           pullQuote: composer.showQuotePanel ? composer.pullQuote.trim() : '',
-          phrases: validPhrases,
-          _custom: true
+          phrases: validPhrases
         };
 
-        const existingIdx = POSTS.findIndex((p) => p.slug === slug);
-        if (existingIdx >= 0) {
-          POSTS[existingIdx] = newPost;
-        } else {
-          POSTS.unshift(newPost);
-        }
+        composer.isSubmitting = true;
+        composer.lastRejection = '';
+        renderComposer();
 
-        savePostsState();
-        const useRealAuth = !sessionStorage.getItem('speako_journal_demo_switch');
-        let syncedServer = false;
         try {
-          await apiRequest('/api/posts/save', newPost, useRealAuth);
-          syncedServer = true;
-        } catch (_) {}
+          const res = await apiRequest('/api/posts/save', payload, true);
+          composer.isSubmitting = false;
+          const savedPost = res.post || { ...payload, slug: res.slug || slug, authorId: user.id, status: res.status, aiStatus: res.ai_status, aiReason: res.ai_reason };
+          if (savedPost.featured && savedPost.status === 'approved') {
+            POSTS.forEach((p) => { p.featured = false; });
+          }
+          const idx = POSTS.findIndex((p) => p.slug === savedPost.slug);
+          if (idx >= 0) POSTS[idx] = savedPost;
+          else POSTS.unshift(savedPost);
+          saveApprovedPostsCache();
 
-        composer = blankComposerState();
-        activeCategory = 'All';
-        searchQuery = '';
-        renderChips();
-        renderListing();
-        location.hash = '#/';
-        showToast(existingIdx >= 0 ? 'Post updated!' : (syncedServer ? 'Published & saved to Speako!' : 'Published locally!'));
+          if (res.status === 'rejected') {
+            composer.editingSlug = savedPost.slug;
+            composer.lastRejection = res.ai_reason || 'Blocked by Speako AI safety & reputation check.';
+            renderComposer();
+            showToast('Blocked by AI Guard — please revise');
+            return;
+          }
+
+          composer = blankComposerState();
+          activeCategory = 'All';
+          searchQuery = '';
+          renderChips();
+          renderListing();
+
+          if (res.status === 'pending') {
+            authorProfileTab = 'pending';
+            location.hash = `#/author/${encodeURIComponent(user.id)}`;
+            showToast(res.ai_status === 'passed' ? 'AI verified safe — sent to Admin for approval!' : 'Submitted for Admin review!');
+          } else {
+            location.hash = '#/';
+            showToast(idx >= 0 ? 'Post updated!' : 'Published to Speako Journal!');
+          }
+        } catch (err) {
+          composer.isSubmitting = false;
+          renderComposer();
+          showToast(err.message || 'Could not save post. Please try again.');
+        }
       }
 
       // =========================================================
       // 8. AUTHOR PROFILE / CHANNEL VIEW (#/author/<id>)
       // =========================================================
       function renderAuthorProfile(authorId) {
-        const acc = ACCOUNTS[authorId] || ACCOUNTS.kendrick;
-        const authorPosts = POSTS.filter((p) => p.authorId === acc.id);
-        const mediaPosts = authorPosts.filter((p) => (p.photos || []).length > 0);
-        const totalPhotos = authorPosts.reduce((sum, p) => sum + ((p.photos || []).length), 0);
-        const isSelf = currentUser().id === acc.id && canWrite(currentUser());
+        const user = currentUser();
+        const acc = resolveAuthorAccount(authorId);
+        const isSelf = user.role !== 'guest' && (user.id === acc.id || (user.id === 'user-teacher-kendrick' && acc.id === 'kendrick') || (user.id === 'admin-main' && acc.id === 'admin'));
+        const isKendrickAlias = acc.id === 'kendrick' || acc.id === 'user-teacher-kendrick';
+        const isAdminAlias = acc.id === 'admin' || acc.id === 'admin-main';
 
-        const shownList = authorProfileTab === 'media' ? mediaPosts : authorPosts;
+        const authorPostsAll = POSTS.filter((p) => {
+          if (p.is_deleted) return false;
+          if (isKendrickAlias) return p.authorId === 'kendrick' || p.authorId === 'user-teacher-kendrick';
+          if (isAdminAlias) return p.authorId === 'admin' || p.authorId === 'admin-main';
+          return p.authorId === acc.id;
+        });
+
+        const approvedPosts = authorPostsAll.filter((p) => (p.status || 'approved') === 'approved');
+        const pendingPosts = authorPostsAll.filter((p) => (p.status || 'approved') !== 'approved');
+        const mediaPosts = approvedPosts.filter((p) => (p.photos || []).length > 0);
+        const totalPhotos = approvedPosts.reduce((sum, p) => sum + ((p.photos || []).length), 0);
+        const canSeePending = isSelf || isAdmin(user);
+
+        if (!canSeePending && authorProfileTab === 'pending') authorProfileTab = 'posts';
+        const shownList = authorProfileTab === 'media'
+          ? mediaPosts
+          : (authorProfileTab === 'pending' && canSeePending)
+            ? pendingPosts
+            : approvedPosts;
 
         authorView.innerHTML = `
           <div class="article-topbar">
@@ -2407,8 +2602,8 @@
               <div class="profile-avatar-row">
                 ${renderAvatar(acc, 'profile-avatar-lg')}
                 <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                  ${isSelf ? `<a href="#/compose" class="btn-write" data-new-compose="1">+ What's on your mind? Write a post</a>` : ''}
-                  ${currentUser().id !== acc.id && acc.role !== 'guest' ? `<button type="button" class="btn-ghost" id="profile-switch-btn">Switch to ${esc(acc.name)}</button>` : ''}
+                  ${isSelf ? `<button type="button" class="btn-ghost" id="profile-edit-btn">⚙️ Edit Profile &amp; Photo</button>` : ''}
+                  ${isSelf && canWrite(user) ? `<a href="#/compose" class="btn-write" data-new-compose="1">+ Write a post</a>` : ''}
                 </div>
               </div>
               <div class="profile-name-line">
@@ -2418,26 +2613,28 @@
               <div class="profile-handle">${esc(acc.handle)} · ${esc(acc.title)}</div>
               <p class="profile-bio">${esc(acc.bio)}</p>
               <div class="profile-stats">
-                <span>${authorPosts.length} Published ${authorPosts.length === 1 ? 'Story' : 'Stories'}</span>
+                <span>${approvedPosts.length} Published ${approvedPosts.length === 1 ? 'Story' : 'Stories'}</span>
                 <span>${totalPhotos} Attached ${totalPhotos === 1 ? 'Photo' : 'Photos'}</span>
+                ${canSeePending && pendingPosts.length ? `<span>${pendingPosts.length} In Review</span>` : ''}
               </div>
             </div>
           </div>
 
           <div class="profile-tabs">
-            <button type="button" class="chip-btn ${authorProfileTab === 'posts' ? 'is-active' : ''}" data-ptab="posts">Published Posts (${authorPosts.length})</button>
-            <button type="button" class="chip-btn ${authorProfileTab === 'media' ? 'is-active' : ''}" data-ptab="media">Media &amp; Photos (${mediaPosts.length})</button>
+            <button type="button" class="chip-btn ${authorProfileTab === 'posts' ? 'is-active' : ''}" data-ptab="posts">Published (${approvedPosts.length})</button>
+            <button type="button" class="chip-btn ${authorProfileTab === 'media' ? 'is-active' : ''}" data-ptab="media">Media (${mediaPosts.length})</button>
+            ${canSeePending ? `<button type="button" class="chip-btn ${authorProfileTab === 'pending' ? 'is-active' : ''}" data-ptab="pending">Pending &amp; Review (${pendingPosts.length})</button>` : ''}
           </div>
 
           ${shownList.length ? `
             <div class="stories-grid">
-              ${shownList.map((p) => renderStoryCardHtml(p, true)).join('')}
+              ${shownList.map((p) => renderStoryCardHtml(p, true, authorProfileTab === 'pending')).join('')}
             </div>
           ` : `
             <div class="empty-state">
               <img src="/schedule/mascot/cartoon/transparent/02_curious.png" alt="Speako mascot" />
-              <h3>No ${authorProfileTab === 'media' ? 'photo posts' : 'stories'} yet</h3>
-              <p>${isSelf ? 'Click Write a post above to publish your first update or photo story!' : 'Check back soon for updates from this author.'}</p>
+              <h3>No ${authorProfileTab === 'media' ? 'photo posts' : authorProfileTab === 'pending' ? 'pending or rejected posts' : 'published stories'} yet</h3>
+              <p>${isSelf && canWrite(user) ? 'Click Write a post above to share a story or photo update!' : 'Check back soon for updates from this member.'}</p>
             </div>
           `}
         `;
@@ -2445,11 +2642,165 @@
         authorView.querySelectorAll('[data-ptab]').forEach((btn) => {
           btn.addEventListener('click', () => {
             authorProfileTab = btn.getAttribute('data-ptab');
-            renderAuthorProfile(acc.id);
+            renderAuthorProfile(authorId);
           });
         });
-        const sw = document.getElementById('profile-switch-btn');
-        if (sw) sw.addEventListener('click', () => switchAccount(acc.id));
+        const editProfBtn = document.getElementById('profile-edit-btn');
+        if (editProfBtn) editProfBtn.addEventListener('click', openProfileSettingsModal);
+      }
+
+      // =========================================================
+      // 8B. ADMIN MODERATION QUEUE (#/moderation)
+      // =========================================================
+      function renderModerationQueue() {
+        const user = currentUser();
+        if (!isAdmin(user)) {
+          moderationView.innerHTML = `
+            <div class="article-topbar"><a class="back-pill" href="#/">← Back to Feed</a></div>
+            <div class="empty-state">
+              <img src="/schedule/mascot/cartoon/transparent/07_thinking.png" alt="Speako mascot" />
+              <h3>Admin access required</h3>
+              <p>Only the Speako Main Admin account can approve, reject, or manage community post permissions.</p>
+              <a href="#/" class="btn-primary">Return to Journal</a>
+            </div>
+          `;
+          return;
+        }
+
+        const active = POSTS.filter((p) => !p.is_deleted);
+        const counts = {
+          pending: active.filter((p) => p.status === 'pending').length,
+          rejected: active.filter((p) => p.status === 'rejected').length,
+          approved: active.filter((p) => (p.status || 'approved') === 'approved').length
+        };
+        const filtered = active.filter((p) => (p.status || 'approved') === modFilter);
+
+        moderationView.innerHTML = `
+          <div class="article-topbar">
+            <a class="back-pill" href="#/">← Back to Feed</a>
+            <a href="/schedule/admin.html?tab=journal" class="btn-ghost" style="padding:7px 14px;font-size:13px;">Open Admin Portal ↗</a>
+          </div>
+
+          <div class="composer-card" style="margin-bottom:18px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div>
+                <h1 style="font-size:26px;color:var(--navy);margin-bottom:4px;">🛡️ Admin Post Approval &amp; AI Guard</h1>
+                <p style="font-size:13.5px;color:var(--muted);">Review AI-screened submissions and control which accounts require manual approval or AI auto-publish.</p>
+              </div>
+              <div class="profile-tabs" style="margin:0;">
+                <button type="button" class="chip-btn ${modFilter === 'pending' ? 'is-active' : ''}" data-mfilter="pending">⏳ Pending (${counts.pending})</button>
+                <button type="button" class="chip-btn ${modFilter === 'rejected' ? 'is-active' : ''}" data-mfilter="rejected">🚫 Rejected (${counts.rejected})</button>
+                <button type="button" class="chip-btn ${modFilter === 'approved' ? 'is-active' : ''}" data-mfilter="approved">✓ Approved (${counts.approved})</button>
+              </div>
+            </div>
+          </div>
+
+          ${filtered.length === 0 ? `
+            <div class="empty-state">
+              <img src="/schedule/mascot/cartoon/transparent/01_very_happy.png" alt="Speako mascot" />
+              <h3>No ${esc(modFilter)} posts</h3>
+              <p>Everything in this queue is handled cleanly.</p>
+            </div>
+          ` : `
+            <div class="mod-list">
+              ${filtered.map((p) => {
+                const authorAcc = resolveAuthorAccount(p.authorId);
+                const isCustomDb = Boolean(p.created_at || p.updated_at || p.aiStatus || p.status !== 'approved');
+                return `
+                  <article class="mod-card">
+                    <div class="mod-card-head">
+                      <div style="display:flex;align-items:center;gap:12px;">
+                        ${renderAvatar(authorAcc)}
+                        <div>
+                          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong style="color:var(--navy);font-size:14.5px;">${esc(authorAcc.name)}</strong>
+                            <span class="role-badge ${esc(authorAcc.role)}">${esc(authorAcc.roleBadge)}</span>
+                            ${renderCatPill(p.category)}
+                            ${renderPostStatusPill(p) || '<span class="status-pill approved">✓ Live Public</span>'}
+                            ${renderAiBadge(p)}
+                          </div>
+                          <div style="font-size:12px;color:var(--muted);margin-top:2px;">${esc(p.date)} · ${esc(p.handle || authorAcc.handle)}</div>
+                        </div>
+                      </div>
+                      <a href="#/post/${esc(p.slug)}" class="btn-ghost" style="padding:6px 13px;font-size:12.5px;">Preview →</a>
+                    </div>
+
+                    <div>
+                      <h3 style="font-size:18px;color:var(--navy);margin-bottom:5px;">${esc(p.title)}</h3>
+                      <p style="font-size:14px;color:var(--muted);">${esc(p.bodyText ? p.bodyText.slice(0, 260) : p.excerpt)}</p>
+                    </div>
+
+                    ${p.aiReason ? `
+                      <div style="padding:10px 14px;border-radius:12px;background:rgba(238,242,247,0.8);font-size:12.5px;color:var(--ink);">
+                        <strong>AI Guard Note:</strong> ${esc(p.aiReason)}
+                      </div>
+                    ` : ''}
+
+                    <div class="mod-actions">
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        ${authorAcc.id !== 'admin-main' && authorAcc.id !== 'admin' && !LEGACY_AUTHORS[authorAcc.id] ? `
+                          <label style="font-size:12px;color:var(--muted);font-weight:700;">Account permission:</label>
+                          <select class="mod-perm-select" data-perm-user="${esc(authorAcc.id)}">
+                            <option value="approval" ${authorAcc.postPermission === 'approval' ? 'selected' : ''}>Needs Admin Approval</option>
+                            <option value="ai_auto" ${authorAcc.postPermission === 'ai_auto' ? 'selected' : ''}>AI-Verified Auto-Publish</option>
+                            <option value="disabled" ${authorAcc.postPermission === 'disabled' ? 'selected' : ''}>Disable Posting</option>
+                          </select>
+                        ` : ''}
+                      </div>
+
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        ${isCustomDb ? `
+                          ${p.status !== 'approved' ? `<button type="button" class="btn-write" style="padding:7px 14px;font-size:12.5px;" data-mod-action="approve" data-mod-slug="${esc(p.slug)}">✓ Approve &amp; Publish</button>` : ''}
+                          ${p.status !== 'rejected' ? `<button type="button" class="btn-ghost" style="padding:7px 14px;font-size:12.5px;" data-mod-action="reject" data-mod-slug="${esc(p.slug)}">🚫 Reject</button>` : ''}
+                        ` : '<span style="font-size:12px;color:var(--muted);">Built-in sample story</span>'}
+                        <button type="button" class="btn-danger-soft" style="padding:7px 14px;font-size:12.5px;" data-mod-action="delete" data-mod-slug="${esc(p.slug)}">🗑️ Delete</button>
+                      </div>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `}
+        `;
+
+        moderationView.querySelectorAll('[data-mfilter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            modFilter = btn.getAttribute('data-mfilter');
+            renderModerationQueue();
+          });
+        });
+
+        moderationView.querySelectorAll('[data-mod-action]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const slug = btn.getAttribute('data-mod-slug');
+            const action = btn.getAttribute('data-mod-action');
+            try {
+              if (action === 'delete' && !POSTS.find((x) => x.slug === slug)?.created_at && !POSTS.find((x) => x.slug === slug)?.updated_at) {
+                await apiRequest('/api/posts/delete', { slug }, true);
+              } else {
+                await apiRequest('/api/admin/posts/moderate', { slug, action }, true);
+              }
+              showToast(action === 'approve' ? 'Post approved & published!' : action === 'reject' ? 'Post rejected' : 'Post deleted');
+              await fetchServerPostsAndSession();
+            } catch (err) {
+              showToast(err.message || 'Action failed');
+            }
+          });
+        });
+
+        moderationView.querySelectorAll('[data-perm-user]').forEach((sel) => {
+          sel.addEventListener('change', async () => {
+            const uid = sel.getAttribute('data-perm-user');
+            const perm = sel.value;
+            try {
+              await apiRequest('/api/admin/user/update', { user_id: uid, action: 'set_post_permission', post_permission: perm }, true);
+              showToast('Updated account posting permission');
+              await fetchServerPostsAndSession();
+            } catch (err) {
+              showToast(err.message || 'Could not update permission');
+            }
+          });
+        });
       }
 
       // =========================================================
@@ -2512,15 +2863,17 @@
       }
 
       function renderArticle(slug) {
-        const post = POSTS.find((p) => p.slug === slug);
+        const post = POSTS.find((p) => p.slug === slug && !p.is_deleted);
         if (!post) {
           location.hash = '#/';
           return;
         }
-        const acc = ACCOUNTS[post.authorId] || ACCOUNTS.admin;
+        const acc = resolveAuthorAccount(post.authorId);
         const user = currentUser();
-        const isOwnerOrAdmin = user.id === post.authorId || user.role === 'admin';
+        const isSelfAuthor = user.role !== 'guest' && (user.id === post.authorId || (user.id === 'user-teacher-kendrick' && post.authorId === 'kendrick') || (user.id === 'admin-main' && post.authorId === 'admin'));
+        const isOwnerOrAdmin = isSelfAuthor || isAdmin(user);
         const photos = post.photos || [];
+        const canSeeStatus = isOwnerOrAdmin && ((post.status || 'approved') !== 'approved' || post.aiReason);
 
         let bodyHtml = post.body ? post.body : (post.bodyText ? formatPlainBodyToHtml(post.bodyText) : buildFallbackBody(post));
         if (post.pullQuote) {
@@ -2530,8 +2883,9 @@
           bodyHtml += renderPhrasesHtml(post.phrases);
         }
 
-        const sameCat = POSTS.filter((p) => p.slug !== post.slug && p.category === post.category);
-        const others = POSTS.filter((p) => p.slug !== post.slug && p.category !== post.category);
+        const publicPosts = POSTS.filter((p) => !p.is_deleted && p.slug !== post.slug && (p.status || 'approved') === 'approved');
+        const sameCat = publicPosts.filter((p) => p.category === post.category);
+        const others = publicPosts.filter((p) => p.category !== post.category);
         const related = sameCat.concat(others).slice(0, 3);
 
         articleView.innerHTML = `
@@ -2542,16 +2896,26 @@
             </div>
             ${isOwnerOrAdmin ? `
               <div class="article-owner-actions">
+                ${isAdmin(user) && post.status !== 'approved' ? `<button type="button" class="btn-write" id="art-approve-btn" style="padding:8px 15px;font-size:13px;">✓ Approve &amp; Publish</button>` : ''}
+                ${isAdmin(user) && post.status === 'pending' ? `<button type="button" class="btn-ghost" id="art-reject-btn" style="padding:8px 15px;font-size:13px;">🚫 Reject</button>` : ''}
                 <button type="button" class="btn-ghost" id="edit-post-btn">✏️ Edit post</button>
                 <button type="button" class="btn-danger-soft" id="delete-post-btn">🗑️ Delete</button>
               </div>
             ` : ''}
           </div>
 
+          ${canSeeStatus ? `
+            <div class="guard-alert-box ${post.status === 'rejected' ? '' : 'is-pending'}">
+              <strong>Status: ${esc((post.status || 'approved').toUpperCase())}</strong> ${renderAiBadge(post)}
+              ${post.aiReason ? ` — ${esc(post.aiReason)}` : ''}
+            </div>
+          ` : ''}
+
           <header class="article-header">
             <div class="tag-row">
               ${renderCatPill(post.category)}
               ${post.format === 'update' ? '<span class="format-badge">💬 Quick Update</span>' : ''}
+              ${renderPostStatusPill(post)}
             </div>
             <h1>${esc(post.title)}</h1>
             ${renderAuthorChip(post)}
@@ -2585,7 +2949,7 @@
             <div class="article-cta-card">
               <div>
                 <h3 style="font-size:18px;color:var(--navy);margin-bottom:4px;">Want to talk about this in Thai?</h3>
-                <p style="font-size:14px;color:var(--muted);">Practice real-life conversation 1-on-1 with ${esc(acc.name)} or our team.</p>
+                <p style="font-size:14px;color:var(--muted);">Practice real-life conversation 1-on-1 with Speako tutors.</p>
               </div>
               <button type="button" class="btn-primary" id="article-trial-btn">Book a free trial lesson →</button>
             </div>
@@ -2593,16 +2957,35 @@
 
           <section class="related-section" aria-label="Keep reading">
             <h2>Keep reading</h2>
-            <div class="stories-grid">${related.map((r) => renderStoryCardHtml(r, true)).join('')}</div>
+            <div class="stories-grid">${related.map((r) => renderStoryCardHtml(r, true, false)).join('')}</div>
           </section>
         `;
 
-        // Photo Lightbox clicks
         articleView.querySelectorAll('[data-lightbox-idx]').forEach((tile) => {
           tile.addEventListener('click', () => openLightbox(photos, Number(tile.getAttribute('data-lightbox-idx'))));
         });
 
-        // Edit & Delete
+        const artApprove = document.getElementById('art-approve-btn');
+        if (artApprove) {
+          artApprove.addEventListener('click', async () => {
+            try {
+              await apiRequest('/api/admin/posts/moderate', { slug: post.slug, action: 'approve' }, true);
+              showToast('Post approved & published!');
+              await fetchServerPostsAndSession();
+            } catch (err) { showToast(err.message); }
+          });
+        }
+        const artReject = document.getElementById('art-reject-btn');
+        if (artReject) {
+          artReject.addEventListener('click', async () => {
+            try {
+              await apiRequest('/api/admin/posts/moderate', { slug: post.slug, action: 'reject' }, true);
+              showToast('Post rejected');
+              await fetchServerPostsAndSession();
+            } catch (err) { showToast(err.message); }
+          });
+        }
+
         const editBtn = document.getElementById('edit-post-btn');
         if (editBtn) {
           editBtn.addEventListener('click', () => {
@@ -2612,13 +2995,16 @@
         const delBtn = document.getElementById('delete-post-btn');
         if (delBtn) {
           delBtn.addEventListener('click', async () => {
-            POSTS = POSTS.filter((p) => p.slug !== post.slug);
-            savePostsState();
-            const useRealAuth = !sessionStorage.getItem('speako_journal_demo_switch');
-            try { await apiRequest('/api/posts/delete', { slug: post.slug }, useRealAuth); } catch (_) {}
-            renderListing();
-            location.hash = '#/';
-            showToast('Post removed from feed');
+            try {
+              await apiRequest('/api/posts/delete', { slug: post.slug }, true);
+              POSTS = POSTS.filter((p) => p.slug !== post.slug);
+              saveApprovedPostsCache();
+              renderListing();
+              location.hash = '#/';
+              showToast('Post removed');
+            } catch (err) {
+              showToast(err.message || 'Could not delete post');
+            }
           });
         }
 
@@ -2632,77 +3018,305 @@
       }
 
       // =========================================================
-      // 10. MODALS (REAL PORTAL SIGN IN + ACCOUNT SWITCHER + LIGHTBOX)
+      // 10. REAL GOOGLE / EMAIL SIGN IN, PROFILE PHOTO & LIGHTBOX MODALS
       // =========================================================
-      function openSignInModal() {
-        modalRoot.hidden = false;
-        modalRoot.innerHTML = `
-          <div class="modal-card" role="dialog" aria-modal="true" aria-label="Sign in to Speako">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <h2 style="font-size:20px;color:var(--navy);">Sign in to Speako</h2>
-              <button type="button" class="btn-ghost" id="close-modal-btn" style="padding:5px 11px;">×</button>
-            </div>
-            <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Sign in with your Speako portal account — sessions stay linked across Journal, Teacher, Admin, and Student pages.</p>
-            <form id="real-signin-form" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
-              <input type="email" id="modal-email-in" class="mini-input" placeholder="Email (e.g. kendrick@speakolanguages.com)" required />
-              <input type="password" id="modal-pw-in" class="mini-input" placeholder="Password" required />
-              <div id="signin-err" style="font-size:12.5px;color:#B91C1C;font-weight:600;" hidden></div>
-              <button type="submit" class="btn-primary" style="width:100%;">Sign in to Portal &amp; Journal</button>
-            </form>
-            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin-bottom:8px;">Or Quick Switch</div>
-            <div style="display:flex;flex-direction:column;gap:6px;">
-              ${['kendrick', 'admin', 'kruploy', 'alex'].map((id) => {
-                const a = ACCOUNTS[id];
-                return `
-                  <button type="button" class="switch-row" style="border:1px solid var(--line-strong);" data-modal-acc="${esc(id)}">
-                    <span class="switch-left">
-                      ${renderAvatar(a)}
-                      <span class="switch-meta">
-                        <div class="switch-name">${esc(a.fullName)}</div>
-                        <div class="switch-role">${esc(a.roleBadge)} · ${esc(a.email)}</div>
-                      </span>
-                    </span>
-                    <span style="font-size:12px;font-weight:700;color:var(--teal-dark);">Switch →</span>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `;
-        document.getElementById('close-modal-btn').addEventListener('click', () => { modalRoot.hidden = true; });
-        modalRoot.querySelectorAll('[data-modal-acc]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            modalRoot.hidden = true;
-            switchAccount(btn.getAttribute('data-modal-acc'));
-          });
-        });
-        document.getElementById('real-signin-form').addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const email = (document.getElementById('modal-email-in').value || '').trim();
-          const password = document.getElementById('modal-pw-in').value || '';
-          const errBox = document.getElementById('signin-err');
-          errBox.hidden = true;
-          try {
-            const res = await apiRequest('/api/login', { email, password }, false);
-            if (res.token) localStorage.setItem('speako_token', res.token);
-            if (res.user) {
-              localStorage.setItem('speako_user_cache', JSON.stringify(res.user));
-              sessionStorage.removeItem('speako_journal_demo_switch');
-              const mapped = mapServerUserToAccountId(res.user);
-              if (mapped) {
-                activeAccountId = mapped;
-                localStorage.setItem(STORAGE_ACCOUNT_KEY, mapped);
-              }
-            }
-            modalRoot.hidden = true;
-            renderNavbarActions();
-            renderTeacherChannelBar();
-            showToast(`Signed in as ${res.user?.name || email}`);
-          } catch (err) {
-            errBox.textContent = err.message || 'Incorrect email or password.';
-            errBox.hidden = false;
+      let _gsiReady = false;
+      let _gsiTimer = 0;
+
+      async function handleJournalGoogleCredential(resp) {
+        if (!resp || !resp.credential) {
+          showToast('Could not verify your Google account. Please try again.');
+          return;
+        }
+        try {
+          const res = await apiRequest('/api/auth/google', { credential: resp.credential }, false);
+          if (res.token) localStorage.setItem('speako_token', res.token);
+          if (res.user) {
+            AUTH_USER = res.user;
+            try { localStorage.setItem('speako_user_cache', JSON.stringify(res.user)); } catch (_) {}
+            registerAuthorEntry(res.user);
           }
+          modalRoot.hidden = true;
+          await fetchServerPostsAndSession();
+          showToast(`Signed in as ${res.user?.name || 'Member'}`);
+        } catch (err) {
+          const errBox = document.getElementById('signin-err');
+          if (errBox) {
+            errBox.textContent = err.message || 'Google sign-in failed.';
+            errBox.hidden = false;
+          } else {
+            showToast(err.message || 'Google sign-in failed.');
+          }
+        }
+      }
+
+      function mountJournalGoogleButton(mode = 'signin', attempt = 0) {
+        if (_gsiTimer) { clearTimeout(_gsiTimer); _gsiTimer = 0; }
+        const slot = document.getElementById('journal-google-slot');
+        if (!slot || modalRoot.hidden) return;
+        if (window.google?.accounts?.id) {
+          if (!_gsiReady) {
+            window.google.accounts.id.initialize({
+              client_id: GOOGLE_CLIENT_ID,
+              callback: handleJournalGoogleCredential,
+              ux_mode: 'popup'
+            });
+            _gsiReady = true;
+          }
+          const w = Math.min(380, Math.max(240, Math.floor((slot.getBoundingClientRect().width || 360) - 4)));
+          slot.innerHTML = '';
+          window.google.accounts.id.renderButton(slot, {
+            type: 'standard',
+            theme: 'outline',
+            size: 'large',
+            shape: 'pill',
+            text: mode === 'signup' ? 'signup_with' : 'continue_with',
+            logo_alignment: 'left',
+            locale: 'en',
+            width: w
+          });
+          return;
+        }
+        if (attempt < 40) {
+          _gsiTimer = setTimeout(() => mountJournalGoogleButton(mode, attempt + 1), 150);
+        } else {
+          slot.innerHTML = `<span style="font-size:12px;color:var(--muted);">Google Sign-In unavailable — use email below</span>`;
+        }
+      }
+
+      function openSignInModal(defaultTab = 'signin') {
+        let authMode = defaultTab === 'signup' ? 'signup' : 'signin';
+        function drawModal() {
+          modalRoot.hidden = false;
+          modalRoot.innerHTML = `
+            <div class="modal-card" role="dialog" aria-modal="true" aria-label="Sign in to Speako">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h2 style="font-size:20px;color:var(--navy);">${authMode === 'signin' ? 'Sign in to Speako' : 'Create Speako Account'}</h2>
+                <button type="button" class="btn-ghost" id="close-modal-btn" style="padding:5px 11px;">×</button>
+              </div>
+              <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">Same account across Speako Website, Portal &amp; Journal.</p>
+
+              <div class="segmented-switch" style="width:100%;display:flex;margin-bottom:12px;">
+                <button type="button" class="seg-tab ${authMode === 'signin' ? 'is-active' : ''}" style="flex:1;" data-auth-tab="signin">Sign In</button>
+                <button type="button" class="seg-tab ${authMode === 'signup' ? 'is-active' : ''}" style="flex:1;" data-auth-tab="signup">Create Account</button>
+              </div>
+
+              <div id="journal-google-slot" class="google-signin-slot">
+                <span style="font-size:12px;color:var(--muted);">Loading Google Sign-In…</span>
+              </div>
+
+              <div class="auth-divider"><span>or use email</span></div>
+
+              <form id="real-auth-form" style="display:flex;flex-direction:column;gap:9px;">
+                ${authMode === 'signup' ? `<input type="text" id="modal-name-in" class="mini-input" placeholder="Full Name" required />` : ''}
+                <input type="email" id="modal-email-in" class="mini-input" placeholder="Email address" required autocomplete="email" />
+                <input type="password" id="modal-pw-in" class="mini-input" placeholder="${authMode === 'signup' ? 'Password (min 6 characters)' : 'Password'}" required minlength="${authMode === 'signup' ? '6' : '1'}" />
+                <div id="signin-err" style="font-size:12.5px;color:#B91C1C;font-weight:600;" hidden></div>
+                <button type="submit" class="btn-primary" style="width:100%;">${authMode === 'signin' ? 'Sign in' : 'Create Free Account'}</button>
+              </form>
+            </div>
+          `;
+          document.getElementById('close-modal-btn').addEventListener('click', () => { modalRoot.hidden = true; });
+          modalRoot.querySelectorAll('[data-auth-tab]').forEach((b) => {
+            b.addEventListener('click', () => {
+              authMode = b.getAttribute('data-auth-tab');
+              drawModal();
+            });
+          });
+          mountJournalGoogleButton(authMode);
+          document.getElementById('real-auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = (document.getElementById('modal-email-in').value || '').trim();
+            const password = document.getElementById('modal-pw-in').value || '';
+            const name = authMode === 'signup' ? (document.getElementById('modal-name-in')?.value || '').trim() : '';
+            const errBox = document.getElementById('signin-err');
+            errBox.hidden = true;
+            try {
+              const endpoint = authMode === 'signup' ? '/api/signup' : '/api/login';
+              const res = await apiRequest(endpoint, authMode === 'signup' ? { name, email, password } : { email, password }, false);
+              if (res.token) localStorage.setItem('speako_token', res.token);
+              if (res.user) {
+                AUTH_USER = res.user;
+                try { localStorage.setItem('speako_user_cache', JSON.stringify(res.user)); } catch (_) {}
+                registerAuthorEntry(res.user);
+              }
+              modalRoot.hidden = true;
+              renderNavbarActions();
+              renderTeacherChannelBar();
+              syncRoute();
+              await fetchServerPostsAndSession();
+              showToast(`Signed in as ${res.user?.name || email}`);
+            } catch (err) {
+              errBox.textContent = err.message || 'Authentication failed.';
+              errBox.hidden = false;
+            }
+          });
+        }
+        drawModal();
+      }
+
+      function compressAvatarFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              const size = 256;
+              const canvas = document.createElement('canvas');
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext('2d');
+              const minSide = Math.min(img.width, img.height);
+              const sx = (img.width - minSide) / 2;
+              const sy = (img.height - minSide) / 2;
+              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+              resolve(canvas.toDataURL('image/jpeg', 0.84));
+            };
+            img.onerror = () => reject(new Error('Invalid image file.'));
+            img.src = ev.target.result;
+          };
+          reader.onerror = () => reject(new Error('Could not read file.'));
+          reader.readAsDataURL(file);
         });
+      }
+
+      function openProfileSettingsModal() {
+        const user = currentUser();
+        if (user.role === 'guest') {
+          openSignInModal('signin');
+          return;
+        }
+        let stagedAvatarUrl = AUTH_USER?.avatar_url || '';
+        let showPwSection = false;
+
+        function drawSettings() {
+          const previewAcc = {
+            ...user,
+            photo: apiPhotoSrc(stagedAvatarUrl) || ((user.id === 'admin-main' || user.id === 'user-teacher-kendrick') && stagedAvatarUrl !== '' ? '/schedule/portrait.png' : '')
+          };
+          modalRoot.hidden = false;
+          modalRoot.innerHTML = `
+            <div class="modal-card" role="dialog" aria-modal="true" aria-label="Account Settings">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <h2 style="font-size:20px;color:var(--navy);">Account Settings &amp; Photo</h2>
+                <button type="button" class="btn-ghost" id="close-settings-btn" style="padding:5px 11px;">×</button>
+              </div>
+
+              <div class="profile-upload-row">
+                ${renderAvatar(previewAcc, 'profile-avatar-preview')}
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <strong style="font-size:13.5px;color:var(--navy);">Profile Picture</strong>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input type="file" id="settings-avatar-file" accept="image/*" hidden />
+                    <button type="button" class="btn-write" id="settings-upload-photo" style="padding:6px 13px;font-size:12.5px;">📷 Upload Photo</button>
+                    ${stagedAvatarUrl ? `<button type="button" class="btn-ghost" id="settings-remove-photo" style="padding:6px 12px;font-size:12.5px;">Remove</button>` : ''}
+                  </div>
+                </div>
+              </div>
+
+              <form id="profile-settings-form" class="modal-form-grid">
+                <div>
+                  <label class="modal-field-label">Display Name</label>
+                  <input type="text" id="set-name" class="mini-input" value="${esc(AUTH_USER?.name || user.fullName)}" required maxlength="80" />
+                </div>
+                <div>
+                  <label class="modal-field-label">Short Bio (shown on your channel &amp; posts)</label>
+                  <textarea id="set-bio" class="mini-input" rows="2" maxlength="400" placeholder="Tell students and teachers a bit about yourself…">${esc(AUTH_USER?.bio || '')}</textarea>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <div>
+                    <label class="modal-field-label">WhatsApp / Phone</label>
+                    <input type="text" id="set-phone" class="mini-input" value="${esc(AUTH_USER?.phone || '')}" maxlength="40" placeholder="+66 ..." />
+                  </div>
+                  <div>
+                    <label class="modal-field-label">Timezone</label>
+                    <input type="text" id="set-tz" class="mini-input" value="${esc(AUTH_USER?.timezone || 'Thailand (GMT+7)')}" maxlength="80" />
+                  </div>
+                </div>
+                <div>
+                  <label class="modal-field-label">Learning Goal</label>
+                  <input type="text" id="set-goal" class="mini-input" value="${esc(AUTH_USER?.learning_goal || '')}" maxlength="300" placeholder="e.g. Daily survival Thai" />
+                </div>
+                <div id="settings-err" style="font-size:12.5px;color:#B91C1C;font-weight:600;" hidden></div>
+                <button type="submit" class="btn-primary" style="width:100%;margin-top:4px;">Save Profile Changes</button>
+              </form>
+
+              <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+                <button type="button" class="btn-ghost" id="toggle-pw-btn" style="width:100%;font-size:12.5px;">${showPwSection ? 'Hide Password Form' : '🔒 Change / Set Password'}</button>
+                ${showPwSection ? `
+                  <form id="settings-pw-form" class="modal-form-grid" style="margin-top:10px;">
+                    <input type="password" id="pw-cur" class="mini-input" placeholder="Current password (blank if Google-only)" />
+                    <input type="password" id="pw-new" class="mini-input" placeholder="New password (min 6 characters)" required minlength="6" />
+                    <button type="submit" class="btn-ghost" style="width:100%;">Update Password</button>
+                  </form>
+                ` : ''}
+              </div>
+            </div>
+          `;
+
+          document.getElementById('close-settings-btn').addEventListener('click', () => { modalRoot.hidden = true; });
+          const fIn = document.getElementById('settings-avatar-file');
+          document.getElementById('settings-upload-photo').addEventListener('click', () => fIn.click());
+          fIn.addEventListener('change', async () => {
+            if (!fIn.files || !fIn.files[0]) return;
+            try {
+              stagedAvatarUrl = await compressAvatarFile(fIn.files[0]);
+              drawSettings();
+            } catch (err) { showToast(err.message); }
+          });
+          const rmBtn = document.getElementById('settings-remove-photo');
+          if (rmBtn) {
+            rmBtn.addEventListener('click', () => { stagedAvatarUrl = ''; drawSettings(); });
+          }
+
+          document.getElementById('profile-settings-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errBox = document.getElementById('settings-err');
+            errBox.hidden = true;
+            try {
+              const res = await apiRequest('/api/profile/update', {
+                name: document.getElementById('set-name').value.trim(),
+                bio: document.getElementById('set-bio').value.trim(),
+                phone: document.getElementById('set-phone').value.trim(),
+                timezone: document.getElementById('set-tz').value.trim(),
+                learning_goal: document.getElementById('set-goal').value.trim(),
+                avatar_url: stagedAvatarUrl
+              }, true);
+              if (res.user) {
+                AUTH_USER = res.user;
+                try { localStorage.setItem('speako_user_cache', JSON.stringify(res.user)); } catch (_) {}
+                registerAuthorEntry(res.user);
+              }
+              modalRoot.hidden = true;
+              renderNavbarActions();
+              renderTeacherChannelBar();
+              syncRoute();
+              await fetchServerPostsAndSession();
+              showToast('Profile & photo saved!');
+            } catch (err) {
+              errBox.textContent = err.message || 'Could not update profile.';
+              errBox.hidden = false;
+            }
+          });
+
+          document.getElementById('toggle-pw-btn').addEventListener('click', () => { showPwSection = !showPwSection; drawSettings(); });
+          const pwForm = document.getElementById('settings-pw-form');
+          if (pwForm) {
+            pwForm.addEventListener('submit', async (e) => {
+              e.preventDefault();
+              try {
+                await apiRequest('/api/profile/password', {
+                  current_password: document.getElementById('pw-cur').value,
+                  new_password: document.getElementById('pw-new').value
+                }, true);
+                showPwSection = false;
+                drawSettings();
+                showToast('Password updated!');
+              } catch (err) { showToast(err.message); }
+            });
+          }
+        }
+        drawSettings();
       }
 
       function openLightbox(photos, idx) {
@@ -2759,6 +3373,7 @@
         listingView.hidden = true;
         composeView.hidden = true;
         authorView.hidden = true;
+        moderationView.hidden = true;
         articleView.hidden = true;
 
         if (hash.startsWith('#/compose')) {
@@ -2788,9 +3403,11 @@
             }
           }
           renderComposer(hash.includes('action=photo'));
+        } else if (hash.startsWith('#/moderation')) {
+          moderationView.hidden = false;
+          renderModerationQueue();
         } else if (hash.startsWith('#/author/')) {
           authorView.hidden = false;
-          authorProfileTab = 'posts';
           renderAuthorProfile(decodeURIComponent(hash.slice('#/author/'.length).split('?')[0]));
         } else if (hash.startsWith('#/post/')) {
           articleView.hidden = false;
@@ -2822,11 +3439,6 @@
         if (hubOpen && !e.target.closest('#account-hub') && !e.target.closest('#account-pill-btn')) {
           hubOpen = false;
           renderNavbarActions();
-        }
-        const demoLink = e.target.closest('[data-demo-nav]');
-        if (demoLink) {
-          e.preventDefault();
-          showToast(`${demoLink.getAttribute('data-demo-nav')} — mockup preview`);
         }
         const fCat = e.target.closest('[data-footer-cat]');
         if (fCat) {

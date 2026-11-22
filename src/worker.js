@@ -12,6 +12,7 @@ const NOTIFY_EMAILS = ["lastpiyah@icloud.com", "lastpiyah@gmail.com"];
 const MAIN_ADMIN_ID = "admin-main";
 const LEAD_TEACHER_ID = "teacher-piya";
 const ROLES = new Set(["student", "teacher", "admin"]);
+const POST_PERMISSIONS = new Set(["ai_auto", "approval", "disabled", "auto"]);
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEKDAYS_BY_UTCDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -125,10 +126,46 @@ async function checkPw(pw, stored) {
   return constantTimeEqualHex(bytesToHex(digest), stored);
 }
 
+function effectivePostPermission(u) {
+  if (!u) return "disabled";
+  if (u.role === "admin") return "auto";
+  if (POST_PERMISSIONS.has(u.post_permission)) return u.post_permission;
+  return u.role === "teacher" ? "ai_auto" : "approval";
+}
+
+function userHandle(u) {
+  const base = String(u?.email || u?.name || u?.id || "member")
+    .split("@")[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "");
+  return `@${base || "member"}`;
+}
+
+function userDefaultAvatar(u) {
+  if (!u) return "/schedule/portrait.png";
+  if (u.avatar_url) return u.avatar_url;
+  if (u.id === "admin-main" || u.id === "user-teacher-kendrick") return "/schedule/portrait.png";
+  return u.avatar || initials(u.name);
+}
+
+function validateAvatarUrl(raw) {
+  const val = String(raw ?? "").trim();
+  if (!val) return "";
+  if (val.startsWith("/schedule/") && val.length <= 240 && !val.includes("..")) return val;
+  if (val.startsWith("https://") && val.length <= 600) return val;
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val) && val.length <= 160000) {
+    return val;
+  }
+  throw new ApiError(400, "Invalid profile image format or image too large (max ~110KB compressed).");
+}
+
 function pubUser(u) {
   if (!u) return null;
   const copy = { ...u };
   delete copy.password_hash;
+  copy.avatar_url = copy.avatar_url || "";
+  copy.bio = copy.bio || "";
+  copy.post_permission = effectivePostPermission(u);
   return copy;
 }
 
@@ -142,7 +179,7 @@ function pubTeacher(t) {
   return d;
 }
 
-function pubPost(p) {
+function pubPost(p, userMap = null) {
   if (!p) return null;
   let cover = {};
   let photos = [];
@@ -150,6 +187,16 @@ function pubPost(p) {
   try { cover = JSON.parse(p.cover_json || "{}"); } catch {}
   try { photos = JSON.parse(p.photos_json || "[]"); } catch {}
   try { phrases = JSON.parse(p.phrases_json || "[]"); } catch {}
+  const u = userMap && p.author_id ? userMap.get(p.author_id) : null;
+  const badge = u
+    ? u.role === "admin"
+      ? "Admin"
+      : u.role === "teacher"
+        ? u.teacher_id === LEAD_TEACHER_ID
+          ? "Lead Teacher"
+          : "Teacher"
+        : "Student"
+    : p.author_badge || "Lead Teacher";
   return {
     slug: p.slug,
     title: p.title,
@@ -157,11 +204,13 @@ function pubPost(p) {
     format: p.format || "update",
     excerpt: p.excerpt || "",
     authorId: p.author_id || "kendrick",
-    authorName: p.author_name || "Kendrick",
-    authorHandle: p.author_handle || "@kendrick",
-    authorRole: p.author_role || "teacher",
-    authorBadge: p.author_badge || "Lead Teacher",
-    authorAvatar: p.author_avatar || "/schedule/portrait.png",
+    authorName: u ? u.name : p.author_name || "Kendrick",
+    authorHandle: u ? userHandle(u) : p.author_handle || "@kendrick",
+    authorRole: u ? u.role : p.author_role || "teacher",
+    authorBadge: badge,
+    authorAvatar: u ? userDefaultAvatar(u) : p.author_avatar || "/schedule/portrait.png",
+    authorBio: u ? u.bio || "" : "",
+    authorPostPermission: u ? effectivePostPermission(u) : "approval",
     date: p.date_str || "",
     readTime: p.read_time || "2 min read",
     featured: Boolean(p.featured),
@@ -173,9 +222,129 @@ function pubPost(p) {
     bodyText: p.body_text || "",
     body: p.body_html || "",
     pullQuote: p.pull_quote || "",
+    status: p.status || "approved",
+    aiStatus: p.ai_status || "",
+    aiReason: p.ai_reason || "",
+    reviewedBy: p.reviewed_by || "",
+    reviewedAt: p.reviewed_at || "",
     is_deleted: Number(p.is_deleted || 0),
+    created_at: p.created_at || "",
     updated_at: p.updated_at || "",
   };
+}
+
+async function moderatePostWithAI(env, postData) {
+  const phraseText = Array.isArray(postData.phrases)
+    ? postData.phrases.map((ph) => `${ph?.thai || ""} ${ph?.roman || ""} ${ph?.eng || ""}`).join(" ")
+    : "";
+  const captionText = Array.isArray(postData.photos)
+    ? postData.photos.map((ph) => ph?.caption || "").filter(Boolean).join(" | ")
+    : "";
+  const combined = [
+    `Category: ${postData.category || ""}`,
+    `Title: ${postData.title || ""}`,
+    `Excerpt: ${postData.excerpt || ""}`,
+    `Body: ${postData.bodyText || ""}`,
+    `Quote: ${postData.pullQuote || ""}`,
+    captionText ? `Captions: ${captionText}` : "",
+    phraseText ? `Phrases: ${phraseText}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 3500);
+
+  const lower = combined.toLowerCase();
+  const hardBlockPatterns = [
+    /\b(nigg(?:er|a)|faggot|kike|chink|retard)\b/i,
+    /\b(fuck you|go kill yourself|kys|kill yourself)\b/i,
+    /\b(casino|slot\s*online|baccarat|crypto\s*giveaway|free\s*bitcoin|telegram\.me\/|wa\.me\/\d+.*earn)\b/i,
+    /(สล็อต|บาคาร่า|พนันออนไลน์|เว็บพนัน|แทงบอล|แจกเครดิตฟรี|เหี้ย|ควย|เย็ด|หี|มึงโง่|ควายเอ๊ย)/i,
+    /\b(speako\s+is\s+(a\s+)?scam|speako\s+sucks|don'?t\s+trust\s+speako)\b/i,
+  ];
+  for (const re of hardBlockPatterns) {
+    if (re.test(lower)) {
+      return {
+        verdict: "reject",
+        ai_status: "rejected",
+        ai_reason: "Contains prohibited spam, abusive profanity, or harmful content that violates Speako community standards.",
+      };
+    }
+  }
+
+  if (!env || !env.AI || typeof env.AI.run !== "function") {
+    return {
+      verdict: "review",
+      ai_status: "fallback",
+      ai_reason: "AI moderation unavailable; queued for Admin review.",
+    };
+  }
+
+  try {
+    const sysPrompt =
+      "You are the Trust & Reputation Moderator for Speako Languages (an online Thai & English 1-on-1 language school in Thailand). Evaluate this community journal submission (which may be in English or Thai). Check for: 1) Hate speech, harassment, slurs, or severe profanity; 2) Sexual/NSFW or illegal/dangerous content; 3) Spam, gambling/crypto promos, phishing links, or commercial solicitation; 4) Defamation, attacks, or content that harms Speako Languages' reputation or safety of students/teachers. Normal language learning tips, cultural guides, travel/food stories, classroom updates, and polite student or teacher reflections MUST receive \"approve\". Respond ONLY with compact JSON: {\"verdict\":\"approve\"|\"review\"|\"reject\",\"reason\":\"one short sentence\"}";
+
+    const res = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+      messages: [
+        { role: "system", content: sysPrompt },
+        { role: "user", content: combined },
+      ],
+      max_tokens: 180,
+      temperature: 0.1,
+    });
+
+    let parsed = null;
+    if (res && typeof res.response === "object" && res.response !== null) {
+      parsed = res.response;
+    } else if (res && typeof res.verdict === "string") {
+      parsed = res;
+    } else {
+      const candidate =
+        typeof res?.response === "string"
+          ? res.response
+          : typeof res?.result?.response === "string"
+            ? res.result.response
+            : typeof res?.choices?.[0]?.message?.content === "string"
+              ? res.choices[0].message.content
+              : typeof res === "string"
+                ? res
+                : "";
+      const cleaned = candidate.trim().replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
+      const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        parsed = JSON.parse(jsonMatch[0]);
+      }
+    }
+
+    if (!parsed || typeof parsed !== "object") {
+      return { verdict: "review", ai_status: "fallback", ai_reason: "AI output unclear; queued for Admin review." };
+    }
+    const rawVerdict = String(parsed?.verdict || "").trim().toLowerCase();
+    const verdict =
+      rawVerdict === "approve" || rawVerdict === "approved"
+        ? "approve"
+        : rawVerdict === "reject" || rawVerdict === "rejected"
+          ? "reject"
+          : "review";
+    const reason =
+      String(parsed?.reason || "").trim().slice(0, 240) ||
+      (verdict === "approve"
+        ? "Passed Speako AI safety & reputation check."
+        : verdict === "reject"
+          ? "Flagged for violating Speako community or reputation guidelines."
+          : "Needs Admin review before publishing.");
+    return {
+      verdict,
+      ai_status: verdict === "approve" ? "passed" : verdict === "reject" ? "rejected" : "flagged",
+      ai_reason: reason,
+    };
+  } catch (err) {
+    console.error("AI moderation error:", String(err?.message || err));
+    return {
+      verdict: "review",
+      ai_status: "fallback",
+      ai_reason: "Queued for Admin review.",
+    };
+  }
 }
 
 function escEmailHtml(str) {
@@ -554,6 +723,58 @@ async function handleApi(apiPath, method, request, env, ctx) {
     return { user: pubUser(me) };
   }
 
+  if (method === "POST" && apiPath === "/api/profile/update") {
+    requireAuth(me);
+    const name = data.name !== undefined ? String(data.name || "").trim().slice(0, 80) : me.name;
+    if (!name) throw new ApiError(400, "Display name cannot be empty.");
+    const phone = data.phone !== undefined ? String(data.phone || "").trim().slice(0, 40) : me.phone || "";
+    const timezone =
+      data.timezone !== undefined ? String(data.timezone || "").trim().slice(0, 80) || "Thailand (GMT+7)" : me.timezone || "Thailand (GMT+7)";
+    const learningGoal =
+      data.learning_goal !== undefined ? String(data.learning_goal || "").trim().slice(0, 300) : me.learning_goal || "";
+    const bio = data.bio !== undefined ? String(data.bio || "").trim().slice(0, 400) : me.bio || "";
+    const avatarUrl = data.avatar_url !== undefined ? validateAvatarUrl(data.avatar_url) : me.avatar_url || "";
+    const avInitials = initials(name);
+    const ts = nowIso();
+
+    await db
+      .prepare(
+        `UPDATE users
+         SET name = ?, phone = ?, timezone = ?, learning_goal = ?, bio = ?, avatar = ?, avatar_url = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(name, phone, timezone, learningGoal, bio, avInitials, avatarUrl, ts, me.id)
+      .run();
+
+    const updated = await db.prepare("SELECT * FROM users WHERE id = ?").bind(me.id).first();
+    const postAvatar = userDefaultAvatar(updated);
+    await db
+      .prepare("UPDATE posts SET author_name = ?, author_avatar = ? WHERE author_id = ?")
+      .bind(updated.name, postAvatar, me.id)
+      .run();
+
+    return { ok: true, user: pubUser(updated) };
+  }
+
+  if (method === "POST" && apiPath === "/api/profile/password") {
+    requireAuth(me);
+    const newPw = String(data.new_password || "");
+    if (newPw.length < 6) throw new ApiError(400, "New password must be at least 6 characters.");
+    const curPw = String(data.current_password || "");
+    const allowNoCurrent = me.learning_goal === "Signed up with Google" && !curPw;
+    if (!allowNoCurrent) {
+      if (!curPw || !(await checkPw(curPw, me.password_hash))) {
+        throw new ApiError(401, "Current password is incorrect.");
+      }
+    }
+    const nextGoal = me.learning_goal === "Signed up with Google" ? "" : me.learning_goal || "";
+    await db
+      .prepare("UPDATE users SET password_hash = ?, learning_goal = ?, updated_at = ? WHERE id = ?")
+      .bind(await hashPw(newPw), nextGoal, nowIso(), me.id)
+      .run();
+    return { ok: true };
+  }
+
   if (method === "POST" && apiPath === "/api/login") {
     const email = String(data.email || "").trim().toLowerCase();
     const password = String(data.password || "");
@@ -588,8 +809,8 @@ async function handleApi(apiPath, method, request, env, ctx) {
     const goal = String(data.learning_goal || "").trim().slice(0, 300);
     await db
       .prepare(
-        `INSERT INTO users (id, name, email, password_hash, phone, role, timezone, learning_goal, avatar, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'student', ?, ?, ?, ?, ?)`
+        `INSERT INTO users (id, name, email, password_hash, phone, role, timezone, learning_goal, avatar, post_permission, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'student', ?, ?, ?, 'approval', ?, ?)`
       )
       .bind(
         uid,
@@ -650,10 +871,19 @@ async function handleApi(apiPath, method, request, env, ctx) {
         .replace(/\b\w/g, (c) => c.toUpperCase());
     }
 
+    const picture =
+      typeof payload.picture === "string" && payload.picture.startsWith("https://")
+        ? payload.picture.slice(0, 500)
+        : "";
+
     const existing = await db.prepare("SELECT * FROM users WHERE lower(email) = ?").bind(email).first();
     if (existing) {
       if (existing.is_deleted) {
         throw new ApiError(403, "This account has been deactivated. Please contact Speako to recover it.");
+      }
+      if (picture && !existing.avatar_url) {
+        await db.prepare("UPDATE users SET avatar_url = ?, updated_at = ? WHERE id = ?").bind(picture, nowIso(), existing.id).run();
+        existing.avatar_url = picture;
       }
       return { token: await createSession(db, existing.id), user: pubUser(existing), is_new: false };
     }
@@ -662,10 +892,10 @@ async function handleApi(apiPath, method, request, env, ctx) {
     const ts = nowIso();
     await db
       .prepare(
-        `INSERT INTO users (id, name, email, password_hash, phone, role, timezone, learning_goal, avatar, created_at, updated_at)
-         VALUES (?, ?, ?, ?, '', 'student', 'Thailand (GMT+7)', 'Signed up with Google', ?, ?, ?)`
+        `INSERT INTO users (id, name, email, password_hash, phone, role, timezone, learning_goal, avatar, avatar_url, post_permission, created_at, updated_at)
+         VALUES (?, ?, ?, ?, '', 'student', 'Thailand (GMT+7)', 'Signed up with Google', ?, ?, 'approval', ?, ?)`
       )
-      .bind(uid, name, email, await hashPw(randomHex(24)), initials(name), nowStr(), ts)
+      .bind(uid, name, email, await hashPw(randomHex(24)), initials(name), picture, nowStr(), ts)
       .run();
     const u = await db.prepare("SELECT * FROM users WHERE id = ?").bind(uid).first();
     await addNotification(
@@ -756,10 +986,14 @@ async function handleApi(apiPath, method, request, env, ctx) {
       out.my_teacher = myT ? pubTeacher(myT) : null;
     } else {
       const uRows = (await db.prepare("SELECT * FROM users ORDER BY is_deleted, role, created_at").all()).results || [];
+      const userMap = new Map(uRows.map((u) => [u.id, u]));
+      const pRows = (await db.prepare("SELECT * FROM posts WHERE is_deleted = 0 ORDER BY created_at DESC").all()).results || [];
       out.users = uRows.map(pubUser);
       out.bookings = (await db.prepare("SELECT * FROM bookings ORDER BY date_str, time_slot").all()).results || [];
       out.transactions = (await db.prepare("SELECT * FROM transactions ORDER BY created_at DESC").all()).results || [];
       out.notifications = (await db.prepare("SELECT * FROM notifications ORDER BY created_at DESC LIMIT 200").all()).results || [];
+      out.posts = pRows.map((p) => pubPost(p, userMap));
+      out.pending_posts_count = out.posts.filter((p) => p.status === "pending").length;
       out.notify_emails = NOTIFY_EMAILS;
       out.main_admin_id = MAIN_ADMIN_ID;
     }
@@ -1153,12 +1387,13 @@ async function handleApi(apiPath, method, request, env, ctx) {
     if (dup) throw new ApiError(409, "That email is already used by another account.");
     const teacherId = role === "teacher" ? await createTeacherProfile(db, name, data.title) : "";
     const uid = `${role}-${randomHex(4)}`;
+    const defaultPerm = role === "admin" ? "auto" : role === "teacher" ? "ai_auto" : "approval";
     await db
       .prepare(
-        `INSERT INTO users (id, name, email, password_hash, phone, role, avatar, teacher_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO users (id, name, email, password_hash, phone, role, avatar, teacher_id, post_permission, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .bind(uid, name, email, await hashPw(password), String(data.phone || "").trim(), role, initials(name), teacherId, nowStr(), nowIso())
+      .bind(uid, name, email, await hashPw(password), String(data.phone || "").trim(), role, initials(name), teacherId, defaultPerm, nowStr(), nowIso())
       .run();
     return { user: pubUser(await db.prepare("SELECT * FROM users WHERE id = ?").bind(uid).first()) };
   }
@@ -1231,8 +1466,19 @@ async function handleApi(apiPath, method, request, env, ctx) {
       }
       let teacherId = u.teacher_id || "";
       if (role === "teacher" && !teacherId) teacherId = await createTeacherProfile(db, u.name);
-      await db.prepare("UPDATE users SET role = ?, teacher_id = ?, updated_at = ? WHERE id = ?").bind(role, teacherId, ts, uid).run();
+      const nextPerm = role === "admin" ? "auto" : role === "teacher" ? "ai_auto" : "approval";
+      await db
+        .prepare("UPDATE users SET role = ?, teacher_id = ?, post_permission = ?, updated_at = ? WHERE id = ?")
+        .bind(role, teacherId, nextPerm, ts, uid)
+        .run();
       await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(uid).run();
+    } else if (action === "set_post_permission") {
+      const perm = String(data.post_permission || "").trim();
+      if (!new Set(["ai_auto", "approval", "disabled"]).has(perm)) {
+        throw new ApiError(400, "Invalid posting permission.");
+      }
+      const finalPerm = u.role === "admin" ? "auto" : perm;
+      await db.prepare("UPDATE users SET post_permission = ?, updated_at = ? WHERE id = ?").bind(finalPerm, ts, uid).run();
     } else if (action === "reset_password") {
       const pw = String(data.password || "");
       if (pw.length < 6) throw new ApiError(400, "Password must be at least 6 characters.");
@@ -1275,8 +1521,8 @@ async function handleApi(apiPath, method, request, env, ctx) {
     if (email) {
       await db
         .prepare(
-          `INSERT INTO users (id, name, email, password_hash, role, avatar, teacher_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 'teacher', ?, ?, ?, ?)`
+          `INSERT INTO users (id, name, email, password_hash, role, avatar, teacher_id, post_permission, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'teacher', ?, ?, 'ai_auto', ?, ?)`
         )
         .bind(`teacher-${randomHex(4)}`, name, email, await hashPw(password), initials(name), tid, nowStr(), nowIso())
         .run();
@@ -1301,43 +1547,158 @@ async function handleApi(apiPath, method, request, env, ctx) {
   if (method === "GET" && apiPath === "/api/posts") {
     const postRows = (await db.prepare("SELECT * FROM posts ORDER BY created_at DESC").all()).results || [];
     const tRows = (await db.prepare("SELECT * FROM teachers ORDER BY id = ? DESC, name").bind(LEAD_TEACHER_ID).all()).results || [];
+    const uRows =
+      (
+        await db
+          .prepare("SELECT id, name, email, role, avatar, avatar_url, bio, teacher_id, post_permission, learning_goal, is_deleted FROM users")
+          .all()
+      ).results || [];
+    const userMap = new Map(uRows.map((u) => [u.id, u]));
+    const teacherMap = new Map(tRows.map((t) => [t.id, t]));
+
+    const allPub = postRows.map((p) => pubPost(p, userMap));
+    const visiblePosts = allPub.filter((p) => {
+      if (me && me.role === "admin") return true;
+      if (p.is_deleted) return true; // default-post tombstone filtering
+      if (p.status === "approved") return true;
+      if (me && p.authorId === me.id) return true;
+      return false;
+    }).map((p) => {
+      if (p.is_deleted) {
+        return { slug: p.slug, is_deleted: 1 };
+      }
+      return p;
+    });
+
+    const approvedAuthorIds = new Set(allPub.filter((p) => !p.is_deleted && p.status === "approved").map((p) => p.authorId));
+    const authors = uRows
+      .filter(
+        (u) =>
+          !u.is_deleted &&
+          (u.role === "admin" || u.role === "teacher" || approvedAuthorIds.has(u.id) || (me && u.id === me.id))
+      )
+      .map((u) => {
+        const t = u.teacher_id ? teacherMap.get(u.teacher_id) : null;
+        return {
+          id: u.id,
+          name: u.name,
+          handle: userHandle(u),
+          role: u.role,
+          roleBadge:
+            u.role === "admin"
+              ? "Admin"
+              : u.role === "teacher"
+                ? u.teacher_id === LEAD_TEACHER_ID
+                  ? "Lead Teacher"
+                  : "Teacher"
+                : "Student",
+          title: t ? t.title : u.role === "admin" ? "Founder & Main Admin" : "Speako Community Member",
+          avatar: u.avatar || initials(u.name),
+          avatar_url: u.avatar_url || ((u.id === "admin-main" || u.id === "user-teacher-kendrick") ? "/schedule/portrait.png" : ""),
+          bio: u.bio || (t ? t.bio : u.learning_goal || "Speako Languages community member."),
+          post_permission: me && me.role === "admin" ? effectivePostPermission(u) : undefined,
+        };
+      });
+
+    const pendingCount = me && me.role === "admin" ? allPub.filter((p) => !p.is_deleted && p.status === "pending").length : 0;
+
     return {
-      posts: postRows.map(pubPost),
+      posts: visiblePosts,
       user: me ? pubUser(me) : null,
       teachers: tRows.map(pubTeacher),
+      authors,
+      pending_count: pendingCount,
     };
   }
 
   if (method === "POST" && apiPath === "/api/posts/save") {
-    if (me && me.role !== "teacher" && me.role !== "admin") {
-      throw new ApiError(403, "Only teachers and admins can publish posts.");
+    requireAuth(me);
+    const perm = effectivePostPermission(me);
+    if (perm === "disabled") {
+      throw new ApiError(403, "Posting is currently disabled for your account.");
     }
     const slug = String(data.slug || "").trim().slice(0, 120);
     const title = String(data.title || "").trim().slice(0, 240);
     if (!slug || !title) {
       throw new ApiError(400, "Post slug and title are required.");
     }
-    const featured = data.featured ? 1 : 0;
-    if (featured) {
-      await db.prepare("UPDATE posts SET featured = 0").run();
+    const existing = await db.prepare("SELECT * FROM posts WHERE slug = ?").bind(slug).first();
+    if (existing && !existing.is_deleted && existing.author_id !== me.id && me.role !== "admin") {
+      throw new ApiError(403, "You can only edit your own posts.");
     }
+
     const coverObj = data.cover && typeof data.cover === "object" ? { ...data.cover } : {};
     if (data.coverPhotoIdx !== undefined && data.coverPhotoIdx !== null) {
       coverObj.coverPhotoIdx = Number(data.coverPhotoIdx || 0);
     }
-    const photos = Array.isArray(data.photos) ? data.photos : [];
-    const phrases = Array.isArray(data.phrases) ? data.phrases : [];
+    const photos = Array.isArray(data.photos) ? data.photos.slice(0, 4) : [];
+    const phrases = Array.isArray(data.phrases) ? data.phrases.slice(0, 6) : [];
+    const category = String(data.category || "Culture").trim().slice(0, 60);
+    const format = String(data.format || "update").trim().slice(0, 30);
+    const excerpt = String(data.excerpt || "").trim().slice(0, 500);
+    const bodyText = String(data.bodyText || "");
+    const bodyHtml = String(data.body || "");
+    const pullQuote = String(data.pullQuote || "").slice(0, 400);
     const ts = nowIso();
-    const existing = await db.prepare("SELECT created_at FROM posts WHERE slug = ?").bind(slug).first();
     const createdAt = existing?.created_at || ts;
+
+    // Author identity strictly derived from authenticated session (unless Admin editing another author's existing post)
+    const keepOrigAuthor = Boolean(me.role === "admin" && existing && !existing.is_deleted && existing.author_id && existing.author_id !== me.id);
+    const authorId = keepOrigAuthor ? existing.author_id : me.id;
+    const authorName = keepOrigAuthor ? existing.author_name : me.name;
+    const authorHandle = keepOrigAuthor ? existing.author_handle : userHandle(me);
+    const authorRole = keepOrigAuthor ? existing.author_role : me.role;
+    const authorBadge = keepOrigAuthor
+      ? existing.author_badge
+      : me.role === "admin"
+        ? "Admin"
+        : me.role === "teacher"
+          ? me.teacher_id === LEAD_TEACHER_ID
+            ? "Lead Teacher"
+            : "Teacher"
+          : "Student";
+    const authorAvatar = keepOrigAuthor ? existing.author_avatar : userDefaultAvatar(me);
+
+    let status = "pending";
+    let aiStatus = "passed";
+    let aiReason = "";
+    let reviewedBy = "";
+    let reviewedAt = "";
+
+    if (me.role === "admin") {
+      status = "approved";
+      aiStatus = "bypass_admin";
+      aiReason = "Published by Speako Admin.";
+      reviewedBy = me.id;
+      reviewedAt = ts;
+    } else {
+      const mod = await moderatePostWithAI(env, { title, excerpt, bodyText, category, pullQuote, phrases, photos });
+      aiStatus = mod.ai_status;
+      aiReason = mod.ai_reason;
+      if (mod.verdict === "reject") {
+        status = "rejected";
+      } else if (mod.verdict === "approve" && (perm === "ai_auto" || perm === "auto")) {
+        status = "approved";
+        reviewedBy = "ai-guard";
+        reviewedAt = ts;
+      } else {
+        status = "pending";
+      }
+    }
+
+    const featured = me.role === "admin" && data.featured && status === "approved" ? 1 : 0;
+    if (featured) {
+      await db.prepare("UPDATE posts SET featured = 0").run();
+    }
 
     await db
       .prepare(
         `INSERT INTO posts (slug, title, category, format, excerpt, author_id, author_name,
                             author_handle, author_role, author_badge, author_avatar, date_str,
                             read_time, featured, cover_mode, cover_json, photos_json, phrases_json,
-                            body_text, body_html, pull_quote, is_deleted, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+                            body_text, body_html, pull_quote, status, ai_status, ai_reason,
+                            reviewed_by, reviewed_at, is_deleted, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
          ON CONFLICT(slug) DO UPDATE SET
            title = excluded.title,
            category = excluded.category,
@@ -1359,21 +1720,26 @@ async function handleApi(apiPath, method, request, env, ctx) {
            body_text = excluded.body_text,
            body_html = excluded.body_html,
            pull_quote = excluded.pull_quote,
+           status = excluded.status,
+           ai_status = excluded.ai_status,
+           ai_reason = excluded.ai_reason,
+           reviewed_by = excluded.reviewed_by,
+           reviewed_at = excluded.reviewed_at,
            is_deleted = 0,
            updated_at = excluded.updated_at`
       )
       .bind(
         slug,
         title,
-        String(data.category || "Culture").trim().slice(0, 60),
-        String(data.format || "update").trim().slice(0, 30),
-        String(data.excerpt || "").trim().slice(0, 500),
-        String(data.authorId || (me ? me.id : "kendrick")).trim().slice(0, 80),
-        String(data.authorName || (me ? me.name : "Kendrick")).trim().slice(0, 120),
-        String(data.authorHandle || "@kendrick").trim().slice(0, 60),
-        String(data.authorRole || (me ? me.role : "teacher")).trim().slice(0, 30),
-        String(data.authorBadge || "Lead Teacher").trim().slice(0, 60),
-        String(data.authorAvatar || "/schedule/portrait.png").trim().slice(0, 200),
+        category,
+        format,
+        excerpt,
+        authorId,
+        authorName,
+        authorHandle,
+        authorRole,
+        authorBadge,
+        authorAvatar,
         String(data.date || nowStr()).trim().slice(0, 40),
         String(data.readTime || "2 min read").trim().slice(0, 40),
         featured,
@@ -1381,33 +1747,111 @@ async function handleApi(apiPath, method, request, env, ctx) {
         JSON.stringify(coverObj),
         JSON.stringify(photos),
         JSON.stringify(phrases),
-        String(data.bodyText || ""),
-        String(data.body || ""),
-        String(data.pullQuote || ""),
+        bodyText,
+        bodyHtml,
+        pullQuote,
+        status,
+        aiStatus,
+        aiReason,
+        reviewedBy,
+        reviewedAt,
         createdAt,
         ts
       )
       .run();
-    return { ok: true, slug };
+
+    if (status === "pending" || status === "rejected") {
+      await addNotification(
+        db,
+        "post_review",
+        `Journal post ${status === "rejected" ? "flagged/rejected by AI" : "awaiting Admin approval"}: ${title}`,
+        `${me.name} (${me.role}) submitted "${title}". Status: ${status.toUpperCase()} · AI (${aiStatus}): ${aiReason}`,
+        me,
+        slug,
+        "Admin Portal Review"
+      );
+    }
+
+    const savedRow = await db.prepare("SELECT * FROM posts WHERE slug = ?").bind(slug).first();
+    const authorUser = await db.prepare("SELECT * FROM users WHERE id = ?").bind(authorId).first();
+    const uMap = authorUser ? new Map([[authorUser.id, authorUser]]) : null;
+
+    return {
+      ok: true,
+      slug,
+      status,
+      ai_status: aiStatus,
+      ai_reason: aiReason,
+      post: pubPost(savedRow, uMap),
+    };
   }
 
   if (method === "POST" && apiPath === "/api/posts/delete") {
-    if (me && me.role !== "teacher" && me.role !== "admin") {
-      throw new ApiError(403, "Only teachers and admins can delete posts.");
-    }
+    requireAuth(me);
     const slug = String(data.slug || "").trim();
     if (!slug) throw new ApiError(400, "Post slug is required.");
     const ts = nowIso();
-    const existing = await db.prepare("SELECT 1 AS found FROM posts WHERE slug = ?").bind(slug).first();
+    const existing = await db.prepare("SELECT author_id, is_deleted FROM posts WHERE slug = ?").bind(slug).first();
     if (existing) {
+      if (existing.author_id !== me.id && me.role !== "admin") {
+        throw new ApiError(403, "You can only delete your own posts.");
+      }
       await db.prepare("UPDATE posts SET is_deleted = 1, featured = 0, updated_at = ? WHERE slug = ?").bind(ts, slug).run();
     } else {
+      if (me.role !== "admin") {
+        throw new ApiError(403, "Only admins can remove featured/default journal posts.");
+      }
       await db
-        .prepare("INSERT INTO posts (slug, title, date_str, is_deleted, created_at, updated_at) VALUES (?, '', ?, 1, ?, ?)")
-        .bind(slug, nowStr(), ts, ts)
+        .prepare("INSERT INTO posts (slug, title, date_str, author_id, status, is_deleted, created_at, updated_at) VALUES (?, '', ?, ?, 'approved', 1, ?, ?)")
+        .bind(slug, nowStr(), me.id, ts, ts)
         .run();
     }
     return { ok: true };
+  }
+
+  if (method === "POST" && apiPath === "/api/admin/posts/moderate") {
+    requireAuth(me, "admin");
+    const slug = String(data.slug || "").trim();
+    const action = String(data.action || "").trim();
+    const note = String(data.note || "").trim().slice(0, 240);
+    if (!slug) throw new ApiError(400, "Post slug is required.");
+    const existing = await db.prepare("SELECT * FROM posts WHERE slug = ?").bind(slug).first();
+    if (!existing) throw new ApiError(404, "Post not found.");
+
+    const ts = nowIso();
+    if (action === "approve") {
+      await db
+        .prepare("UPDATE posts SET status = 'approved', is_deleted = 0, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE slug = ?")
+        .bind(me.id, ts, ts, slug)
+        .run();
+    } else if (action === "reject") {
+      const reason = note || existing.ai_reason || "Declined by Speako Admin.";
+      await db
+        .prepare("UPDATE posts SET status = 'rejected', featured = 0, ai_reason = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE slug = ?")
+        .bind(reason, me.id, ts, ts, slug)
+        .run();
+    } else if (action === "pending") {
+      await db
+        .prepare("UPDATE posts SET status = 'pending', featured = 0, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE slug = ?")
+        .bind(me.id, ts, ts, slug)
+        .run();
+    } else if (action === "feature") {
+      await db.prepare("UPDATE posts SET featured = 0").run();
+      await db.prepare("UPDATE posts SET featured = 1, status = 'approved', reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE slug = ?").bind(me.id, ts, ts, slug).run();
+    } else if (action === "unfeature") {
+      await db.prepare("UPDATE posts SET featured = 0, updated_at = ? WHERE slug = ?").bind(ts, slug).run();
+    } else if (action === "delete") {
+      await db.prepare("UPDATE posts SET is_deleted = 1, featured = 0, updated_at = ? WHERE slug = ?").bind(ts, slug).run();
+    } else {
+      throw new ApiError(400, "Unknown moderation action.");
+    }
+
+    const updated = await db.prepare("SELECT * FROM posts WHERE slug = ?").bind(slug).first();
+    const authorUser = updated?.author_id
+      ? await db.prepare("SELECT * FROM users WHERE id = ?").bind(updated.author_id).first()
+      : null;
+    const uMap = authorUser ? new Map([[authorUser.id, authorUser]]) : null;
+    return { ok: true, post: pubPost(updated, uMap) };
   }
 
   throw new ApiError(404, "Unknown API endpoint");

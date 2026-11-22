@@ -1947,3 +1947,95 @@ body.speako-mascot-dragging *{
   }
   .speako-cursor{display:none!important}
 }
+
+/* ===== Unified Cross-Site Account Pill, Dropdown & Settings Modal (Main Site) ===== */
+.sp-acc-btn{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:4px 12px 4px 5px;border-radius:var(--r-pill);
+  background:rgba(255,255,255,.94);border:1px solid var(--line);
+  box-shadow:0 4px 14px -6px rgba(11,42,91,.18);
+  font-weight:600;font-size:13.5px;color:var(--navy);
+  cursor:pointer;white-space:nowrap;flex-shrink:0;
+  transition:transform 220ms var(--ease-spring),border-color 180ms ease,box-shadow 180ms ease;
+}
+.sp-acc-btn:hover{
+  transform:translateY(-1px);
+  border-color:rgba(15,166,163,.45);
+  box-shadow:0 8px 20px -8px rgba(11,42,91,.24);
+}
+.sp-acc-av{
+  width:28px;height:28px;border-radius:50%;overflow:hidden;flex-shrink:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--navy),var(--teal));
+  color:#fff;font-weight:700;font-size:11px;letter-spacing:.02em;
+}
+.sp-acc-av img{width:100%;height:100%;object-fit:cover;display:block}
+.sp-acc-caret{font-size:11px;opacity:.65;margin-left:1px}
+.sp-acc-menu{
+  position:fixed;z-index:9500;width:272px;padding:8px;
+  border-radius:20px;background:rgba(255,255,255,.98);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid rgba(11,42,91,.12);
+  box-shadow:0 24px 54px -14px rgba(7,25,54,.28);
+  animation:spAccDrop .18s var(--ease-out);
+}
+@keyframes spAccDrop{
+  from{opacity:0;transform:translateY(-6px) scale(.97)}
+  to{opacity:1;transform:none}
+}
+.sp-acc-head{
+  display:flex;align-items:center;gap:11px;padding:10px 10px 12px;
+  border-bottom:1px solid var(--line);margin-bottom:6px;
+}
+.sp-acc-head .sp-acc-av{width:40px;height:40px;font-size:14px}
+.sp-acc-meta{min-width:0;flex:1}
+.sp-acc-name{font-weight:700;font-size:14px;color:var(--navy);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-acc-email{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-acc-role{
+  display:inline-block;margin-top:4px;padding:2px 8px;border-radius:99px;
+  font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+  background:var(--teal-l);color:var(--teal-d);
+}
+.sp-acc-item{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 11px;border-radius:12px;font-size:13.5px;font-weight:600;
+  color:var(--text);text-align:left;cursor:pointer;
+  transition:background-color 140ms ease,color 140ms ease;
+}
+.sp-acc-item:hover{background:rgba(15,166,163,.1);color:var(--navy)}
+.sp-acc-item.danger{color:#b91c1c}
+.sp-acc-item.danger:hover{background:rgba(220,38,38,.09);color:#991b1b}
+.sp-acc-backdrop{
+  position:fixed;inset:0;z-index:9600;
+  background:rgba(7,25,54,.46);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;padding:18px;
+}
+.sp-acc-modal{
+  width:min(540px,100%);max-height:90vh;overflow-y:auto;
+  background:#fff;border-radius:26px;padding:26px;
+  border:1px solid rgba(255,255,255,.9);
+  box-shadow:0 32px 72px -18px rgba(7,25,54,.38);
+}
+.sp-acc-modal-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.sp-acc-pill-tag{
+  display:inline-flex;align-items:center;padding:4px 12px;border-radius:99px;
+  background:var(--teal-l);color:var(--teal-d);font-size:12px;font-weight:700;
+}
+.sp-acc-photo-box{
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  padding:14px;border-radius:18px;background:#f4f7fb;margin-bottom:16px;
+}
+.sp-acc-photo-box .sp-acc-av{width:66px;height:66px;font-size:22px}
+.sp-acc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+@media (max-width:560px){.sp-acc-grid{grid-template-columns:1fr}}
+.sp-acc-field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.sp-acc-input{
+  width:100%;padding:10px 13px;border-radius:12px;
+  border:1px solid var(--line);background:#fff;font:inherit;font-size:14px;color:var(--text);
+}
+.sp-acc-input:focus{outline:2px solid var(--teal);outline-offset:1px;border-color:var(--teal)}
+.sp-acc-toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9800;
+  background:var(--navy);color:#fff;padding:10px 18px;border-radius:99px;
+  font-size:13.5px;font-weight:600;box-shadow:0 16px 36px -10px rgba(7,25,54,.45);
+}
