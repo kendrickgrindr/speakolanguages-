@@ -10,16 +10,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261122c">
+<link rel="stylesheet" href="css/style.css?v=20261122d">
 </head>
 <body>
 
 <!-- ============ FLOATING LIQUID GLASS HEADER ============ -->
 <header class="nav-wrap" id="header">
   <nav class="nav" aria-label="Main">
-    <a href="#top" class="brand" aria-label="Speako Languages home">
+    <a href="#top" class="brand" data-magnetic aria-label="Speako Languages home">
       <img src="assets/images/logo.png" alt="" width="34" height="34">
-      <span>Speako <em>Languages</em></span>
+      <span class="brand-text">Speako <em class="brand-rotator" data-words="Languages,Thai,Thailand,Language,English,World">Languages</em></span>
     </a>
     <ul class="nav-links" id="navLinks">
       <li><a href="#about">About</a></li>
@@ -34,7 +34,7 @@
     </ul>
     <div class="nav-actions">
       <a class="btn btn-ghost btn-sm" href="/schedule/?mode=signin" data-portal-link>Sign In</a>
-      <a class="btn btn-primary btn-sm" href="/schedule/?mode=signup">Book Free Trial <i class="arr"></i></a>
+      <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup">Book Free Trial <i class="arr"></i></a>
     </div>
     <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
     <span class="nav-progress" id="navProgress" aria-hidden="true"></span>
@@ -45,18 +45,51 @@
 
 <!-- ============ HERO ============ -->
 <section class="hero">
+  <div class="hero-ambient-lottie" aria-hidden="true">
+    <svg class="hero-lottie-svg" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="heroWaveGradA" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0fa6a3" stop-opacity="0"/>
+          <stop offset="35%" stop-color="#0fa6a3" stop-opacity="0.22"/>
+          <stop offset="70%" stop-color="#1565b8" stop-opacity="0.18"/>
+          <stop offset="100%" stop-color="#0b2a5b" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path class="hl-wave w1" d="M -40 240 C 220 140, 440 310, 720 210 C 940 130, 1080 250, 1240 190" fill="none" stroke="url(#heroWaveGradA)" stroke-width="2"/>
+      <path class="hl-wave w2" d="M -40 280 C 260 340, 510 150, 790 250 C 990 320, 1110 180, 1240 230" fill="none" stroke="url(#heroWaveGradA)" stroke-width="1.4" stroke-dasharray="6 10"/>
+      <circle class="hl-orb o1" cx="210" cy="140" r="64" fill="none" stroke="rgba(15,166,163,0.12)" stroke-width="1.2" stroke-dasharray="4 8"/>
+      <circle class="hl-orb o2" cx="990" cy="170" r="88" fill="none" stroke="rgba(21,101,184,0.11)" stroke-width="1.2"/>
+    </svg>
+  </div>
   <div class="container hero-inner">
-    <div class="pill-badge reveal">
+    <div class="pill-badge reveal" data-tooltip="Live tutor timezone: Bangkok (UTC+7)">
       <span class="dot"></span> Available &middot; <span id="bkkClock" class="bkk-live">BKK</span> &middot; Live 1-on-1
     </div>
-    <h1 class="split-title">
+    <h1 class="split-title" data-blur-split>
       <span class="line"><span>Speak with confidence,</span></span>
-      <span class="line accent"><span><span class="hero-accent-wrap">one lesson at a time.<svg class="hero-underline" viewBox="0 0 320 22" preserveAspectRatio="none" aria-hidden="true"><path d="M4 15 Q 110 4 218 14 T 316 9"/></svg></span></span></span>
+      <span class="line accent"><span><span class="hero-accent-wrap">one lesson at a time.<svg class="hero-underline" viewBox="0 0 320 20" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="heroArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#0b2a5b" stop-opacity="0.78"/>
+            <stop offset="32%" stop-color="#0fa6a3"/>
+            <stop offset="72%" stop-color="#0284c7"/>
+            <stop offset="100%" stop-color="#0b7f7c" stop-opacity="0.92"/>
+          </linearGradient>
+          <linearGradient id="heroShimmerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#5eead4" stop-opacity="0"/>
+            <stop offset="50%" stop-color="#5eead4" stop-opacity="1"/>
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path class="hu-base" d="M 3 11 C 88 4.2, 232 4.2, 317 10"/>
+        <path class="hu-sub" d="M 34 16 C 118 12.2, 202 12.2, 286 15.2"/>
+        <path class="hu-shimmer" d="M 3 11 C 88 4.2, 232 4.2, 317 10"/>
+      </svg></span></span></span>
     </h1>
     <p class="lead reveal" style="--d:.2s">Private Thai and English coaching around your pace. Start with 1 free class — zero obligation afterward.</p>
     <div class="hero-slot-row reveal" style="--d:.26s">
       <span style="font-size:13.5px;color:var(--muted);font-weight:600">Practice real life:</span>
-      <a class="hero-slot" id="heroSlot" href="/schedule/?mode=signup" aria-live="polite">
+      <a class="hero-slot" id="heroSlot" href="/schedule/?mode=signup" aria-live="polite" data-tooltip="Click to book your free 1-on-1 trial session">
         <span class="hero-slot-item active">🇹🇭 Speak Thai naturally</span>
         <span class="hero-slot-item">🍜 Order food with tones</span>
         <span class="hero-slot-item">🇬🇧 Fluent daily English</span>
@@ -64,8 +97,8 @@
       </a>
     </div>
     <div class="hero-actions reveal" style="--d:.32s">
-      <a class="btn btn-primary" href="/schedule/?mode=signup">Claim Free Trial <i class="arr"></i></a>
-      <a class="btn btn-ghost" href="/schedule/">Open Schedule Portal <i class="arr"></i></a>
+      <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup">Claim Free Trial <i class="arr"></i></a>
+      <a class="btn btn-ghost" data-magnetic href="/schedule/">Open Schedule Portal <i class="arr"></i></a>
     </div>
     <div class="hero-offer-strip reveal" style="--d:.38s" aria-live="polite">
       <span>⚡ Weekly trial batch closes Sunday</span>
@@ -73,7 +106,7 @@
     </div>
     <div class="zero-commit-pill reveal" style="--d:.42s">✓ Zero commitment after 1st free class · 30 or 60 min · No card needed</div>
     <p class="hero-signin-note reveal" style="--d:.46s">
-      Already have an account? <a class="hero-signin-link" href="/schedule/?mode=signin" data-portal-link>Sign in</a>
+      Already have an account? <a class="hero-signin-link link-underline" href="/schedule/?mode=signin" data-portal-link>Sign in</a>
     </p>
   </div>
 </section>
@@ -88,37 +121,46 @@
           <h2>Try 3 Thai phrases <span class="accent">right now.</span></h2>
           <p>Hear everyday spoken Thai before booking anything.</p>
         </div>
-        <a class="btn btn-ghost btn-sm" href="/schedule/?mode=signup">Claim Free Trial →</a>
+        <div class="sampler-controls">
+          <div class="micro-toggle-wrap" data-tooltip="Switch polite particle between male (khráp) and female (khâ/khá) speaker">
+            <span class="micro-toggle-lbl is-on" data-polite-lbl="male">ครับ · khráp</span>
+            <button type="button" class="micro-switch" id="politeToggle" role="switch" aria-checked="false" aria-label="Toggle female polite particle khâ">
+              <span class="micro-switch-thumb"></span>
+            </button>
+            <span class="micro-toggle-lbl" data-polite-lbl="female">ค่ะ · khâ</span>
+          </div>
+          <a class="btn btn-ghost btn-sm" href="/schedule/?mode=signup">Claim Free Trial →</a>
+        </div>
       </div>
-      <div class="phrase-grid">
-        <article class="phrase-card">
+      <div class="phrase-grid" data-stagger>
+        <article class="phrase-card border-draw" data-th-m="สวัสดีครับ" data-th-f="สวัสดีค่ะ" data-rom-m="“sà-wàt-dii khráp”" data-rom-f="“sà-wàt-dii khâ”">
           <span class="phrase-ctx">Greeting</span>
           <div class="phrase-th">สวัสดีครับ / ค่ะ</div>
           <div class="phrase-rom">“sà-wàt-dii khráp / khâ”</div>
           <p class="phrase-en">Hello (polite).</p>
           <div class="phrase-audio-btns">
-            <button type="button" class="btn btn-primary btn-xs" data-say="สวัสดีครับ" data-rate="1">▶ Listen</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-say="สวัสดีครับ" data-rate="0.7">🐢 Slow</button>
+            <button type="button" class="btn btn-primary btn-xs" data-say="สวัสดีครับ" data-rate="1" data-tooltip="Listen at natural native speed">▶ Listen</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-say="สวัสดีครับ" data-rate="0.7" data-tooltip="Listen at 0.7x learner speed">🐢 Slow</button>
           </div>
         </article>
-        <article class="phrase-card">
+        <article class="phrase-card border-draw" data-th-m="ขอเมนูหน่อยครับ" data-th-f="ขอเมนูหน่อยค่ะ" data-rom-m="“khǒr mee-nuu nòi khráp”" data-rom-f="“khǒr mee-nuu nòi khâ”">
           <span class="phrase-ctx">Restaurant</span>
           <div class="phrase-th">ขอเมนูหน่อยครับ / ค่ะ</div>
           <div class="phrase-rom">“khǒr mee-nuu nòi khráp / khâ”</div>
           <p class="phrase-en">Menu, please.</p>
           <div class="phrase-audio-btns">
-            <button type="button" class="btn btn-primary btn-xs" data-say="ขอเมนูหน่อยครับ" data-rate="1">▶ Listen</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-say="ขอเมนูหน่อยครับ" data-rate="0.7">🐢 Slow</button>
+            <button type="button" class="btn btn-primary btn-xs" data-say="ขอเมนูหน่อยครับ" data-rate="1" data-tooltip="Listen at natural native speed">▶ Listen</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-say="ขอเมนูหน่อยครับ" data-rate="0.7" data-tooltip="Listen at 0.7x learner speed">🐢 Slow</button>
           </div>
         </article>
-        <article class="phrase-card">
+        <article class="phrase-card border-draw" data-th-m="เท่าไหร่ครับ" data-th-f="เท่าไหร่คะ" data-rom-m="“thâo-rài khráp”" data-rom-f="“thâo-rài khá”">
           <span class="phrase-ctx">Shopping</span>
           <div class="phrase-th">เท่าไหร่ครับ / คะ</div>
           <div class="phrase-rom">“thâo-rài khráp / khá”</div>
           <p class="phrase-en">How much is it?</p>
           <div class="phrase-audio-btns">
-            <button type="button" class="btn btn-primary btn-xs" data-say="เท่าไหร่ครับ" data-rate="1">▶ Listen</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-say="เท่าไหร่ครับ" data-rate="0.7">🐢 Slow</button>
+            <button type="button" class="btn btn-primary btn-xs" data-say="เท่าไหร่ครับ" data-rate="1" data-tooltip="Listen at natural native speed">▶ Listen</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-say="เท่าไหร่ครับ" data-rate="0.7" data-tooltip="Listen at 0.7x learner speed">🐢 Slow</button>
           </div>
         </article>
       </div>
@@ -154,27 +196,27 @@
 <!-- ============ ABOUT (AUTHORITY + LIKING) ============ -->
 <section class="section" id="about">
   <div class="container about-grid">
-    <div class="about-media clip-reveal">
-      <div class="img-frame tall">
+    <div class="about-media reveal-left" data-parallax="0.06">
+      <div class="img-frame tall img-scale-scroll">
         <img src="assets/images/kendrick-teacher.jpg" width="960" height="1277" alt="Kendrick, Speako Languages teacher" loading="lazy" onerror="this.remove()">
       </div>
-      <div class="tutor-card">
+      <div class="tutor-card" data-parallax="-0.04">
         <span class="tutor-name">Kendrick</span>
         <span class="tutor-role"><span class="live-dot"></span> Native Thai · Fluent English</span>
       </div>
     </div>
-    <div class="about-copy">
+    <div class="about-copy reveal-right">
       <span class="tag reveal">Meet Your Tutor</span>
       <h2 class="reveal">Like learning with a friend, <span class="accent">not a textbook.</span></h2>
       <div class="authority-pills reveal">
-        <span class="auth-badge-chip">✓ Native Thai Coach</span>
-        <span class="auth-badge-chip">★ TESOL / IELTS Standards</span>
-        <span class="auth-badge-chip">🗣️ Clear Bilingual EN + TH</span>
+        <span class="auth-badge-chip" data-tooltip="Born &amp; based in Bangkok — real daily Thai pronunciation">✓ Native Thai Coach</span>
+        <span class="auth-badge-chip" data-tooltip="Structured speaking methodology built for adult beginners">★ TESOL / IELTS Standards</span>
+        <span class="auth-badge-chip" data-tooltip="Every tone &amp; grammar point explained clearly in English">🗣️ Clear Bilingual EN + TH</span>
       </div>
       <p class="sub reveal" style="margin-top:18px;font-size:16px">I help you speak naturally from day one—explained clearly in English, tailored to 30 or 60 minutes, vocab-first or conversation, with zero pressure after your trial.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px" class="reveal">
-        <a href="/schedule/?mode=signup" class="btn btn-primary">Claim Free Trial <i class="arr"></i></a>
-        <button type="button" class="btn btn-ghost btn-sm" id="introPreviewBtn">▶ Hear Bilingual Style</button>
+        <a href="/schedule/?mode=signup" class="btn btn-primary" data-magnetic>Claim Free Trial <i class="arr"></i></a>
+        <button type="button" class="btn btn-ghost btn-sm" id="introPreviewBtn" data-tooltip="Hear a 12-second bilingual coaching sample">▶ Hear Bilingual Style</button>
       </div>
       <div class="nudge-box" id="introPreviewBox" hidden style="margin-top:14px">
         <b>EN + TH Style:</b> “Hi! I’m Kendrick. I explain Thai tones in simple English—like <em>สวัสดีครับ (sà-wàt-dii khráp)</em>—so you speak comfortably with zero obligation afterward.”
@@ -208,46 +250,46 @@
       </svg>
       <div class="journey-nodes"><span>01 / First Hello</span><span>02 / Order Food</span><span>03 / Natural Flow</span></div>
     </div>
-    <div class="features">
-      <article class="feature reveal">
+    <div class="features" data-stagger>
+      <article class="feature reveal border-draw">
         <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg></div>
         <h3>Live 1-on-1 only</h3><p>Direct feedback on tones and speaking—never pre-recorded.</p>
       </article>
-      <article class="feature reveal" style="--d:.06s">
+      <article class="feature reveal border-draw" style="--d:.06s">
         <div class="ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div>
         <h3>Private /schedule portal</h3><p>Pick your own slots, track credits, and review slides in seconds.</p>
       </article>
-      <article class="feature reveal" style="--d:.12s">
+      <article class="feature reveal border-draw" style="--d:.12s">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="m12 20-6.8-6.6a4.4 4.4 0 0 1 6.2-6.2L12 7.8l.6-.6a4.4 4.4 0 0 1 6.2 6.2L12 20Z"/></svg></div>
         <h3>AI habit nudges</h3><p>2×/week study rhythm and daily Thai tips keep fluency moving.</p>
       </article>
     </div>
 
-    <div class="story-grid reveal">
-      <article class="story-card">
+    <div class="story-grid reveal" data-stagger>
+      <article class="story-card border-draw">
         <div class="story-top"><span>@sarah.travels</span><span>TikTok · Bangkok</span></div>
         <p class="story-quote">“Ordered Pad Thai in full Thai on week two—zero textbook stress.”</p>
         <span class="story-author">Sarah · Expat</span>
       </article>
-      <article class="story-card">
+      <article class="story-card border-draw">
         <div class="story-top"><span>Daniel K.</span><span>4.9★ Review</span></div>
         <p class="story-quote">“After 3 lessons I bargained in Thai cleanly—English explanations made tones click.”</p>
         <span class="story-author">Daniel K. · Designer</span>
       </article>
-      <article class="story-card">
+      <article class="story-card border-draw">
         <div class="story-top"><span>@alex_bkk</span><span>IG Reels</span></div>
         <p class="story-quote">“Tried the free Thai phrases, booked one free lesson, now chat daily.”</p>
         <span class="story-author">Alex · Nomad</span>
       </article>
     </div>
 
-    <div class="glass-card community-strip clip-reveal">
+    <div class="glass-card community-strip reveal-zoom">
       <div>
         <span class="tag" style="margin-bottom:8px">Speako Community &amp; Unity</span>
         <h3 style="font-size:clamp(22px,2.8vw,28px);margin-bottom:8px">Practice together, <span class="accent">never alone.</span></h3>
         <p style="font-size:15px">Join our learner crew outside 1-on-1 class hours.</p>
         <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
-          <a class="btn btn-primary btn-sm" href="/schedule/?mode=signup">Join Free Trial <i class="arr"></i></a>
+          <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup">Join Free Trial <i class="arr"></i></a>
           <a class="btn btn-light btn-sm" href="https://line.me/ti/p/PwkDtHTxLK" target="_blank" rel="noopener">LINE Community</a>
         </div>
       </div>
@@ -260,7 +302,7 @@
   </div>
 </section>
 
-<!-- ============ COURSES (CLEAN TYPOGRAPHIC CARDS — NO STOCK PHOTOS) ============ -->
+<!-- ============ COURSES (3D TILT + HOVER IMAGE REVEAL + VECTOR ORBITS) ============ -->
 <section class="section" id="courses">
   <div class="container">
     <div class="section-head split">
@@ -268,12 +310,13 @@
         <span class="tag reveal">Our Courses</span>
         <h2 class="reveal">Choose your language. <span class="accent">Start speaking.</span></h2>
       </div>
-      <a href="#pricing" class="btn btn-primary reveal">See Pricing <i class="arr"></i></a>
+      <a href="#pricing" class="btn btn-primary reveal" data-magnetic>See Pricing <i class="arr"></i></a>
     </div>
 
-    <div class="course-grid">
-      <article class="course-card clip-reveal">
+    <div class="course-grid" data-stagger>
+      <article class="course-card clip-reveal border-draw" data-tilt data-cursor-label="Explore Thai">
         <div class="course-visual teal">
+          <img class="cv-hover-photo" src="assets/images/thai-wat-arun-cc0.jpg" width="960" height="567" alt="Wat Arun riverside in Bangkok, Thailand" loading="lazy">
           <span class="badge">Beginner &middot; Advanced</span>
           <span class="cv-script">สวัสดี &middot; Thai</span>
           <span class="hover-case-pill">[ CLAIM FREE TRIAL → ]</span>
@@ -289,8 +332,9 @@
         </div>
       </article>
 
-      <article class="course-card clip-reveal" style="--d:.1s">
+      <article class="course-card clip-reveal border-draw" style="--d:.1s" data-tilt data-cursor-label="Explore English">
         <div class="course-visual navy">
+          <img class="cv-hover-photo" src="assets/images/thai-night-market.jpg" width="1280" height="720" alt="Evening cityscape and conversation hubs in Bangkok" loading="lazy">
           <span class="badge">Beginner &middot; Advanced</span>
           <span class="cv-script">Hello &middot; English</span>
           <span class="hover-case-pill">[ CLAIM FREE TRIAL → ]</span>
@@ -305,6 +349,111 @@
           </div>
         </div>
       </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HORIZONTAL SCROLL SECTION: REAL-LIFE THAILAND IMMERSION GALLERY ============ -->
+<section class="section immersion-section" id="immersion" data-hscroll-section>
+  <div class="immersion-sticky">
+    <div class="container">
+      <div class="section-head split immersion-head">
+        <div>
+          <span class="tag reveal">Real-Life Immersion</span>
+          <h2 class="reveal">Speak where life happens <span class="accent">across Thailand.</span></h2>
+          <p class="sub reveal">Scroll or swipe through the real moments our 1-on-1 lessons prepare you for — from river ferries and Chiang Mai street stalls to Bangkok night markets.</p>
+        </div>
+        <div class="immersion-nav reveal" aria-label="Gallery controls">
+          <button type="button" class="immersion-arrow" data-hscroll-dir="-1" aria-label="Previous scenario" data-tooltip="Previous scenario">←</button>
+          <span class="immersion-counter" id="immersionCounter">01 / 04</span>
+          <button type="button" class="immersion-arrow" data-hscroll-dir="1" aria-label="Next scenario" data-tooltip="Next scenario">→</button>
+        </div>
+      </div>
+    </div>
+    <div class="immersion-viewport" id="immersionViewport">
+      <div class="immersion-track" id="immersionTrack" data-stagger>
+        <article class="immersion-card border-draw" data-tilt data-cursor-label="Listen">
+          <div class="immersion-media img-scale-scroll">
+            <img src="assets/images/thai-wat-arun-cc0.jpg" width="960" height="567" alt="Wat Arun Temple of Dawn and wooden river ferry on the Chao Phraya River in Bangkok" loading="lazy" data-parallax="0.05">
+            <span class="immersion-loc">01 &middot; Chao Phraya River, Bangkok</span>
+            <span class="immersion-license" data-tooltip="Wikimedia Commons · CC0 1.0 Public Domain (Photo: Bernard Spragg)">CC0 Public Domain</span>
+          </div>
+          <div class="immersion-body">
+            <div class="immersion-phrase-row">
+              <div>
+                <span class="immersion-th">สวัสดีครับ · ไปวัดอรุณ</span>
+                <span class="immersion-rom">“sà-wàt-dii khráp · bpai wát à-run”</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-xs" data-say="สวัสดีครับ" data-rate="1" data-tooltip="Hear greeting pronunciation">▶ Hear</button>
+            </div>
+            <h3>River Ferries, Taxis &amp; Landmark Directions</h3>
+            <p>Greet drivers warmly, hop on Bangkok river boats, and navigate neighbourhoods with natural Thai tones.</p>
+          </div>
+        </article>
+
+        <article class="immersion-card border-draw" data-tilt data-cursor-label="Listen">
+          <div class="immersion-media img-scale-scroll">
+            <img src="assets/images/thai-pad-thai-cc0.jpg" width="960" height="720" alt="Authentic Pad Thai with crushed peanuts and lime in Chiang Mai, Thailand" loading="lazy" data-parallax="0.05">
+            <span class="immersion-loc">02 &middot; Street Kitchens, Chiang Mai</span>
+            <span class="immersion-license" data-tooltip="Wikimedia Commons · CC0 1.0 Public Domain (Photo: Iudexvivorum)">CC0 Public Domain</span>
+          </div>
+          <div class="immersion-body">
+            <div class="immersion-phrase-row">
+              <div>
+                <span class="immersion-th">ขอเมนูหน่อยครับ / ค่ะ</span>
+                <span class="immersion-rom">“khǒr mee-nuu nòi khráp / khâ”</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-xs" data-say="ขอเมนูหน่อยครับ" data-rate="1" data-tooltip="Hear restaurant phrase">▶ Hear</button>
+            </div>
+            <h3>Ordering Street Food &amp; Custom Spice Levels</h3>
+            <p>Order Pad Thai, customize spice levels (“mâi phèt”), and chat effortlessly with local street chefs.</p>
+          </div>
+        </article>
+
+        <article class="immersion-card border-draw" data-tilt data-cursor-label="Listen">
+          <div class="immersion-media img-scale-scroll">
+            <img src="assets/images/thai-night-market.jpg" width="1280" height="720" alt="Colorful tents of Bangkok night market glowing at dusk" loading="lazy" data-parallax="0.05">
+            <span class="immersion-loc">03 &middot; Twilight Night Markets, Bangkok</span>
+            <span class="immersion-license" data-tooltip="Speako Editorial Archive · Verified Commercial Use">Speako Editorial</span>
+          </div>
+          <div class="immersion-body">
+            <div class="immersion-phrase-row">
+              <div>
+                <span class="immersion-th">เท่าไหร่ครับ / คะ</span>
+                <span class="immersion-rom">“thâo-rài khráp / khá”</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-xs" data-say="เท่าไหร่ครับ" data-rate="1" data-tooltip="Hear shopping phrase">▶ Hear</button>
+            </div>
+            <h3>Night Markets, Prices &amp; Friendly Bargaining</h3>
+            <p>Count Thai baht fluently, ask prices with the right rising and falling tones, and connect with market vendors.</p>
+          </div>
+        </article>
+
+        <article class="immersion-card border-draw" data-tilt data-cursor-label="Listen">
+          <div class="immersion-media img-scale-scroll">
+            <img src="assets/images/thai-floating-market.jpg" width="960" height="1280" alt="Traditional wooden boats along a Thai floating market canal" loading="lazy" data-parallax="0.05">
+            <span class="immersion-loc">04 &middot; Canal Floating Markets &amp; Expat Life</span>
+            <span class="immersion-license" data-tooltip="Speako Editorial Archive · Verified Commercial Use">Speako Editorial</span>
+          </div>
+          <div class="immersion-body">
+            <div class="immersion-phrase-row">
+              <div>
+                <span class="immersion-th">พูดไทย &amp; English Flow</span>
+                <span class="immersion-rom">“Bilingual confidence every week”</span>
+              </div>
+              <a class="btn btn-ghost btn-xs" href="/schedule/?mode=signup">Book Trial →</a>
+            </div>
+            <h3>Weekend Community &amp; Real Cultural Immersion</h3>
+            <p>Practice in 1-on-1 online sessions, then join our Thai-only market &amp; cooking days in real life.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+    <div class="container">
+      <div class="immersion-progress-wrap">
+        <div class="immersion-progress-track"><div class="immersion-progress-bar" id="immersionProgressBar"></div></div>
+        <span class="immersion-credit-note">Photography verified: Wikimedia Commons CC0 1.0 Public Domain (Wat Arun by Bernard Spragg; Chiang Mai Pad Thai by Iudexvivorum) &amp; Speako Thailand Archive.</span>
+      </div>
     </div>
   </div>
 </section>
@@ -344,14 +493,24 @@
       <p class="sub reveal">Start free — decide afterward only if you want a full course.</p>
     </div>
 
-    <div class="tabs reveal" role="tablist" aria-label="Language">
-      <button class="tab active" role="tab" aria-selected="true" data-tab="thai">Thai</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="english">English</button>
-      <span class="tab-glider"></span>
+    <div class="pricing-controls-row reveal">
+      <div class="tabs" role="tablist" aria-label="Language">
+        <button class="tab active" role="tab" aria-selected="true" data-tab="thai">Thai</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="english">English</button>
+        <span class="tab-glider"></span>
+      </div>
+
+      <div class="micro-toggle-wrap pricing-toggle-wrap" data-tooltip="Toggle between full package price and per-lesson breakdown">
+        <span class="micro-toggle-lbl is-on" data-price-mode-lbl="total">Package total</span>
+        <button type="button" class="micro-switch" id="priceBreakdownToggle" role="switch" aria-checked="false" aria-label="Show per-lesson price breakdown">
+          <span class="micro-switch-thumb"></span>
+        </button>
+        <span class="micro-toggle-lbl" data-price-mode-lbl="per">Per lesson</span>
+      </div>
     </div>
 
     <!-- Scarcity: Large Countdown Offer Timer -->
-    <div class="offer-countdown-banner clip-reveal" aria-live="polite">
+    <div class="offer-countdown-banner reveal-zoom" aria-live="polite">
       <div class="offer-cd-copy">
         <span class="offer-cd-eyebrow"><span class="scarcity-dot"></span> Weekly Trial Batch Closing Soon</span>
         <h3>Claim your Free 1-on-1 Lesson + Custom Notes before Sunday</h3>
@@ -365,57 +524,57 @@
           <div class="cd-box"><span class="cd-num" data-cd="mins">00</span><span class="cd-lbl">Mins</span></div>
           <div class="cd-box hot"><span class="cd-num" data-cd="secs">00</span><span class="cd-lbl">Secs</span></div>
         </div>
-        <a class="btn btn-primary btn-sm" href="/schedule/?mode=signup">Claim Free Trial Before Timer Ends <i class="arr"></i></a>
+        <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup">Claim Free Trial Before Timer Ends <i class="arr"></i></a>
       </div>
     </div>
 
-    <div class="price-grid tab-panel active" data-panel="thai">
-      <article class="price-card featured reveal">
+    <div class="price-grid tab-panel active" data-panel="thai" data-stagger>
+      <article class="price-card featured reveal" data-tilt>
         <span class="ribbon">Start here</span>
         <span class="lang-chip">&#3626;&#3623;&#3633;&#3626;&#3604;&#3637; &middot; Thai</span>
         <h3>Free Thai trial</h3>
-        <div class="amt"><b>&#3647;0</b><span>1 lesson</span></div>
+        <div class="amt"><b data-price-total="&#3647;0" data-price-per="&#3647;0">&#3647;0</b><span data-unit-total="1 lesson" data-unit-per="free trial">1 lesson</span></div>
         <ul class="check"><li>30 or 60 min live 1-on-1</li><li>Custom notes to keep</li><li>Zero commitment after class</li></ul>
-        <a class="btn btn-primary" href="/schedule/?mode=signup&amp;course=thai&amp;tab=book">Claim Free Thai Trial <i class="arr"></i></a>
+        <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup&amp;course=thai&amp;tab=book">Claim Free Thai Trial <i class="arr"></i></a>
       </article>
-      <article class="price-card reveal">
+      <article class="price-card reveal border-draw">
         <span class="ribbon popular">Most Popular</span>
         <span class="lang-chip">&#3626;&#3623;&#3633;&#3626;&#3604;&#3637; &middot; Thai</span>
         <h3>8 Thai lessons</h3>
-        <div class="amt"><b>&#3647;4,490</b><span>THB</span></div>
+        <div class="amt"><b data-price-total="&#3647;4,490" data-price-per="&#3647;561">&#3647;4,490</b><span data-unit-total="THB" data-unit-per="THB / lesson (&#3647;4,490 total)">THB</span></div>
         <ul class="check"><li>8 live 1-on-1 hours</li><li>Interactive slides + AI nudges</li><li>Student community chat</li></ul>
         <a class="btn btn-outline" href="/schedule/?mode=signup&amp;course=thai&amp;tab=credits">Choose 8 Lessons</a>
       </article>
-      <article class="price-card reveal">
+      <article class="price-card reveal border-draw">
         <span class="lang-chip">&#3626;&#3623;&#3633;&#3626;&#3604;&#3637; &middot; Thai</span>
         <h3>16 Thai lessons</h3>
-        <div class="amt"><b>&#3647;8,880</b><span>THB</span></div>
+        <div class="amt"><b data-price-total="&#3647;8,880" data-price-per="&#3647;555">&#3647;8,880</b><span data-unit-total="THB" data-unit-per="THB / lesson (&#3647;8,880 total)">THB</span></div>
         <ul class="check"><li>16 live 1-on-1 hours</li><li>Full Beginner → Conversation path</li><li>Group classes &amp; market events</li></ul>
         <a class="btn btn-outline" href="/schedule/?mode=signup&amp;course=thai&amp;tab=credits">Choose 16 Lessons</a>
       </article>
     </div>
 
-    <div class="price-grid tab-panel" data-panel="english">
-      <article class="price-card featured reveal">
+    <div class="price-grid tab-panel" data-panel="english" data-stagger>
+      <article class="price-card featured reveal" data-tilt>
         <span class="ribbon">Start here</span>
         <span class="lang-chip">Hello &middot; English</span>
         <h3>Free English trial</h3>
-        <div class="amt"><b>&#3647;0</b><span>1 lesson</span></div>
+        <div class="amt"><b data-price-total="&#3647;0" data-price-per="&#3647;0">&#3647;0</b><span data-unit-total="1 lesson" data-unit-per="free trial">1 lesson</span></div>
         <ul class="check"><li>30 or 60 min live 1-on-1</li><li>Level feedback &amp; notes</li><li>Zero commitment after class</li></ul>
-        <a class="btn btn-primary" href="/schedule/?mode=signup&amp;course=english&amp;tab=book">Claim Free English Trial <i class="arr"></i></a>
+        <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup&amp;course=english&amp;tab=book">Claim Free English Trial <i class="arr"></i></a>
       </article>
-      <article class="price-card reveal">
+      <article class="price-card reveal border-draw">
         <span class="ribbon popular">Most Popular</span>
         <span class="lang-chip">Hello &middot; English</span>
         <h3>8 English lessons</h3>
-        <div class="amt"><b>&#3647;3,690</b><span>THB</span></div>
+        <div class="amt"><b data-price-total="&#3647;3,690" data-price-per="&#3647;461">&#3647;3,690</b><span data-unit-total="THB" data-unit-per="THB / lesson (&#3647;3,690 total)">THB</span></div>
         <ul class="check"><li>8 live 1-on-1 hours</li><li>Everyday &amp; work speaking</li><li>Interactive slides &amp; notes</li></ul>
         <a class="btn btn-outline" href="/schedule/?mode=signup&amp;course=english&amp;tab=credits">Choose 8 Lessons</a>
       </article>
-      <article class="price-card reveal">
+      <article class="price-card reveal border-draw">
         <span class="lang-chip">Hello &middot; English</span>
         <h3>16 English lessons</h3>
-        <div class="amt"><b>&#3647;7,380</b><span>THB</span></div>
+        <div class="amt"><b data-price-total="&#3647;7,380" data-price-per="&#3647;461">&#3647;7,380</b><span data-unit-total="THB" data-unit-per="THB / lesson (&#3647;7,380 total)">THB</span></div>
         <ul class="check"><li>16 live 1-on-1 hours</li><li>Full intros-to-fluency path</li><li>Personal feedback &amp; support</li></ul>
         <a class="btn btn-outline" href="/schedule/?mode=signup&amp;course=english&amp;tab=credits">Choose 16 Lessons</a>
       </article>
@@ -426,14 +585,14 @@
 <!-- ============ FAQ ============ -->
 <section class="section tint" id="faq">
   <div class="container faq-grid">
-    <div class="faq-intro">
+    <div class="faq-intro reveal-left">
       <span class="tag reveal">FAQ</span>
       <h2 class="reveal">Quick <span class="accent">answers.</span></h2>
       <div style="display:flex;gap:10px;flex-wrap:wrap" class="reveal">
-        <a href="/schedule/?mode=signup" class="btn btn-primary">Claim Free Trial <i class="arr"></i></a>
+        <a href="/schedule/?mode=signup" class="btn btn-primary" data-magnetic>Claim Free Trial <i class="arr"></i></a>
       </div>
     </div>
-    <div class="faq-list">
+    <div class="faq-list reveal-right" data-stagger>
       <div class="faq-item open reveal"><button><span>Do I have to commit after my free class?</span><i class="plus"></i></button><div class="panel"><p>No. After your 1st free trial class, there is zero sales pressure and no card required.</p></div></div>
       <div class="faq-item reveal"><button><span>Can I pick 30 min or vocabulary first?</span><i class="plus"></i></button><div class="panel"><p>Yes — choose 30 or 60 minutes, and start with practical vocabulary or full conversation.</p></div></div>
       <div class="faq-item reveal"><button><span>How do I pick my class times?</span><i class="plus"></i></button><div class="panel"><p>Sign up inside <code>/schedule</code> to view open time slots and book directly in your time zone.</p></div></div>
@@ -445,7 +604,7 @@
 <!-- ============ DIRECT CONTACT + QUICK INQUIRY ============ -->
 <section class="section" id="contact">
   <div class="container portal-grid">
-    <div>
+    <div class="reveal-left">
       <span class="tag reveal">Contact</span>
       <h2 class="reveal">Questions? <span class="accent">Message Kendrick.</span></h2>
       <p class="sub reveal" style="margin-top:10px">Book straight inside <code>/schedule</code> or reach out directly below.</p>
@@ -455,21 +614,21 @@
           <b>Ready to pick your time?</b>
           <span>Zero commitment after 1st free class.</span>
         </div>
-        <a class="btn btn-primary btn-sm" href="/schedule/?mode=signup">Open /schedule →</a>
+        <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup">Open /schedule →</a>
       </div>
 
-      <div class="contact-cards reveal">
-        <a class="contact-card wa" href="https://wa.me/66808480032" target="_blank" rel="noopener">
+      <div class="contact-cards reveal" data-stagger>
+        <a class="contact-card wa border-draw" href="https://wa.me/66808480032" target="_blank" rel="noopener">
           <span class="c-ico"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></span>
           <span class="c-txt"><b>WhatsApp</b><small>+66 80 848 0032</small></span>
           <i class="arr"></i>
         </a>
-        <a class="contact-card mail" href="mailto:speako.learn@outlook.com?subject=Speako%20-%20Lesson%20enquiry">
+        <a class="contact-card mail border-draw" href="mailto:speako.learn@outlook.com?subject=Speako%20-%20Lesson%20enquiry">
           <span class="c-ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 6 8-6"/></svg></span>
           <span class="c-txt"><b>Email</b><small>speako.learn@outlook.com</small></span>
           <i class="arr"></i>
         </a>
-        <a class="contact-card ig" href="https://www.instagram.com/speako.learn/" target="_blank" rel="noopener">
+        <a class="contact-card ig border-draw" href="https://www.instagram.com/speako.learn/" target="_blank" rel="noopener">
           <span class="c-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" class="dot"/></svg></span>
           <span class="c-txt"><b>Instagram</b><small>@speako.learn</small></span>
           <i class="arr"></i>
@@ -478,7 +637,7 @@
     </div>
 
     <!-- Compact Quick Message Card -->
-    <div class="glass-card auth-card reveal">
+    <div class="glass-card auth-card reveal-right">
       <form class="booking-form" id="bookingForm" novalidate data-access-key="80eb59e8-9b95-46ba-9c0d-8c84d49e4889">
         <div class="form-body" id="formBody">
           <h3 style="font-size:21px;margin-bottom:6px">Send a quick question</h3>
@@ -500,7 +659,7 @@
             <label>Message <textarea name="msg" rows="2" placeholder="Ask about your level, timing, or goals"></textarea></label>
           </div>
           <label class="consent"><input type="checkbox" name="consent" required> <span>Speako may contact me about this inquiry.</span></label>
-          <button class="btn btn-primary btn-block" type="submit" id="formSubmit">Send Message <i class="arr"></i></button>
+          <button class="btn btn-primary btn-block" type="submit" id="formSubmit"><span class="btn-label">Send Message</span> <i class="arr"></i></button>
           <p class="form-note" id="formNote" role="status" aria-live="polite"></p>
         </div>
         <div class="thanks" id="formThanks" hidden tabindex="-1">
@@ -520,13 +679,13 @@
 </section>
 
 <!-- ============ CTA ============ -->
-<section class="cta">
+<section class="cta reveal-zoom">
   <div class="cta-overlay" style="background:linear-gradient(135deg,#071936 0%,#0b2a5b 55%,#0b7f7c 100%)"></div>
   <div class="container cta-inner">
     <h2 class="reveal">Start your first free class today.</h2>
     <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-      <a class="btn btn-light reveal" href="/schedule/?mode=signup">Claim Free Trial <i class="arr"></i></a>
-      <a class="btn btn-primary reveal" href="/schedule/" style="--d:.1s">Open /schedule Portal <i class="arr"></i></a>
+      <a class="btn btn-light reveal" data-magnetic href="/schedule/?mode=signup">Claim Free Trial <i class="arr"></i></a>
+      <a class="btn btn-primary reveal" data-magnetic href="/schedule/" style="--d:.1s">Open /schedule Portal <i class="arr"></i></a>
     </div>
   </div>
 </section>
@@ -537,7 +696,7 @@
 <footer class="footer">
   <div class="container footer-grid">
     <div class="f-brand">
-      <a href="#top" class="brand light"><img src="assets/images/logo.png" alt="" width="38" height="38"><span>Speako <em>Languages</em></span></a>
+      <a href="#top" class="brand light"><img src="assets/images/logo.png" alt="" width="38" height="38"><span class="brand-text">Speako <em class="brand-rotator" data-words="Languages,Thai,Thailand,Language,English,World">Languages</em></span></a>
       <p>Your bridge to better communication. Live 1-on-1 English and Thai tutoring for beginners and advancing learners.</p>
     </div>
     <div>
@@ -576,6 +735,6 @@
   <button class="fab-main" type="button" aria-expanded="false" aria-controls="fabMenu" aria-label="Chat with Speako Languages"><svg class="i-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16a2.5 2.5 0 0 1-1.5-2.5z" fill="#fff"/></svg><svg class="i-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>Chat with us</span></button>
 </div>
 
-<script src="js/main.js?v=20261122c"></script>
+<script src="js/main.js?v=20261122d"></script>
 </body>
 </html>

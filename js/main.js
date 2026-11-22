@@ -22,6 +22,18 @@
     document.body.prepend(bg);
   }
 
+  /* 1.0 Non-Blocking Top Page-Load Preloader Bar */
+  let preloader = null;
+  if (!reduceMotion) {
+    preloader = document.createElement('div');
+    preloader.className = 'speako-preloader';
+    preloader.setAttribute('aria-hidden', 'true');
+    document.body.prepend(preloader);
+    requestAnimationFrame(() => {
+      if (preloader) preloader.style.setProperty('--preload-p', '0.68');
+    });
+  }
+
   /* 1A. 3D Rolling Navbar Link Labels */
   $$('#navLinks a:not(.btn)').forEach(a => {
     if (a.querySelector('.nav-roll')) return;
@@ -29,6 +41,140 @@
     if (!txt) return;
     a.innerHTML = `<span class="nav-roll"><span>${txt}</span><span aria-hidden="true">${txt}</span></span>`;
   });
+
+  /* 1A-2. Priority A: Animated Brand Wordmark ("Speako" Stationary + Zero-CLS Rotating Word) */
+  const brandRotators = [];
+  $$('.brand-rotator').forEach((rotEl, rIdx) => {
+    if (rotEl.querySelector('.brand-rotator-stage')) return;
+    const rawWords = (rotEl.dataset.words || 'Languages,Thai,Thailand,Language,English,World')
+      .split(',')
+      .map(w => w.trim())
+      .filter(Boolean);
+    const words = rawWords.length ? rawWords : ['Languages'];
+    const longest = words.reduce((a, b) => (b.length > a.length ? b : a), words[0]);
+
+    const renderChars = (word, stateCls = '') =>
+      [...word].map((ch, i) =>
+        `<span class="brand-char${stateCls ? ' ' + stateCls : ''}" style="transition-delay:${i * 22}ms">${ch === ' ' ? '&nbsp;' : ch}</span>`
+      ).join('');
+
+    rotEl.setAttribute('aria-label', words[0]);
+    rotEl.innerHTML =
+      `<span class="brand-rotator-sizer" aria-hidden="true">${longest}</span>` +
+      `<span class="brand-rotator-stage" aria-hidden="true">` +
+        `<span class="brand-word">${renderChars(words[0])}</span>` +
+        `<span class="brand-caret"></span>` +
+      `</span>`;
+
+    const wordHost = $('.brand-word', rotEl);
+    let wIdx = 0;
+    let animTimer = 0;
+    let isAnimating = false;
+
+    const cycleNextWord = (targetIdx) => {
+      if (isAnimating || reduceMotion || !wordHost) return;
+      isAnimating = true;
+      const nextIdx = typeof targetIdx === 'number' ? targetIdx : (wIdx + 1) % words.length;
+      const nextWord = words[nextIdx];
+      const curChars = $$('.brand-char', wordHost);
+      curChars.forEach((c, i) => {
+        c.style.transitionDelay = `${i * 18}ms`;
+        c.classList.add('is-exiting');
+      });
+      const exitDur = Math.min(340, 160 + curChars.length * 18);
+      if (animTimer) clearTimeout(animTimer);
+      animTimer = setTimeout(() => {
+        wIdx = nextIdx;
+        wordHost.innerHTML = renderChars(nextWord, 'is-entering');
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            $$('.brand-char', wordHost).forEach(c => c.classList.remove('is-entering'));
+          });
+        });
+        setTimeout(() => { isAnimating = false; }, 460);
+      }, exitDur);
+    };
+
+    if (rIdx === 0) {
+      const brandLink = rotEl.closest('.brand');
+      if (brandLink) {
+        brandLink.addEventListener('mouseenter', () => {
+          if (canHover.matches && !reduceMotion) cycleNextWord();
+        });
+      }
+    }
+
+    brandRotators.push({ el: rotEl, words, cycleNextWord });
+  });
+
+  /* 1A-3. Priority C: Subpage Hero Underline Auto-Injector & Blur-to-Sharp Split Words */
+  $$('.hero-accent-wrap').forEach((wrap, idx) => {
+    if ($('.hero-underline', wrap)) return;
+    const gIdA = `heroArcGradSub${idx}`;
+    const gIdB = `heroShimmerGradSub${idx}`;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'hero-underline');
+    svg.setAttribute('viewBox', '0 0 320 20');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="${gIdA}" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0b2a5b" stop-opacity="0.78"/>
+          <stop offset="32%" stop-color="#0fa6a3"/>
+          <stop offset="72%" stop-color="#0284c7"/>
+          <stop offset="100%" stop-color="#0b7f7c" stop-opacity="0.92"/>
+        </linearGradient>
+        <linearGradient id="${gIdB}" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#5eead4" stop-opacity="0"/>
+          <stop offset="50%" stop-color="#5eead4" stop-opacity="1"/>
+          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path class="hu-base" style="stroke:url(#${gIdA})" d="M 3 11 C 88 4.2, 232 4.2, 317 10"/>
+      <path class="hu-sub" d="M 34 16 C 118 12.2, 202 12.2, 286 15.2"/>
+      <path class="hu-shimmer" style="stroke:url(#${gIdB})" d="M 3 11 C 88 4.2, 232 4.2, 317 10"/>
+    `;
+    wrap.appendChild(svg);
+  });
+
+  $$('[data-blur-split]').forEach(title => {
+    const firstLineSpan = $('.line:first-child > span', title);
+    if (!firstLineSpan || firstLineSpan.querySelector('.split-word')) return;
+    const words = firstLineSpan.textContent.trim().split(/\s+/);
+    firstLineSpan.innerHTML = words.map((w, i) =>
+      `<span class="split-word" style="--wd:${i * 55}ms">${w}</span>`
+    ).join(' ');
+  });
+
+  /* 1A-4. Staggered Grid Children Cascade ([data-stagger]) */
+  $$('[data-stagger]').forEach(grid => {
+    [...grid.children].forEach((child, i) => {
+      if (!child.style.getPropertyValue('--d')) {
+        child.style.setProperty('--d', `${(i * 0.065).toFixed(3)}s`);
+      }
+    });
+  });
+
+  /* 1A-5. Auto-inject Pricing Breakdown Toggle on Subpages (#course-pricing) */
+  const coursePricingSec = $('#course-pricing');
+  if (coursePricingSec && !$('#priceBreakdownToggle')) {
+    const head = $('.section-head', coursePricingSec);
+    if (head) {
+      const toggleRow = document.createElement('div');
+      toggleRow.className = 'pricing-controls-row reveal';
+      toggleRow.innerHTML = `
+        <div class="micro-toggle-wrap pricing-toggle-wrap" data-tooltip="Toggle between full package price and per-lesson breakdown">
+          <span class="micro-toggle-lbl is-on" data-price-mode-lbl="total">Package total</span>
+          <button type="button" class="micro-switch" id="priceBreakdownToggle" role="switch" aria-checked="false" aria-label="Show per-lesson price breakdown">
+            <span class="micro-switch-thumb"></span>
+          </button>
+          <span class="micro-toggle-lbl" data-price-mode-lbl="per">Per lesson</span>
+        </div>
+      `;
+      head.after(toggleRow);
+    }
+  }
 
   /* 1B. Course Visual Vector Soundwave & Orbital Backdrop */
   $$('.course-visual').forEach((cv, i) => {
@@ -113,6 +259,13 @@
     ? Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 300))])
     : Promise.resolve();
 
+  fontsReady.then(() => {
+    if (preloader) {
+      preloader.classList.add('is-done');
+      setTimeout(() => { if (preloader) preloader.remove(); }, 340);
+    }
+  });
+
   /* ==========================================================================
      2. VIEWPORT ENTRANCE CHOREOGRAPHY & HERO ORBIT PAUSE OBSERVER
      ========================================================================== */
@@ -133,7 +286,7 @@
     }
   };
 
-  const revealTargets = $$('.reveal, .reveal-left, .clip-reveal, .split-title, .steps, .story-grid');
+  const revealTargets = $$('.reveal, .reveal-left, .reveal-right, .reveal-zoom, .clip-reveal, .split-title, .steps, .story-grid, .img-scale-scroll');
   if (reduceMotion || !('IntersectionObserver' in window)) {
     revealTargets.forEach(markRevealed);
   } else {
@@ -170,6 +323,24 @@
     const hidden = document.hidden;
     visibilityCallbacks.forEach(fn => fn(hidden));
   });
+
+  /* 3.0 Brand Wordmark Rotation Timer (Languages -> Thai -> Thailand -> Language -> English -> World) */
+  if (brandRotators.length && !reduceMotion) {
+    let brandWordTimer = 0;
+    const stepBrandWords = () => {
+      if (document.hidden) return;
+      brandRotators.forEach(br => br.cycleNextWord());
+    };
+    const startBrandLoop = () => {
+      if (brandWordTimer) clearInterval(brandWordTimer);
+      brandWordTimer = setInterval(stepBrandWords, 3200);
+    };
+    const stopBrandLoop = () => {
+      if (brandWordTimer) { clearInterval(brandWordTimer); brandWordTimer = 0; }
+    };
+    startBrandLoop();
+    visibilityCallbacks.add(hidden => (hidden ? stopBrandLoop() : startBrandLoop()));
+  }
 
   /* 3A. Live Bangkok Clock (#bkkClock) */
   const bkkEl = $('#bkkClock');
@@ -319,14 +490,109 @@
   const journeyDot = $('#journeyDot');
   const journeyNodeEls = $$('.journey-nodes span');
 
+  /* Priority B: Navbar FLIP Sliding Active/Hover Pill Glider */
+  let navPillGlider = null;
+  let hoveredNavLink = null;
+  const navLinkItems = $$('#navLinks a:not(.btn)');
+  if (navLinks && navLinkItems.length) {
+    navPillGlider = document.createElement('span');
+    navPillGlider.className = 'nav-pill-glider';
+    navPillGlider.setAttribute('aria-hidden', 'true');
+    navLinks.prepend(navPillGlider);
+    document.documentElement.classList.add('has-nav-glider');
+  }
+  const syncNavPillGlider = () => {
+    if (!navPillGlider || window.innerWidth <= 980) return;
+    const target = hoveredNavLink || $('#navLinks a.current:not(.btn)');
+    if (!target) {
+      navPillGlider.classList.remove('is-visible');
+      return;
+    }
+    const w = target.offsetWidth;
+    const x = target.offsetLeft;
+    if (w > 0) {
+      navPillGlider.style.width = `${w}px`;
+      navPillGlider.style.transform = `translate3d(${x}px, -50%, 0)`;
+      navPillGlider.classList.add('is-visible');
+    }
+  };
+  navLinkItems.forEach(a => {
+    a.addEventListener('mouseenter', () => {
+      if (!canHover.matches) return;
+      hoveredNavLink = a;
+      syncNavPillGlider();
+    });
+  });
+  if (navLinks) {
+    navLinks.addEventListener('mouseleave', () => {
+      hoveredNavLink = null;
+      syncNavPillGlider();
+    });
+  }
+
   const OFFSET = 110;
   const norm = p => p.replace(/index\.html$/, '').replace(/\/$/, '');
-  const spyItems = $$('#navLinks a:not(.btn)').map(a => {
+  const spyItems = navLinkItems.map(a => {
     const sel = a.dataset.spy || (new URL(a.href, location.href).hash);
     const same = a.dataset.spy || norm(new URL(a.href, location.href).pathname) === norm(location.pathname);
     const el = sel && same ? document.querySelector(sel) : null;
     return el ? { a, el, top: 0, bottom: 0 } : null;
   }).filter(Boolean);
+
+  /* Parallax Elements & Horizontal Scroll Immersion Section */
+  const parallaxItems = $$('[data-parallax]').map(el => ({
+    el,
+    speed: parseFloat(el.dataset.parallax || '0.05'),
+    centerY: 0,
+    lastPy: 9999
+  }));
+
+  const hscrollSec = $('[data-hscroll-section]');
+  const hscrollViewport = $('#immersionViewport');
+  const hscrollTrack = $('#immersionTrack');
+  const hscrollCards = hscrollTrack ? $$('.immersion-card', hscrollTrack) : [];
+  const hscrollBar = $('#immersionProgressBar');
+  const hscrollCounter = $('#immersionCounter');
+  let hscrollTop = 0;
+  let hscrollSpan = 600;
+  let hscrollMaxX = 0;
+  let lastHscrollP = -1;
+  let currentHscrollIdx = 0;
+
+  if (hscrollSec && hscrollTrack && hscrollCards.length && !reduceMotion) {
+    hscrollSec.dataset.hscrollReady = '1';
+  }
+
+  $$('[data-hscroll-dir]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const dir = parseInt(btn.dataset.hscrollDir || '1', 10);
+      const total = Math.max(1, hscrollCards.length);
+      const nextIdx = Math.min(total - 1, Math.max(0, currentHscrollIdx + dir));
+      currentHscrollIdx = nextIdx;
+      const ratio = total > 1 ? nextIdx / (total - 1) : 0;
+      if (window.innerWidth > 980 && hscrollSec && hscrollSec.dataset.hscrollReady === '1' && !reduceMotion) {
+        const targetY = hscrollTop + ratio * hscrollSpan;
+        window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
+      } else if (hscrollViewport && hscrollCards[nextIdx]) {
+        const card = hscrollCards[nextIdx];
+        hscrollViewport.scrollTo({ left: card.offsetLeft - 20, behavior: reduceMotion ? 'auto' : 'smooth' });
+        if (hscrollCounter) hscrollCounter.textContent = `0${nextIdx + 1} / 0${total}`;
+        if (hscrollBar) hscrollBar.style.setProperty('--immersion-p', ((nextIdx + 1) / total).toFixed(3));
+      }
+    });
+  });
+
+  if (hscrollViewport && hscrollCards.length) {
+    hscrollViewport.addEventListener('scroll', () => {
+      if (window.innerWidth > 980 && !reduceMotion) return;
+      const maxL = Math.max(1, hscrollViewport.scrollWidth - hscrollViewport.clientWidth);
+      const p = Math.min(1, Math.max(0, hscrollViewport.scrollLeft / maxL));
+      const idx = Math.min(hscrollCards.length - 1, Math.max(0, Math.round(p * (hscrollCards.length - 1))));
+      currentHscrollIdx = idx;
+      if (hscrollCounter) hscrollCounter.textContent = `0${idx + 1} / 0${hscrollCards.length}`;
+      if (hscrollBar) hscrollBar.style.setProperty('--immersion-p', Math.max(0.25, p).toFixed(3));
+    }, { passive: true });
+  }
 
   /* Pre-calculate SVG Journey Path Lookup Table (LUT) once outside scroll loop */
   const LUT_STEPS = 60;
@@ -396,6 +662,17 @@
       stepsPinTop = r.top + y;
       stepsPinSpan = Math.max(240, r.height - winH);
     }
+    for (const item of parallaxItems) {
+      const r = item.el.getBoundingClientRect();
+      item.centerY = r.top + y + r.height * 0.5;
+    }
+    if (hscrollSec && hscrollTrack && hscrollViewport) {
+      const r = hscrollSec.getBoundingClientRect();
+      hscrollTop = r.top + y;
+      hscrollSpan = Math.max(260, r.height - winH);
+      hscrollMaxX = Math.max(0, hscrollTrack.scrollWidth - hscrollViewport.clientWidth + 48);
+    }
+    syncNavPillGlider();
   };
 
   let scrollRaf = 0;
@@ -422,6 +699,7 @@
     /* 4B. Navbar Scroll Progress Hairline */
     if (navProgress) {
       const sp = Math.min(1, Math.max(0, y / docMaxScroll));
+      navProgress.classList.toggle('is-active', y > 8);
       if (Math.abs(sp - lastScrollP) > 0.002) {
         lastScrollP = sp;
         navProgress.style.setProperty('--scroll-p', sp.toFixed(3));
@@ -442,6 +720,44 @@
           if (isCur) s.a.setAttribute('aria-current', 'location');
           else s.a.removeAttribute('aria-current');
         });
+        syncNavPillGlider();
+      }
+    }
+
+    /* 4C-2. Subtle Viewport Parallax ([data-parallax]) */
+    if (parallaxItems.length && !reduceMotion && window.innerWidth > 720) {
+      const viewCenter = y + winH * 0.5;
+      for (const item of parallaxItems) {
+        const delta = viewCenter - item.centerY;
+        if (Math.abs(delta) < winH * 1.15) {
+          const py = Math.max(-24, Math.min(24, delta * item.speed));
+          if (Math.abs(py - item.lastPy) > 0.4) {
+            item.lastPy = py;
+            item.el.style.setProperty('--py', `${py.toFixed(1)}px`);
+            if (!item.el.classList.contains('img-scale-scroll') && item.el.tagName !== 'IMG') {
+              item.el.style.transform = `translate3d(0, ${py.toFixed(1)}px, 0)`;
+            }
+          }
+        }
+      }
+    }
+
+    /* 4C-3. Horizontal Scroll Immersion Gallery (#immersion) */
+    if (hscrollSec && hscrollTrack && hscrollCards.length && !reduceMotion && window.innerWidth > 980) {
+      const rawHp = (y - hscrollTop) / hscrollSpan;
+      const hp = Math.min(1, Math.max(0, rawHp));
+      if (Math.abs(hp - lastHscrollP) > 0.002) {
+        lastHscrollP = hp;
+        const tx = -hp * hscrollMaxX;
+        hscrollTrack.style.setProperty('--hscroll-x', `${tx.toFixed(1)}px`);
+        if (hscrollBar) {
+          hscrollBar.style.setProperty('--immersion-p', Math.max(0.25, hp).toFixed(3));
+        }
+        const idx = Math.min(hscrollCards.length - 1, Math.max(0, Math.round(hp * (hscrollCards.length - 1))));
+        currentHscrollIdx = idx;
+        if (hscrollCounter) {
+          hscrollCounter.textContent = `0${idx + 1} / 0${hscrollCards.length}`;
+        }
       }
     }
 
@@ -802,7 +1118,7 @@
     if (clipUrl) btn.addEventListener('pointerenter', () => getCachedAudio(clipUrl), { once: true });
 
     btn.addEventListener('click', () => {
-      const card = btn.closest('.phrase-card');
+      const card = btn.closest('.phrase-card') || btn.closest('.immersion-card');
       clearSpeakingState();
       if (card) card.classList.add('is-speaking');
       btn.classList.add('speaking-btn');
@@ -814,6 +1130,69 @@
       }
     });
   });
+
+  /* 5F-2. Micro-Interaction Toggle Switch #1: Thai Polite Particle Switch (khráp <-> khâ) */
+  const politeToggle = $('#politeToggle');
+  if (politeToggle) {
+    const lblMale = $('[data-polite-lbl="male"]');
+    const lblFemale = $('[data-polite-lbl="female"]');
+    let isFemale = false;
+    const setPoliteMode = nextFemale => {
+      if (nextFemale === isFemale) return;
+      isFemale = nextFemale;
+      politeToggle.setAttribute('aria-checked', String(isFemale));
+      if (lblMale) lblMale.classList.toggle('is-on', !isFemale);
+      if (lblFemale) lblFemale.classList.toggle('is-on', isFemale);
+      $$('.phrase-card[data-th-m]').forEach(card => {
+        const thEl = $('.phrase-th', card);
+        const romEl = $('.phrase-rom', card);
+        if (!thEl || !romEl) return;
+        card.classList.add('is-switching');
+        setTimeout(() => {
+          thEl.textContent = isFemale ? card.dataset.thF : card.dataset.thM;
+          romEl.textContent = isFemale ? card.dataset.romF : card.dataset.romM;
+          card.classList.remove('is-switching');
+        }, reduceMotion ? 0 : 160);
+      });
+    };
+    politeToggle.addEventListener('click', () => setPoliteMode(!isFemale));
+    if (lblMale) lblMale.addEventListener('click', () => setPoliteMode(false));
+    if (lblFemale) lblFemale.addEventListener('click', () => setPoliteMode(true));
+  }
+
+  /* 5F-3. Micro-Interaction Toggle Switch #2: Pricing Breakdown FLIP + Blur-to-Sharp Switch */
+  const priceToggle = $('#priceBreakdownToggle');
+  if (priceToggle) {
+    const lblTotal = $('[data-price-mode-lbl="total"]');
+    const lblPer = $('[data-price-mode-lbl="per"]');
+    let isPerLesson = false;
+    const setPriceMode = nextPer => {
+      if (nextPer === isPerLesson) return;
+      isPerLesson = nextPer;
+      priceToggle.setAttribute('aria-checked', String(isPerLesson));
+      if (lblTotal) lblTotal.classList.toggle('is-on', !isPerLesson);
+      if (lblPer) lblPer.classList.toggle('is-on', isPerLesson);
+      $$('[data-price-total]').forEach(b => {
+        const nextVal = isPerLesson ? b.dataset.pricePer : b.dataset.priceTotal;
+        const unitEl = b.parentElement ? $('[data-unit-total]', b.parentElement) : null;
+        const nextUnit = unitEl ? (isPerLesson ? unitEl.dataset.unitPer : unitEl.dataset.unitTotal) : '';
+        if (reduceMotion) {
+          b.textContent = nextVal;
+          if (unitEl) unitEl.textContent = nextUnit;
+          return;
+        }
+        b.classList.add('is-flipping');
+        setTimeout(() => {
+          b.textContent = nextVal;
+          if (unitEl) unitEl.textContent = nextUnit;
+          b.classList.remove('is-flipping');
+        }, 160);
+      });
+    };
+    priceToggle.addEventListener('click', () => setPriceMode(!isPerLesson));
+    if (lblTotal) lblTotal.addEventListener('click', () => setPriceMode(false));
+    if (lblPer) lblPer.addEventListener('click', () => setPriceMode(true));
+  }
 
   /* 5G. Bilingual Coaching Style Preview */
   const introBtn = $('#introPreviewBtn'), introBox = $('#introPreviewBox');
@@ -874,7 +1253,10 @@
       const d = Object.fromEntries(new FormData(form));
       const text = `Hello Speako! I'd like to ask about lessons.\n\nLanguage: ${d.course || '-'}\nPlan: ${d.plan || 'Free trial'}\nName: ${d.name}\nEmail / Contact: ${d.email}\nWhatsApp: ${d.phone || '-'}\nGoal: ${d.msg || '-'}`;
       const mailHref = `mailto:${MAIL}?subject=` + encodeURIComponent('Speako - Lesson inquiry') + '&body=' + encodeURIComponent(text);
-      btn.disabled = true; note.classList.remove('err'); note.textContent = 'Sending your message...';
+      const origBtnHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span><span>Sending...</span>';
+      note.classList.remove('err'); note.textContent = 'Sending your message...';
       let sent = false;
       if (live) {
         try {
@@ -890,6 +1272,7 @@
         } catch (_) { sent = false; }
       }
       btn.disabled = false;
+      btn.innerHTML = origBtnHtml;
       if (live && !sent) {
         note.classList.add('err');
         note.innerHTML = 'Sorry, we could not send your message. Please try again, or message us on <a href="https://wa.me/' + WA + '?text=' + encodeURIComponent(text) + '" target="_blank" rel="noopener"><u>WhatsApp</u></a>.';
@@ -942,6 +1325,160 @@
 
   const y = $('#year');
   if (y) y.textContent = new Date().getFullYear();
+
+  /* 5J-2. Tooltip Fade, Magnetic Buttons, 3D Card Tilt & Custom Cursor Follower */
+  (function initPrecisionInteractions() {
+    /* A. Shared Floating Tooltip Fade ([data-tooltip]) */
+    const tooltipTargets = $$('[data-tooltip]');
+    if (tooltipTargets.length) {
+      const tip = document.createElement('div');
+      tip.className = 'speako-tooltip';
+      tip.setAttribute('role', 'tooltip');
+      tip.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(tip);
+      let activeTipEl = null;
+
+      const showTip = el => {
+        const text = el.getAttribute('data-tooltip');
+        if (!text) return;
+        activeTipEl = el;
+        tip.textContent = text;
+        tip.setAttribute('aria-hidden', 'false');
+        const r = el.getBoundingClientRect();
+        const tw = tip.offsetWidth || 180;
+        const th = tip.offsetHeight || 34;
+        const tx = Math.max(10, Math.min(window.innerWidth - tw - 10, r.left + r.width * 0.5 - tw * 0.5));
+        const ty = r.top > th + 18 ? r.top - th - 10 : r.bottom + 10;
+        tip.style.setProperty('--tx', `${Math.round(tx)}px`);
+        tip.style.setProperty('--ty', `${Math.round(ty)}px`);
+        tip.classList.add('is-shown');
+      };
+      const hideTip = () => {
+        if (!activeTipEl) return;
+        activeTipEl = null;
+        tip.classList.remove('is-shown');
+        tip.setAttribute('aria-hidden', 'true');
+      };
+
+      tooltipTargets.forEach(el => {
+        el.addEventListener('pointerenter', e => {
+          if (e.pointerType === 'touch') return;
+          showTip(el);
+        });
+        el.addEventListener('pointerleave', hideTip);
+        el.addEventListener('focus', () => showTip(el));
+        el.addEventListener('blur', hideTip);
+      });
+      window.addEventListener('scroll', hideTip, { passive: true });
+    }
+
+    if (reduceMotion || !canHover.matches) return;
+
+    /* B. Selective Magnetic Buttons & Brand Mark ([data-magnetic]) */
+    $$('[data-magnetic]').forEach(el => {
+      let mRaf = 0;
+      el.addEventListener('pointermove', e => {
+        if (mRaf) cancelAnimationFrame(mRaf);
+        mRaf = requestAnimationFrame(() => {
+          const r = el.getBoundingClientRect();
+          const dx = ((e.clientX - (r.left + r.width * 0.5)) / (r.width * 0.5)) * 5;
+          const dy = ((e.clientY - (r.top + r.height * 0.5)) / (r.height * 0.5)) * 4;
+          el.style.setProperty('--mx', `${dx.toFixed(1)}px`);
+          el.style.setProperty('--my', `${dy.toFixed(1)}px`);
+          if (el.classList.contains('brand')) {
+            el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+          }
+        });
+      });
+      el.addEventListener('pointerleave', () => {
+        if (mRaf) cancelAnimationFrame(mRaf);
+        el.style.setProperty('--mx', '0px');
+        el.style.setProperty('--my', '0px');
+        if (el.classList.contains('brand')) {
+          el.style.transform = '';
+        }
+      });
+    });
+
+    /* C. 3D Card Tilt with Specular Glare ([data-tilt]) */
+    $$('[data-tilt]').forEach(card => {
+      if (!$('.tilt-glare', card)) {
+        const glare = document.createElement('span');
+        glare.className = 'tilt-glare';
+        glare.setAttribute('aria-hidden', 'true');
+        card.appendChild(glare);
+      }
+      let tRaf = 0;
+      card.addEventListener('pointermove', e => {
+        if (tRaf) cancelAnimationFrame(tRaf);
+        tRaf = requestAnimationFrame(() => {
+          const r = card.getBoundingClientRect();
+          const px = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
+          const py = Math.min(1, Math.max(0, (e.clientY - r.top) / Math.max(1, r.height)));
+          const rx = ((0.5 - py) * 7.5).toFixed(2);
+          const ry = ((px - 0.5) * 7.5).toFixed(2);
+          card.classList.add('is-tilting');
+          card.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`);
+          card.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`);
+          card.style.transform = `perspective(920px) translate3d(0, -5px, 0) rotateX(${rx}deg) rotateY(${ry}deg)`;
+        });
+      });
+      card.addEventListener('pointerleave', () => {
+        if (tRaf) cancelAnimationFrame(tRaf);
+        card.classList.remove('is-tilting');
+        card.style.transform = '';
+      });
+    });
+
+    /* D. Featherlight Custom Cursor Follower (.speako-cursor) */
+    const cursor = document.createElement('div');
+    cursor.className = 'speako-cursor';
+    cursor.setAttribute('aria-hidden', 'true');
+    cursor.innerHTML = '<span class="speako-cursor-label"></span>';
+    document.body.appendChild(cursor);
+    const cursorLbl = $('.speako-cursor-label', cursor);
+
+    let cx = -100, cy = -100, tx = -100, ty = -100, cRaf = 0;
+    const tickCursor = () => {
+      cx += (tx - cx) * 0.24;
+      cy += (ty - cy) * 0.24;
+      cursor.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
+      if (Math.hypot(tx - cx, ty - cy) > 0.35) {
+        cRaf = requestAnimationFrame(tickCursor);
+      } else {
+        cRaf = 0;
+      }
+    };
+
+    window.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      if (cx < -50) { cx = e.clientX; cy = e.clientY; }
+      tx = e.clientX;
+      ty = e.clientY;
+      cursor.classList.add('is-active');
+
+      const labeled = e.target && e.target.closest ? e.target.closest('[data-cursor-label]') : null;
+      const interactive = e.target && e.target.closest ? e.target.closest('a, button, [role="switch"], .step') : null;
+      if (labeled) {
+        cursorLbl.textContent = labeled.getAttribute('data-cursor-label') || '';
+        cursor.classList.add('is-labeled');
+        cursor.classList.remove('is-hover');
+      } else if (interactive) {
+        cursorLbl.textContent = '';
+        cursor.classList.remove('is-labeled');
+        cursor.classList.add('is-hover');
+      } else {
+        cursorLbl.textContent = '';
+        cursor.classList.remove('is-labeled', 'is-hover');
+      }
+
+      if (!cRaf) cRaf = requestAnimationFrame(tickCursor);
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', () => {
+      cursor.classList.remove('is-active', 'is-hover', 'is-labeled');
+    });
+  })();
 
   /* 5K. Floating Corner Mascot Buddy & Interactive Easter Eggs */
   (function initSiteMascot() {
