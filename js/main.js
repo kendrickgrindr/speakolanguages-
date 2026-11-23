@@ -1185,27 +1185,28 @@
     $$('[data-total-60], [data-price-total]').forEach(b => {
       const hasDur = b.hasAttribute('data-total-60');
       const nextVal = hasDur
-        ? (isPerLesson ? b.dataset[`per${activeDuration}`] : b.dataset[`total${activeDuration}`])
-        : (isPerLesson ? b.dataset.pricePer : b.dataset.priceTotal);
+        ? b.getAttribute(isPerLesson ? `data-per-${activeDuration}` : `data-total-${activeDuration}`)
+        : b.getAttribute(isPerLesson ? 'data-price-per' : 'data-price-total');
       const card = b.closest('.price-card');
       const unitEl = b.parentElement ? $('.js-price-unit, [data-unit-total]', b.parentElement) : null;
       let nextUnit = '';
       if (unitEl) {
         if (unitEl.hasAttribute('data-unit-60-total')) {
-          nextUnit = unitEl.dataset[`unit${activeDuration}${isPerLesson ? 'Per' : 'Total'}`] || '';
+          nextUnit = unitEl.getAttribute(`data-unit-${activeDuration}-${isPerLesson ? 'per' : 'total'}`) || '';
         } else {
-          nextUnit = isPerLesson ? unitEl.dataset.unitPer : unitEl.dataset.unitTotal;
+          nextUnit = unitEl.getAttribute(isPerLesson ? 'data-unit-per' : 'data-unit-total') || '';
         }
       }
       const anchorEl = card ? $('.js-price-anchor', card) : null;
       const saveEl = card ? $('.js-price-save', card) : null;
       const ctaEl = card ? $('a[data-href-60]', card) : null;
-      const nextAnchor = anchorEl ? (anchorEl.dataset[`anchor${activeDuration}`] || '') : '';
-      const nextSave = saveEl ? (saveEl.dataset[`save${activeDuration}`] || '') : '';
-      if (ctaEl) ctaEl.href = ctaEl.dataset[`href${activeDuration}`] || ctaEl.href;
+      const nextAnchor = anchorEl ? (anchorEl.getAttribute(`data-anchor-${activeDuration}`) || '') : '';
+      const nextSave = saveEl ? (saveEl.getAttribute(`data-save-${activeDuration}`) || '') : '';
+      const nextHref = ctaEl ? (ctaEl.getAttribute(`data-href-${activeDuration}`) || '') : '';
+      if (ctaEl && nextHref) ctaEl.href = nextHref;
 
       if (!animate || reduceMotion) {
-        if (nextVal !== undefined) b.textContent = nextVal;
+        if (nextVal !== null && nextVal !== undefined) b.textContent = nextVal;
         if (unitEl) unitEl.textContent = nextUnit;
         if (anchorEl && nextAnchor) anchorEl.textContent = nextAnchor;
         if (saveEl && nextSave) saveEl.textContent = nextSave;
@@ -1213,7 +1214,7 @@
       }
       b.classList.add('is-flipping');
       setTimeout(() => {
-        if (nextVal !== undefined) b.textContent = nextVal;
+        if (nextVal !== null && nextVal !== undefined) b.textContent = nextVal;
         if (unitEl) unitEl.textContent = nextUnit;
         if (anchorEl && nextAnchor) anchorEl.textContent = nextAnchor;
         if (saveEl && nextSave) saveEl.textContent = nextSave;
