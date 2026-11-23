@@ -82,7 +82,7 @@ window.SPEAKO_DATA = {
         cta: "Choose Starter 60m",
         features: [
           "8 live 1-on-1 Thai lessons (60 min)",
-          "Full 8-lesson curriculum + neural audio",
+          "Full 8-lesson curriculum + natural-sounding Thai audio",
           "Speako AI included FREE (1 month)",
           "60-day validity · Google Meet links"
         ]

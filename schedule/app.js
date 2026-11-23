@@ -116,19 +116,20 @@ function formatTxAmount(tx) {
 
 function renderMeetBadge(b, large = false) {
   const link = b?.meeting_link || "";
+  const calUrl = b?.calendar_html_link || "";
   if (link && link.includes("meet.google.com")) {
     return `
       <a href="${esc(link)}" target="_blank" rel="noopener" class="btn btn-primary ${large ? "" : "btn-sm"}">Join Google Meet ↗</a>
-      <span class="pill-tag" style="font-size:11px;">📅 Google Calendar Synced</span>
+      ${calUrl ? `<a href="${esc(calUrl)}" target="_blank" rel="noopener" class="pill-tag" style="font-size:11px;">Google Calendar Event ↗</a>` : `<span class="pill-tag" style="font-size:11px;">Google Calendar Synced</span>`}
     `;
   }
   if (link) {
     return `<a href="${esc(link)}" target="_blank" rel="noopener" class="btn btn-primary ${large ? "" : "btn-sm"}">Join Class ↗</a>`;
   }
   if (b?.calendar_status === "failed") {
-    return `<span class="pill-tag red" style="font-size:11.5px;">⚠ Calendar sync retry queued</span>`;
+    return `<span class="pill-tag red" style="font-size:11.5px;">Calendar sync retry queued</span>`;
   }
-  return `<span class="pill-tag amber" style="font-size:11.5px;">⏳ Google Meet link pending Calendar sync</span>`;
+  return `<span class="pill-tag amber" style="font-size:11.5px;">Google Meet link pending Calendar setup</span>`;
 }
 
 const PREP_CHECKLIST_ITEMS = [
@@ -636,7 +637,7 @@ function renderLoginGateway() {
         }
 
         <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line);text-align:center;font-size:12.5px;color:var(--muted);">
-          ✓ Zero commitment after your 1st free class · No card needed
+          3 free Speako AI lessons ($0, no card needed) · $7 30-min live trial (100% credited back)
         </div>
       </div>
     </div>
@@ -1528,11 +1529,15 @@ async function submitStudentBooking() {
     await refreshState();
     setMascotMood("excited", "เย้! จองเรียนแล้ว (Yêe!)", "Class booked — see you soon!");
     const meetUrl = res.booking?.meeting_link || "";
+    const calHtmlUrl = res.booking?.calendar_html_link || "";
     const calStatus = res.booking?.calendar_status || res.calendar_sync?.status || "pending";
+    const calError = res.booking?.calendar_error || res.calendar_sync?.error || "";
+    const studentEmail = (res.booking?.student_email || STATE.user?.email || "").toLowerCase();
+    const emailedStudent = (res.emailed_to || []).some((e) => String(e).toLowerCase() === studentEmail);
     openModal(`
       <div style="text-align:center;padding:12px 6px;">
         ${mascotImg("excited", "mascot-modal-hero", "Excited Speako Mascot")}
-        <span class="pill-tag">✓ Confirmed &amp; Teacher Notified</span>
+        <span class="pill-tag">Confirmed · ${esc(res.booking.teacher_name)} Notified</span>
         <h2 style="font-size:26px;margin-top:10px;">Your Private Class is Booked!</h2>
         <p style="color:var(--muted);font-size:14.5px;margin-top:6px;">
           <strong>Lesson ${res.booking.lesson_number}: ${esc(res.booking.lesson_title)}</strong> (${res.booking.duration_min || 60} min) with <strong>${esc(res.booking.teacher_name)}</strong>
@@ -1544,14 +1549,23 @@ async function submitStudentBooking() {
             ${
               meetUrl
                 ? `<a href="${esc(meetUrl)}" target="_blank" rel="noopener" style="color:var(--teal);font-weight:700;">${esc(meetUrl)} ↗</a>`
-                : `<span style="color:var(--muted);">Calendar invite pending OAuth confirmation (${esc(calStatus)}). Kendrick was alerted to finalize your Meet link.</span>`
+                : `<span style="color:var(--muted);">Waiting for Google Calendar OAuth setup (${esc(calStatus)}). Kendrick was alerted to send your Meet link.</span>`
             }
           </div>
+          ${
+            calHtmlUrl
+              ? `<div style="margin-top:6px;"><strong>Google Calendar Invite:</strong> <a href="${esc(calHtmlUrl)}" target="_blank" rel="noopener" style="color:var(--teal);font-weight:600;">Sent to ${esc(res.booking.student_email)} ↗</a></div>`
+              : calError
+                ? `<div style="margin-top:6px;font-size:12.5px;color:#9A5B00;">Note: ${esc(calError)}</div>`
+                : ""
+          }
           <div style="margin-top:8px;font-size:13px;color:var(--ink);">
             ${
-              res.pending_payment
-                ? `<strong>Next Step (Fees &amp; Credits):</strong> Confirmation &amp; booking details have been emailed to <strong>${esc(res.booking.teacher_name)}</strong> and your inbox.`
-                : `Confirmation emailed to your inbox with Google Calendar invite details, and 1 lesson credit has been applied.`
+              calStatus === "created"
+                ? `A Google Calendar invite with your Meet link has been sent to <strong>${esc(res.booking.student_email)}</strong>.`
+                : emailedStudent
+                  ? `Booking details were emailed to <strong>${esc(res.booking.student_email)}</strong> and <strong>${esc(res.booking.teacher_name)}</strong>.`
+                  : `Your booking is saved and <strong>${esc(res.booking.teacher_name)}</strong> has been notified. Your Meet link will appear under My Schedule.`
             }
           </div>
         </div>
@@ -1726,8 +1740,8 @@ function renderStudentCredits(main) {
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
         <div class="segmented-nav">
-          <button class="seg-btn ${STATE.pricingCourse === "thai" ? "active" : ""}" onclick="STATE.pricingCourse='thai';renderCurrentPortal(false)">🇹🇭 Thai</button>
-          <button class="seg-btn ${STATE.pricingCourse === "english" ? "active" : ""}" onclick="STATE.pricingCourse='english';renderCurrentPortal(false)">🇬🇧 English</button>
+          <button class="seg-btn ${STATE.pricingCourse === "thai" ? "active" : ""}" onclick="STATE.pricingCourse='thai';renderCurrentPortal(false)">Thai</button>
+          <button class="seg-btn ${STATE.pricingCourse === "english" ? "active" : ""}" onclick="STATE.pricingCourse='english';renderCurrentPortal(false)">English</button>
         </div>
         <div class="segmented-nav">
           <button class="seg-btn ${dur === 60 ? "active" : ""}" onclick="STATE.pricingDuration='60';renderCurrentPortal(false)">60-Min</button>
@@ -1740,14 +1754,14 @@ function renderStudentCredits(main) {
     <div class="grid-2 anim-up" style="margin-bottom:28px;">
       <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
         <div>
-          <span class="pill-tag">🇹🇭 Thai Balance</span>
+          <span class="pill-tag">Thai Balance</span>
           <h2 style="font-size:36px;margin-top:8px;">${u.thai_credits} <span style="font-size:16px;font-weight:500;color:var(--muted);">lessons remaining</span></h2>
         </div>
         <button class="btn btn-primary btn-sm" onclick="STATE.bookCourseId='thai';switchTab('book')">Book Thai</button>
       </div>
       <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
         <div>
-          <span class="pill-tag">🇬🇧 English Balance</span>
+          <span class="pill-tag">English Balance</span>
           <h2 style="font-size:36px;margin-top:8px;">${u.english_credits} <span style="font-size:16px;font-weight:500;color:var(--muted);">lessons remaining</span></h2>
         </div>
         <button class="btn btn-primary btn-sm" onclick="STATE.bookCourseId='english';switchTab('book')">Book English</button>
@@ -1759,7 +1773,7 @@ function renderStudentCredits(main) {
       <div style="display:flex;align-items:center;gap:16px;">
         ${mascotImg("proud", "mascot-banner-side", "Proud Speako Mascot")}
         <div>
-          <span class="pill-tag" style="background:rgba(244,124,107,.2);color:#ffb4a8;border:1px solid rgba(244,124,107,.42);">✓ $7 1-on-1 Trial 100% Credited Back</span>
+          <span class="pill-tag" style="background:rgba(244,124,107,.2);color:#ffb4a8;border:1px solid rgba(244,124,107,.42);">$7 1-on-1 Trial 100% Credited Back</span>
           <h3 style="color:#fff;font-size:20px;margin-top:8px;">Start with 3 Free AI Lessons ($0) + $7 Live Trial on Google Meet</h3>
           <p style="font-size:13.5px;color:#c9d6e8;margin-top:4px;">Zero sales pressure — your $7 trial fee credits back in full when you upgrade to any 8, 16, or 24-lesson package.</p>
         </div>
@@ -1807,9 +1821,9 @@ function renderStudentCredits(main) {
     <!-- Speako AI Standalone Strip -->
     <div class="card anim-up" style="margin-bottom:36px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
       <div>
-        <span class="pill-tag">🤖 Self-Paced Practice</span>
+        <span class="pill-tag">Self-Paced Practice</span>
         <h3 style="font-size:18px;margin-top:6px;">Speako AI App Only — Practice Between Classes</h3>
-        <p style="font-size:13.5px;color:var(--muted);margin-top:2px;">Already included FREE with every Starter, Standard, and Pro live 1-on-1 package.</p>
+        <p style="font-size:13.5px;color:var(--muted);margin-top:2px;">Start with 3 free AI lessons ($0). Live 1-on-1 packages include 1–3 free months of unlimited AI — no auto-renewal afterward.</p>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         ${aiPkgs
@@ -2850,11 +2864,13 @@ async function submitAdminCreateUser(e) {
 function renderAdminSchedules(main) {
   const gs = STATE.gcal_status || {};
   const connected = Boolean(gs.connected);
+  const pendingCount = Number(gs.pending_sync_count || 0);
+  const redirectUri = gs.redirect_uri || `${window.location.origin}/api/admin/google-calendar/callback`;
   const gcalCardHtml = `
     <div class="card anim-up" style="margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-      <div>
+      <div style="max-width:720px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="pill-tag ${connected ? "" : "amber"}">${connected ? "📅 Google Calendar &amp; Meet Connected" : "⏳ Google Calendar OAuth Needed"}</span>
+          <span class="pill-tag ${connected ? "" : "amber"}">${connected ? "Google Calendar &amp; Meet Connected" : "Google Calendar OAuth Needed"}</span>
           <span style="font-size:12px;color:var(--muted);">Scope: <code>calendar.events</code></span>
         </div>
         <h3 style="font-size:18px;margin-top:8px;">Google Meet Auto-Generation (${esc(gs.account_email || "lastpiyah@gmail.com")})</h3>
@@ -2862,11 +2878,17 @@ function renderAdminSchedules(main) {
           ${
             connected
               ? `Bookings automatically create Google Calendar events with live Google Meet links and student invites.`
-              : `Missing ${!gs.has_client_secret ? "<code>GOOGLE_CLIENT_SECRET</code> Worker secret" : "OAuth refresh token"}. Authorize Google Calendar below to enable automatic Meet links.`
+              : `Missing ${!gs.has_client_secret ? "<code>GOOGLE_CLIENT_SECRET</code> Worker secret" : ""}${!gs.has_client_secret && !gs.has_refresh_token ? " &amp; " : ""}${!gs.has_refresh_token ? "OAuth refresh token" : ""}. Authorize Google Calendar below to enable automatic Meet links.`
           }
         </p>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Redirect URI: <code>${esc(redirectUri)}</code></div>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        ${
+          connected && pendingCount > 0
+            ? `<button class="btn btn-outline btn-sm" onclick="syncPendingGoogleCalendar()">Sync ${pendingCount} Pending Meet Link${pendingCount > 1 ? "s" : ""}</button>`
+            : ""
+        }
         <button class="btn btn-primary btn-sm" onclick="connectAdminGoogleCalendar()">${connected ? "Reconnect Google Calendar" : "Connect Google Calendar"}</button>
       </div>
     </div>
@@ -2882,11 +2904,44 @@ async function connectAdminGoogleCalendar() {
   try {
     const res = await api("/api/admin/google-calendar/connect", {});
     if (!res.has_client_secret) {
-      showToast("Set GOOGLE_CLIENT_SECRET Worker secret in Cloudflare before completing Google OAuth.");
+      openModal(`
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <span class="pill-tag amber">Setup Needed First</span>
+            <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕ Close</button>
+          </div>
+          <h2 style="font-size:22px;">Set GOOGLE_CLIENT_SECRET Before OAuth</h2>
+          <p style="font-size:13.5px;color:var(--muted);margin-top:8px;">
+            Google requires the Client Secret on the Cloudflare Worker before exchanging the OAuth code for a Meet refresh token.
+          </p>
+          <ol style="font-size:13.5px;line-height:1.6;margin:14px 0 18px 18px;display:flex;flex-direction:column;gap:8px;">
+            <li>In Google Cloud Console for OAuth Client <code>${esc(res.client_id || "")}</code>, ensure Authorized Redirect URI includes:<br><code>${esc(res.redirect_uri)}</code></li>
+            <li>In Cloudflare Dashboard → Workers &amp; Pages → <strong>speako</strong> → Settings → Variables and Secrets (or via <code>wrangler secret put GOOGLE_CLIENT_SECRET</code>), add secret <code>GOOGLE_CLIENT_SECRET</code>.</li>
+            <li>Return here and click <strong>Connect Google Calendar</strong> again as <code>lastpiyah@gmail.com</code>.</li>
+          </ol>
+          <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal();refreshState().then(()=>renderCurrentPortal(false))">I've Added the Secret — Refresh</button>
+            ${res.auth_url ? `<a href="${esc(res.auth_url)}" class="btn btn-primary btn-sm">Open Google Consent Anyway</a>` : ""}
+          </div>
+        </div>
+      `);
+      return;
     }
     if (res.auth_url) {
       window.location.href = res.auth_url;
     }
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function syncPendingGoogleCalendar() {
+  try {
+    showToast("Creating Google Calendar events & Meet links for pending bookings...");
+    const res = await api("/api/admin/google-calendar/sync-pending", {});
+    await refreshState();
+    renderCurrentPortal(false);
+    showToast(`Synced ${res.synced || 0} of ${res.processed || 0} pending bookings.`);
   } catch (err) {
     showToast(err.message);
   }

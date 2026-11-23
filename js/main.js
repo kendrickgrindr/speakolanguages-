@@ -362,7 +362,7 @@
     })();
     const updateClock = () => {
       if (!fmt || document.hidden) return;
-      const next = `BKK ${fmt.format(new Date())}`;
+      const next = `Bangkok ${fmt.format(new Date())}`;
       if (next !== lastClockText) {
         lastClockText = next;
         bkkEl.textContent = next;
@@ -594,7 +594,7 @@
       const idx = Math.min(hscrollCards.length - 1, Math.max(0, Math.round(p * (hscrollCards.length - 1))));
       currentHscrollIdx = idx;
       if (hscrollCounter) hscrollCounter.textContent = `0${idx + 1} / 0${hscrollCards.length}`;
-      if (hscrollBar) hscrollBar.style.setProperty('--immersion-p', Math.max(0.25, p).toFixed(3));
+      if (hscrollBar) hscrollBar.style.setProperty('--immersion-p', Math.max(0.25, (idx + 1) / hscrollCards.length).toFixed(3));
     }, { passive: true });
   }
 
@@ -1246,11 +1246,13 @@
   const introBtn = $('#introPreviewBtn'), introBox = $('#introPreviewBox');
   if (introBtn && introBox) {
     const introUrl = 'assets/audio/intro-bilingual.mp3';
+    const playSvg = '<svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"/></svg>';
+    const stopSvg = '<svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></svg>';
     introBtn.addEventListener('pointerenter', () => getCachedAudio(introUrl), { once: true });
     introBtn.addEventListener('click', () => {
       const opening = introBox.hidden;
       introBox.hidden = !opening;
-      introBtn.textContent = opening ? '⏹ Hide Bilingual Style' : '▶ Hear Bilingual Style';
+      introBtn.innerHTML = opening ? `${stopSvg} Hide Bilingual Style` : `${playSvg} Hear Bilingual Style`;
       if (opening) {
         playSiteAudio(introUrl);
       } else {
@@ -1518,9 +1520,9 @@
             <span class="sp-acc-role">${esc(u.role || 'student')}</span>
           </div>
         </div>
-        <a class="sp-acc-item" href="${esc(portalPageForRole(u.role))}"><span>📅 My Portal</span><span>→</span></a>
-        <a class="sp-acc-item" href="/post/"><span>✍️ Speako Journal</span><span>→</span></a>
-        <button type="button" class="sp-acc-item" id="sp-acc-open-settings"><span>⚙️ Account Settings &amp; Photo</span><span></span></button>
+        <a class="sp-acc-item" href="${esc(portalPageForRole(u.role))}"><span><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg> My Portal</span><span>→</span></a>
+        <a class="sp-acc-item" href="/post/"><span><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Speako Journal</span><span>→</span></a>
+        <button type="button" class="sp-acc-item" id="sp-acc-open-settings"><span><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.42 1.09H21a2 2 0 1 1 0 4h-.09c-.65.07-1.16.49-1.51 1Z"/></svg> Account Settings &amp; Photo</span><span></span></button>
         <button type="button" class="sp-acc-item danger" id="sp-acc-logout"><span>Sign Out</span><span></span></button>
       `;
       document.body.appendChild(menu);

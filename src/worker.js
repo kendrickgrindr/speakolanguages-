@@ -445,7 +445,7 @@ function buildRawMime({ from, to, subject, html, text }) {
 async function sendEmails(env, subject, payload, recipients = NOTIFY_EMAILS) {
   const deliveries = [];
   const errors = [];
-  const targetList = [...new Set((Array.isArray(recipients) ? recipients : [recipients]).filter((e) => e && String(e).includes("@")))];
+  const targetList = [...new Set((Array.isArray(recipients) ? recipients : [recipients]).map((e) => String(e || "").trim()).filter((e) => e && e.includes("@")))];
   const { html, text } = formatNotificationEmail(subject, payload);
   const fromAddr = "bookings@speakolanguages.com";
 
@@ -467,7 +467,7 @@ async function sendEmails(env, subject, payload, recipients = NOTIFY_EMAILS) {
   }
 
   if (env && env.RESEND_API_KEY) {
-    const remaining = targetList.filter((t) => !deliveries.some((d) => d.to === t));
+    const remaining = targetList.filter((t) => !deliveries.some((d) => d.to.toLowerCase() === t.toLowerCase()));
     if (remaining.length) {
       try {
         const res = await fetch("https://api.resend.com/emails", {
@@ -528,10 +528,13 @@ async function sendEmails(env, subject, payload, recipients = NOTIFY_EMAILS) {
     }
   }
 
-  if (errors.length) console.error("Email send partial/errors:", JSON.stringify({ deliveries, errors }));
+  const deliveredLower = new Set(deliveries.map((d) => String(d.to || "").toLowerCase()));
+  const undelivered = targetList.filter((t) => !deliveredLower.has(t.toLowerCase()));
+  if (errors.length) console.error("Email send partial/errors:", JSON.stringify({ deliveries, undelivered, errors }));
   return {
     sent: deliveries.length > 0,
     deliveries,
+    undelivered,
     errors,
     email_payload: deliveries.length > 0 ? null : { subject, ...payload },
   };
@@ -690,19 +693,22 @@ async function fetchWithRetry(url, options, maxAttempts = 3) {
   throw lastErr || new Error("Google Calendar request failed after retries");
 }
 
-async function getGoogleCalendarAccessToken(env, db) {
+async function getGoogleCalendarAccessToken(env, db, forceRefresh = false) {
   if (env?.GOOGLE_CALENDAR_ACCESS_TOKEN) {
-    return { token: env.GOOGLE_CALENDAR_ACCESS_TOKEN, source: "env_access_token" };
+    return { token: env.GOOGLE_CALENDAR_ACCESS_TOKEN, source: "env_access_token", canRefresh: false };
   }
   const row = await db.prepare("SELECT * FROM oauth_tokens WHERE provider = 'google_calendar'").first().catch(() => null);
-  if (row?.access_token && Number(row.expires_at || 0) > Date.now() + 60_000) {
-    return { token: row.access_token, source: "db_cached_token" };
+  if (!forceRefresh && row?.access_token && Number(row.expires_at || 0) > Date.now() + 60_000) {
+    return { token: row.access_token, source: "db_cached_token", canRefresh: Boolean(env?.GOOGLE_REFRESH_TOKEN || row?.refresh_token) };
   }
   const refreshToken = env?.GOOGLE_REFRESH_TOKEN || row?.refresh_token || "";
   const clientId = env?.GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID;
   const clientSecret = env?.GOOGLE_CLIENT_SECRET || "";
   if (!refreshToken || !clientSecret) {
-    return { token: "", source: "unconfigured", reason: !refreshToken ? "Missing OAuth refresh token" : "Missing GOOGLE_CLIENT_SECRET" };
+    const missing = [];
+    if (!clientSecret) missing.push("GOOGLE_CLIENT_SECRET Worker secret");
+    if (!refreshToken) missing.push("OAuth refresh token");
+    return { token: "", source: "unconfigured", reason: `Missing ${missing.join(" and ")}` };
   }
   const body = new URLSearchParams({
     client_id: clientId,
@@ -717,21 +723,64 @@ async function getGoogleCalendarAccessToken(env, db) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) {
+    if (res.status === 400 || res.status === 401) {
+      await db.prepare("UPDATE oauth_tokens SET access_token = '', expires_at = 0 WHERE provider = 'google_calendar'").run().catch(() => {});
+    }
     throw new Error(data.error_description || data.error || `OAuth refresh failed (HTTP ${res.status})`);
   }
+  const nextRefresh = data.refresh_token || refreshToken;
   const expiresAt = Date.now() + Number(data.expires_in || 3600) * 1000;
   await db
     .prepare(
       `INSERT INTO oauth_tokens (provider, account_email, refresh_token, access_token, expires_at, scope, updated_at)
        VALUES ('google_calendar', ?, ?, ?, ?, ?, ?)
        ON CONFLICT(provider) DO UPDATE SET
+         refresh_token = COALESCE(NULLIF(excluded.refresh_token, ''), oauth_tokens.refresh_token),
          access_token = excluded.access_token,
          expires_at = excluded.expires_at,
          updated_at = excluded.updated_at`
     )
-    .bind(PRIMARY_CALENDAR_EMAIL, refreshToken, data.access_token, expiresAt, CALENDAR_SCOPE, nowIso())
+    .bind(PRIMARY_CALENDAR_EMAIL, nextRefresh, data.access_token, expiresAt, CALENDAR_SCOPE, nowIso())
     .run();
-  return { token: data.access_token, source: "refreshed_oauth2" };
+  return { token: data.access_token, source: "refreshed_oauth2", canRefresh: true };
+}
+
+function buildCalendarAttendees(student, teacher) {
+  const byEmail = new Map();
+  byEmail.set(PRIMARY_CALENDAR_EMAIL.toLowerCase(), {
+    email: PRIMARY_CALENDAR_EMAIL,
+    displayName: teacher?.name || "Kendrick",
+    responseStatus: "accepted",
+  });
+  const sEmail = String(student?.email || "").trim();
+  if (sEmail && sEmail.includes("@") && !byEmail.has(sEmail.toLowerCase())) {
+    byEmail.set(sEmail.toLowerCase(), {
+      email: sEmail,
+      displayName: student?.name || sEmail,
+    });
+  }
+  return [...byEmail.values()];
+}
+
+function extractMeetUri(calData, fallback = "") {
+  if (!calData) return fallback || "";
+  const direct = calData.hangoutLink || "";
+  if (direct) return direct;
+  const videoEntry = (calData.conferenceData?.entryPoints || []).find((e) => e.entryPointType === "video" && e.uri);
+  return videoEntry?.uri || fallback || "";
+}
+
+async function callCalendarWithAutoRefresh(env, db, makeRequest) {
+  let auth = await getGoogleCalendarAccessToken(env, db, false);
+  if (!auth.token) return { auth, res: null };
+  let res = await makeRequest(auth.token);
+  if (res.status === 401 && auth.canRefresh) {
+    auth = await getGoogleCalendarAccessToken(env, db, true);
+    if (auth.token) {
+      res = await makeRequest(auth.token);
+    }
+  }
+  return { auth, res };
 }
 
 async function syncGoogleCalendarBooking(env, db, booking, student, teacher) {
@@ -751,8 +800,39 @@ async function syncGoogleCalendarBooking(env, db, booking, student, teacher) {
   ].join("\n");
 
   try {
-    const auth = await getGoogleCalendarAccessToken(env, db);
-    if (!auth.token) {
+    const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events?conferenceDataVersion=1&sendUpdates=all`;
+    const eventBody = {
+      summary,
+      description,
+      start: { dateTime: times.startIso, timeZone: "Asia/Bangkok" },
+      end: { dateTime: times.endIso, timeZone: "Asia/Bangkok" },
+      attendees: buildCalendarAttendees(student, teacher),
+      conferenceData: {
+        createRequest: {
+          requestId: `${booking.id}-${randomHex(4)}`,
+          conferenceSolutionKey: { type: "hangoutsMeet" },
+        },
+      },
+      reminders: {
+        useDefault: false,
+        overrides: [
+          { method: "email", minutes: 60 },
+          { method: "popup", minutes: 15 },
+        ],
+      },
+    };
+
+    const { auth, res } = await callCalendarWithAutoRefresh(env, db, (token) =>
+      fetchWithRetry(calUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(eventBody),
+      })
+    );
+    if (!auth.token || !res) {
       const reason = `Google Calendar OAuth not connected (${auth.reason || "missing credentials"}).`;
       await db
         .prepare("UPDATE bookings SET calendar_status = 'pending_oauth', calendar_error = ? WHERE id = ?")
@@ -770,55 +850,41 @@ async function syncGoogleCalendarBooking(env, db, booking, student, teacher) {
       await addNotification(
         db,
         "calendar_error",
-        `⚠️ Google Meet setup needed: ${student.name} (${booking.date_str} ${booking.time_slot})`,
-        `Google Calendar event could not be created automatically (${reason}). Please connect Google Calendar OAuth in Admin or issue a Meet link manually.`,
+        `Google Meet setup needed: ${student.name} (${booking.date_str} ${booking.time_slot})`,
+        `Google Calendar event could not be created automatically (${reason}). Connect Google Calendar OAuth in Admin or issue a Meet link manually.`,
         student,
         booking.id
       );
       return { ok: false, status: "pending_oauth", error: reason, times };
     }
 
-    const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events?conferenceDataVersion=1&sendUpdates=all`;
-    const eventBody = {
-      summary,
-      description,
-      start: { dateTime: times.startIso, timeZone: "Asia/Bangkok" },
-      end: { dateTime: times.endIso, timeZone: "Asia/Bangkok" },
-      attendees: [
-        { email: PRIMARY_CALENDAR_EMAIL, displayName: teacher.name, responseStatus: "accepted" },
-        { email: student.email, displayName: student.name },
-      ],
-      conferenceData: {
-        createRequest: {
-          requestId: `${booking.id}-${randomHex(4)}`,
-          conferenceSolutionKey: { type: "hangoutsMeet" },
-        },
-      },
-      reminders: {
-        useDefault: false,
-        overrides: [
-          { method: "email", minutes: 60 },
-          { method: "popup", minutes: 15 },
-        ],
-      },
-    };
-
-    const res = await fetchWithRetry(calUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${auth.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(eventBody),
-    });
-    const resData = await res.json().catch(() => ({}));
+    let resData = await res.json().catch(() => ({}));
     if (!res.ok || !resData.id) {
       throw new Error(resData?.error?.message || `Google Calendar API HTTP ${res.status}`);
     }
-    const meetUri =
-      resData.hangoutLink ||
-      resData.conferenceData?.entryPoints?.find((e) => e.entryPointType === "video")?.uri ||
-      booking.meeting_link;
+
+    let meetUri = extractMeetUri(resData, "");
+    const confPending = resData.conferenceData?.createRequest?.status?.statusCode === "pending";
+    if (!meetUri && confPending) {
+      const eventGetUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events/${encodeURIComponent(resData.id)}?conferenceDataVersion=1`;
+      for (let poll = 0; poll < 2 && !meetUri; poll += 1) {
+        await new Promise((r) => setTimeout(r, 700));
+        const pollRes = await fetchWithRetry(eventGetUrl, {
+          method: "GET",
+          headers: { Authorization: `Bearer ${auth.token}` },
+        }).catch(() => null);
+        if (pollRes && pollRes.ok) {
+          const polled = await pollRes.json().catch(() => null);
+          if (polled) {
+            resData = polled;
+            meetUri = extractMeetUri(polled, "");
+          }
+        }
+      }
+    }
+    if (!meetUri) {
+      throw new Error("Google Calendar created the event without a Google Meet link. Verify Google Calendar API Meet permissions.");
+    }
 
     await db
       .prepare(
@@ -858,7 +924,7 @@ async function syncGoogleCalendarBooking(env, db, booking, student, teacher) {
     await addNotification(
       db,
       "calendar_error",
-      `⚠️ Google Meet creation failed: ${student.name}`,
+      `Google Meet creation failed: ${student.name}`,
       `Google Calendar API failed for booking ${booking.id} (${booking.date_str} ${booking.time_slot}): ${errMsg}`,
       student,
       booking.id
@@ -884,8 +950,6 @@ async function updateGoogleCalendarBooking(env, db, booking, student, teacher) {
     return { ok: false, skipped: true, times };
   }
   try {
-    const auth = await getGoogleCalendarAccessToken(env, db);
-    if (!auth.token) return { ok: false, error: "OAuth token unavailable", times };
     const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events/${encodeURIComponent(booking.calendar_event_id)}?conferenceDataVersion=1&sendUpdates=all`;
     const patchBody = {
       summary: `Speako 1-on-1: Lesson ${booking.lesson_number} — ${booking.lesson_title} (${booking.student_name})`,
@@ -901,14 +965,17 @@ async function updateGoogleCalendarBooking(env, db, booking, student, teacher) {
       start: { dateTime: times.startIso, timeZone: "Asia/Bangkok" },
       end: { dateTime: times.endIso, timeZone: "Asia/Bangkok" },
     };
-    const res = await fetchWithRetry(calUrl, {
-      method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${auth.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(patchBody),
-    });
+    const { auth, res } = await callCalendarWithAutoRefresh(env, db, (token) =>
+      fetchWithRetry(calUrl, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(patchBody),
+      })
+    );
+    if (!auth.token || !res) return { ok: false, error: auth.reason || "OAuth token unavailable", times };
     const resData = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(resData?.error?.message || `Google Calendar PATCH HTTP ${res.status}`);
 
@@ -945,13 +1012,14 @@ async function updateGoogleCalendarBooking(env, db, booking, student, teacher) {
 async function deleteGoogleCalendarBooking(env, db, booking, actor) {
   if (!booking.calendar_event_id) return { ok: false, skipped: true };
   try {
-    const auth = await getGoogleCalendarAccessToken(env, db);
-    if (!auth.token) return { ok: false, error: "OAuth token unavailable" };
     const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events/${encodeURIComponent(booking.calendar_event_id)}?sendUpdates=all`;
-    const res = await fetchWithRetry(calUrl, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${auth.token}` },
-    });
+    const { auth, res } = await callCalendarWithAutoRefresh(env, db, (token) =>
+      fetchWithRetry(calUrl, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    );
+    if (!auth.token || !res) return { ok: false, error: auth.reason || "OAuth token unavailable" };
     if (!res.ok && res.status !== 404 && res.status !== 410) {
       throw new Error(`Google Calendar DELETE HTTP ${res.status}`);
     }
@@ -1329,6 +1397,10 @@ async function handleApi(apiPath, method, request, env, ctx) {
       .prepare("SELECT provider, account_email, scope, expires_at, updated_at, refresh_token FROM oauth_tokens WHERE provider = 'google_calendar'")
       .first()
       .catch(() => null);
+    const pendingRow = await db
+      .prepare("SELECT COUNT(*) AS c FROM bookings WHERE status = 'confirmed' AND COALESCE(calendar_event_id, '') = ''")
+      .first()
+      .catch(() => ({ c: 0 }));
     const hasRefresh = Boolean(env?.GOOGLE_REFRESH_TOKEN || row?.refresh_token);
     const hasSecret = Boolean(env?.GOOGLE_CLIENT_SECRET);
     const hasStaticToken = Boolean(env?.GOOGLE_CALENDAR_ACCESS_TOKEN);
@@ -1338,6 +1410,7 @@ async function handleApi(apiPath, method, request, env, ctx) {
       scope: row?.scope || CALENDAR_SCOPE,
       has_refresh_token: hasRefresh,
       has_client_secret: hasSecret,
+      pending_sync_count: Number(pendingRow?.c || 0),
       updated_at: row?.updated_at || "",
       redirect_uri: `${reqUrl.origin}/api/admin/google-calendar/callback`,
     };
@@ -1369,9 +1442,60 @@ async function handleApi(apiPath, method, request, env, ctx) {
       ok: true,
       auth_url: `https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`,
       redirect_uri: redirectUri,
+      client_id: clientId,
       scope: CALENDAR_SCOPE,
       calendar_email: PRIMARY_CALENDAR_EMAIL,
       has_client_secret: Boolean(env?.GOOGLE_CLIENT_SECRET),
+    };
+  }
+
+  if (method === "POST" && apiPath === "/api/admin/google-calendar/sync-pending") {
+    requireAuth(me, "admin");
+    const rows = (
+      await db
+        .prepare("SELECT * FROM bookings WHERE status = 'confirmed' AND COALESCE(calendar_event_id, '') = '' ORDER BY date_str, time_slot LIMIT 20")
+        .all()
+        .catch(() => ({ results: [] }))
+    ).results || [];
+    const results = [];
+    for (const bk of rows) {
+      const student = (await db.prepare("SELECT * FROM users WHERE id = ?").bind(bk.student_id).first()) || {
+        id: bk.student_id,
+        name: bk.student_name,
+        email: bk.student_email,
+        timezone: bk.timezone,
+      };
+      const teacher = (await db.prepare("SELECT * FROM teachers WHERE id = ?").bind(bk.teacher_id).first()) || {
+        id: bk.teacher_id,
+        name: bk.teacher_name,
+      };
+      const calRes = await syncGoogleCalendarBooking(env, db, bk, student, teacher);
+      if (calRes.ok && calRes.meetLink) {
+        await sendEmails(
+          env,
+          `[Speako Meet Link Ready] ${student.name} – ${bk.lesson_title} (${bk.date_str} ${bk.time_slot})`,
+          {
+            "Student Name": student.name,
+            "Student Email": student.email,
+            Lesson: `Lesson ${bk.lesson_number}: ${bk.lesson_title}`,
+            Duration: `${bk.duration_min || 60} minutes`,
+            Date: bk.date_str,
+            "Time (Bangkok UTC+7)": calRes.times.bangkokTimeLabel,
+            "Student Local Time": calRes.times.studentLocalLabel,
+            "Google Meet Link": calRes.meetLink,
+            "Google Calendar Event": calRes.htmlLink || "Attached via Calendar Invite",
+          },
+          [...NOTIFY_EMAILS, student.email]
+        );
+      }
+      results.push({ booking_id: bk.id, ok: calRes.ok, status: calRes.status, meet_link: calRes.meetLink || "", error: calRes.error || "" });
+    }
+    return {
+      ok: true,
+      processed: results.length,
+      synced: results.filter((r) => r.ok).length,
+      failed: results.filter((r) => !r.ok).length,
+      results,
     };
   }
 
@@ -1661,6 +1785,8 @@ async function handleApi(apiPath, method, request, env, ctx) {
         scope: gcalRow?.scope || CALENDAR_SCOPE,
         has_refresh_token: Boolean(env?.GOOGLE_REFRESH_TOKEN || gcalRow?.refresh_token),
         has_client_secret: Boolean(env?.GOOGLE_CLIENT_SECRET),
+        pending_sync_count: out.bookings.filter((b) => b.status === "confirmed" && !b.calendar_event_id).length,
+        redirect_uri: `${new URL(request.url).origin}/api/admin/google-calendar/callback`,
         updated_at: gcalRow?.updated_at || "",
       };
       out.posts = pRows.map((p) => pubPost(p, userMap));
@@ -1715,6 +1841,7 @@ async function handleApi(apiPath, method, request, env, ctx) {
       transaction: tx,
       pending_payment: true,
       emailed_to: emailRes.deliveries.map((d) => d.to),
+      email_undelivered: emailRes.undelivered || [],
       email_sent: emailRes.sent,
       email_payload: emailRes.email_payload,
     };
@@ -1895,6 +2022,7 @@ async function handleApi(apiPath, method, request, env, ctx) {
         error: calRes.error || "",
       },
       emailed_to: emailRes.deliveries.map((d) => d.to),
+      email_undelivered: emailRes.undelivered || [],
       email_sent: emailRes.sent,
       email_payload: emailRes.email_payload,
     };

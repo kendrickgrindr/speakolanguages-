@@ -26,10 +26,12 @@ def check_static_pricing_and_assets():
             errors.append(f"{rel}: contains legacy THB currency symbol/text")
         if ".skip-link" not in content and 'class="skip-link"' not in content:
             errors.append(f"{rel}: missing accessibility .skip-link")
-        if "Book your first class" not in content:
-            errors.append(f"{rel}: missing primary CTA 'Book your first class'")
+        if "Get Started" not in content and "Book your first class" not in content:
+            errors.append(f"{rel}: missing portal booking CTA")
 
     index_html = (ROOT / "index.html").read_text(encoding="utf-8")
+    if "Book your first class" not in index_html:
+        errors.append("index.html: missing hero primary CTA 'Book your first class'")
     for forbidden_fake in ["@sarah.travels", "Daniel K.", "@alex_bkk", "4.9★", "500+"]:
         if forbidden_fake in index_html:
             errors.append(f"index.html: contains prohibited fabricated claim {forbidden_fake!r}")
@@ -280,6 +282,54 @@ def run_worker_calendar_unit_tests():
 
       const delRes = await deleteGoogleCalendarBooking(mockEnv, dbOk, bkOk, { id: "st-1", email: "bob@example.com" });
       assert(delRes.ok === true && bkOk.calendar_status === "cancelled", "Calendar cancel DELETE failed");
+
+      // 4b. Pending conferenceData poll + 401 token auto-refresh recovery
+      dbOk.state.oauth_tokens[0].access_token = "ya29.stale";
+      dbOk.state.oauth_tokens[0].expires_at = Date.now() + 3600000;
+      const bkPoll = { ...bkOk, id: "bk-poll", meeting_link: "", calendar_event_id: "" };
+      dbOk.state.bookings.push(bkPoll);
+      let pollGetCount = 0;
+      let saw401Retry = false;
+      fetchHandler = async (url, opts) => {
+        if (url.includes("oauth2.googleapis.com/token")) {
+          return { ok: true, status: 200, async json() { return { access_token: "ya29.fresh", expires_in: 3600 }; } };
+        }
+        if (url.includes("calendars/") && opts.method === "POST") {
+          if (opts.headers?.Authorization === "Bearer ya29.stale") {
+            saw401Retry = true;
+            return { ok: false, status: 401, async json() { return { error: { message: "Invalid Credentials" } }; } };
+          }
+          return {
+            ok: true,
+            status: 200,
+            async json() {
+              return {
+                id: "gcal_evt_poll",
+                htmlLink: "https://calendar.google.com/event?eid=poll",
+                conferenceData: { createRequest: { status: { statusCode: "pending" } } }
+              };
+            }
+          };
+        }
+        if (url.includes("gcal_evt_poll") && opts.method === "GET") {
+          pollGetCount += 1;
+          return {
+            ok: true,
+            status: 200,
+            async json() {
+              return {
+                id: "gcal_evt_poll",
+                hangoutLink: "https://meet.google.com/pol-ledm-eet",
+                htmlLink: "https://calendar.google.com/event?eid=poll"
+              };
+            }
+          };
+        }
+        return { ok: false, status: 500, async json() { return {}; } };
+      };
+      const pollRes = await syncGoogleCalendarBooking(mockEnv, dbOk, bkPoll, { id: "st-1", name: "Bob", email: "lastpiyah@gmail.com", timezone: "America/New_York" }, { name: "Kendrick" });
+      assert(pollRes.ok === true && saw401Retry && pollGetCount >= 1, "401 refresh or pending conferenceData poll failed");
+      assert(bkPoll.meeting_link === "https://meet.google.com/pol-ledm-eet", "Polled Meet link not persisted: " + bkPoll.meeting_link);
 
       // 5. Error handling & Admin alert when Calendar POST fails repeatedly
       const dbErr = makeMockDb();

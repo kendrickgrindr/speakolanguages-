@@ -4,8 +4,8 @@ All photographs and illustrations displayed on `speakolanguages.com` are either 
 
 | File Path | Used On | Title / Description | Creator / Photographer | Source URL | License |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `assets/images/thai-wat-arun-cc0.jpg` | `index.html`, `courses.html`, `thai.html` | *The Temple of Dawn, Wat Arun, Bangkok* | Bernard Spragg. NZ | Wikimedia Commons (CC0 1.0) | CC0 1.0 Universal Public Domain |
-| `assets/images/thai-pad-thai-cc0.jpg` | `index.html` | *Pad Thai in Chiang Mai, Thailand* | Iudexvivorum | Wikimedia Commons (CC0 1.0) | CC0 1.0 Universal Public Domain |
+| `assets/images/thai-wat-arun-cc0.jpg` | `index.html`, `courses.html`, `thai.html` | *The Temple of Dawn, Wat Arun, Bangkok* | Bernard Spragg. NZ | https://commons.wikimedia.org/wiki/File:Wat_Arun_Bangkok._(48047658306).jpg | CC0 1.0 Universal Public Domain |
+| `assets/images/thai-pad-thai-cc0.jpg` | `index.html` | *Pad Thai in Chiang Mai, Thailand* | Iudexvivorum | https://commons.wikimedia.org/wiki/File:Phat_thai_-_Chiang_Mai_-_2017-07-08_(002).jpg | CC0 1.0 Universal Public Domain |
 | `assets/images/thai-night-market.jpg` | `index.html` | *Train Night Market Ratchada (Talat Rotfai), Bangkok* | aotaro (Yokohama, Japan) | https://commons.wikimedia.org/wiki/File:Train_Night_Market_Ratchada_(34079339800).jpg | CC BY 2.0 Generic (Attribution given on page) |
 | `assets/images/thai-floating-market.jpg` | `index.html` | *Floating market with vendors and customers in boats, Bangkok* | Mauro Lima (`@limamauro23`) | https://unsplash.com/photos/floating-market-with-vendors-and-customers-in-boats-1dFwQ8MAUpo | Unsplash License (Free for commercial & non-commercial use) |
 | `assets/images/english-lesson-online.jpg` | `index.html`, `courses.html`, `english.html` | *Woman on laptop in video conference call* | Bluestonex (`@bluestonex_apphaus`) | https://unsplash.com/photos/woman-on-laptop-in-video-conference-call-0lJErOoTw-Q | Unsplash License (Free for commercial & non-commercial use) |

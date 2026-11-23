@@ -4,7 +4,7 @@
 :root{
   /* Brand & Accent Colors */
   --navy:#0b2a5b; --navy-d:#071936; --navy-950:#040e21; --blue:#1565b8;
-  --teal:#0fa6a3; --teal-d:#0b7f7c; --teal-bright:#5eead4; --teal-l:rgba(15,166,163,.14);
+  --teal:#0fa6a3; --teal-d:#096b68; --teal-bright:#5eead4; --teal-l:rgba(15,166,163,.14);
   --coral:#f47c6b; --coral-d:#d9534f; --coral-l:rgba(244,124,107,.16);
   --gold:#f59e0b; --emerald:#10b981;
 
@@ -451,7 +451,7 @@ html.has-nav-glider .nav-links a.current{background:transparent}
 .stat p{color:var(--muted);font-size:14.5px;margin-top:4px}
 
 .community-strip{
-  margin-top:44px;padding:clamp(22px,3vw,32px);
+  margin-top:34px;padding:clamp(22px,3vw,32px);
   display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:center;
 }
 .community-points{display:grid;gap:10px}
@@ -460,6 +460,15 @@ html.has-nav-glider .nav-links a.current{background:transparent}
   background:rgba(255,255,255,.88);border:1px solid var(--line);font-size:14px;color:var(--text);
 }
 .community-point b{color:var(--navy);display:block;font-size:14.5px}
+.cp-ico{
+  width:34px;height:34px;border-radius:10px;background:var(--teal-l);color:var(--teal-d);
+  display:grid;place-items:center;flex-shrink:0;margin-top:2px;
+}
+.sp-ico{
+  width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;display:inline-block;vertical-align:-0.16em;
+}
+.sp-acc-item .sp-ico{margin-right:6px;color:var(--teal-d)}
 
 /* ---------- Courses ---------- */
 .course-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:26px}
@@ -479,7 +488,7 @@ html.has-nav-glider .nav-links a.current{background:transparent}
 .course-body>p{color:var(--muted);font-size:15px}
 .meta{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
 .meta li{font-size:13px;font-weight:600;color:var(--navy);padding:6px 13px;border-radius:var(--r-pill);background:rgba(238,242,247,.9)}
-.meta li.free{background:var(--coral-l);color:#c2410c}
+.meta li.free{background:var(--coral-l);color:#9a3412}
 .course-foot{display:flex;gap:10px;border-top:1px dashed var(--line);padding-top:18px;flex-wrap:wrap}
 .course-foot .btn{flex:1}
 
@@ -881,9 +890,11 @@ html.js [data-steps-pin] .step.is-colored .step-copy{
 .cta-inner{position:relative;padding:64px 20px}
 .cta h2{color:#fff;font-size:clamp(28px,4.4vw,52px);max-width:780px;margin:0 auto 28px;font-weight:800}
 
-.footer{background:var(--navy-d);color:#b9c7dc;padding:64px 0 92px;border-radius:34px 34px 0 0}
+.footer{background:var(--navy-d);color:#cbd5e1;padding:64px 0 92px;border-radius:34px 34px 0 0}
 .footer-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.2fr;gap:36px}
 .f-brand p{margin-top:14px;max-width:320px;font-size:14.5px}
+.footer-credits{font-size:12.5px!important;color:#cbd5e1;margin-top:10px!important}
+.footer-credits a{color:#5eead4;text-decoration:underline;text-underline-offset:2px}
 .footer h4{color:#fff;font-size:15.5px;margin-bottom:14px}
 .footer li{margin-bottom:9px;font-size:14.5px}
 .footer li a{transition:color var(--dur-micro) var(--ease-ui),transform var(--dur-micro) var(--ease-ui);display:inline-block}
@@ -1089,7 +1100,7 @@ html.js [data-steps-pin] .step.is-colored .step-copy{
 .hero-slot-item.exit{opacity:0;transform:translate3d(0,-14px,0) scale(.96)}
 
 .bkk-live{
-  display:inline-block;min-width:8.2ch;text-align:center;
+  display:inline-block;min-width:12.5ch;text-align:center;
   font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
   font-variant-numeric:tabular-nums;letter-spacing:.04em;color:var(--muted);
 }
@@ -1171,7 +1182,7 @@ html.js [data-steps-pin] .step.is-colored .step-copy{
 .journey-nodes{
   display:flex;justify-content:space-between;max-width:680px;margin:0 auto;gap:8px;
   font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.06em;
-  text-transform:uppercase;color:#93c5fd;
+  text-transform:uppercase;color:#bfdbfe;
 }
 .journey-nodes span{
   padding:5px 12px;border-radius:var(--r-pill);
@@ -1555,10 +1566,14 @@ html.js .img-scale-scroll.in img{
 }
 .immersion-license{
   position:absolute;right:10px;bottom:10px;z-index:2;
-  padding:4px 9px;border-radius:var(--r-pill);
-  background:rgba(255,255,255,.92);color:var(--navy);
-  font-size:10.5px;font-weight:700;letter-spacing:.03em;cursor:help;
+  padding:5px 10px;border-radius:var(--r-pill);
+  background:rgba(255,255,255,.95);color:var(--navy);
+  font-size:11px;font-weight:700;letter-spacing:.02em;text-decoration:none;
   box-shadow:0 4px 12px rgba(7,25,54,.2);
+  transition:background-color 180ms ease,color 180ms ease,transform 180ms ease;
+}
+.immersion-license:hover,.immersion-license:focus-visible{
+  background:var(--navy);color:#fff;transform:translateY(-1px);
 }
 .immersion-body{padding:18px 10px 8px;display:flex;flex-direction:column;gap:8px;flex:1}
 .immersion-phrase-row{
@@ -1581,7 +1596,9 @@ html.js .img-scale-scroll.in img{
   transform-origin:left center;transform:scaleX(var(--immersion-p,0.25));
   transition:transform 140ms linear;
 }
-.immersion-credit-note{font-size:12px;color:var(--muted);font-weight:500}
+.immersion-credit-note{font-size:12.5px;color:var(--muted);font-weight:500;line-height:1.5}
+.immersion-credit-note a{color:var(--teal-d);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.immersion-credit-note a:hover{color:var(--navy)}
 
 /* 2. Pre-Painted ::after Hover Shadows (Composited Opacity Only — Zero Box-Shadow Repaint) */
 .phrase-card::after,
@@ -2109,10 +2126,10 @@ body.speako-mascot-dragging *{
 .entry-funnel-item.highlight .entry-funnel-label{color:#5eead4}
 .entry-funnel-price{font-family:var(--h);font-size:22px;font-weight:800;color:var(--navy);display:flex;align-items:baseline;gap:8px}
 .entry-funnel-item.highlight .entry-funnel-price{color:#fff}
-.entry-funnel-price s{font-size:13px;font-weight:600;color:var(--muted);opacity:.75}
-.entry-funnel-item.highlight .entry-funnel-price s{color:#a9bad2}
+.entry-funnel-price s{font-size:13px;font-weight:600;color:var(--muted)}
+.entry-funnel-item.highlight .entry-funnel-price s{color:#cbd5e1}
 .entry-funnel-sub{font-size:12.5px;color:var(--muted);line-height:1.4}
-.entry-funnel-item.highlight .entry-funnel-sub{color:#dbe7f4}
+.entry-funnel-item.highlight .entry-funnel-sub{color:#e2e8f0}
 
 .duration-seg{
   display:inline-flex;align-items:center;padding:4px;border-radius:var(--r-pill);
@@ -2139,12 +2156,12 @@ body.speako-mascot-dragging *{
 .price-anchor{
   text-decoration:line-through;color:var(--muted);font-size:14px;font-weight:600;
 }
-.price-card.featured .price-anchor{color:#a9bad2}
+.price-card.featured .price-anchor{color:#cbd5e1}
 .save-pill{
   display:inline-flex;align-items:center;padding:3px 9px;border-radius:var(--r-pill);
-  background:rgba(16,185,129,.14);color:#047857;font-size:11.5px;font-weight:800;
+  background:rgba(16,185,129,.14);color:#065f46;font-size:11.5px;font-weight:800;
 }
-.price-card.featured .save-pill{background:rgba(94,234,212,.2);color:#5eead4}
+.price-card.featured .save-pill{background:rgba(94,234,212,.22);color:#99f6e4}
 
 .ai-standalone-banner{
   margin-top:26px;padding:22px 26px;border-radius:var(--r-lg);
@@ -2171,4 +2188,20 @@ body.speako-mascot-dragging *{
 }
 @media (max-width:640px){
   .price-grid-4,.entry-funnel-strip{grid-template-columns:1fr}
+  /* Mobile Listen Buttons: crisp full-width balanced tap targets */
+  .phrase-audio-btns{gap:8px;width:100%}
+  .phrase-audio-btns .btn{flex:1 1 0;min-height:42px;justify-content:center}
+  /* Mobile Tone Lab: stack cleanly & make waveform card stretch full width */
+  .tone-lab{grid-template-columns:1fr;padding:14px;gap:12px}
+  .tone-pills{gap:7px}
+  .tone-pill{min-height:38px;padding:7px 12px;font-size:12.5px}
+  .tone-wave-box{min-width:0;width:100%;justify-content:space-between;padding:10px 12px}
+  /* Mobile Carousels: larger arrow buttons & responsive card inner spacing */
+  .immersion-head{align-items:flex-start}
+  .immersion-nav{margin-top:6px}
+  .immersion-arrow{width:40px;height:40px}
+  .immersion-viewport{padding-inline:14px}
+  .immersion-card{width:min(336px,86vw);padding:12px}
+  .immersion-phrase-row{flex-wrap:wrap;gap:8px;padding:10px 12px}
+  .immersion-phrase-row .btn{min-height:36px}
 }
