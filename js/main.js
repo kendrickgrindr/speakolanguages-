@@ -156,7 +156,7 @@
     });
   });
 
-  /* 1A-5. Auto-inject Pricing Breakdown Toggle on Subpages (#course-pricing) */
+  /* 1A-5. Auto-inject Pricing Controls on Subpages (#course-pricing) */
   const coursePricingSec = $('#course-pricing');
   if (coursePricingSec && !$('#priceBreakdownToggle')) {
     const head = $('.section-head', coursePricingSec);
@@ -164,6 +164,10 @@
       const toggleRow = document.createElement('div');
       toggleRow.className = 'pricing-controls-row reveal';
       toggleRow.innerHTML = `
+        <div class="duration-seg" role="group" aria-label="Lesson duration">
+          <button type="button" class="duration-btn active" data-duration="60">60-Min Packages</button>
+          <button type="button" class="duration-btn" data-duration="30">30-Min Packages</button>
+        </div>
         <div class="micro-toggle-wrap pricing-toggle-wrap" data-tooltip="Toggle between full package price and per-lesson breakdown">
           <span class="micro-toggle-lbl is-on" data-price-mode-lbl="total">Package total</span>
           <button type="button" class="micro-switch" id="priceBreakdownToggle" role="switch" aria-checked="false" aria-label="Show per-lesson price breakdown">
@@ -1160,38 +1164,81 @@
     if (lblFemale) lblFemale.addEventListener('click', () => setPoliteMode(true));
   }
 
-  /* 5F-3. Micro-Interaction Toggle Switch #2: Pricing Breakdown FLIP + Blur-to-Sharp Switch */
+  /* 5F-3. Micro-Interaction Toggle Switch #2: Unified Duration (60m / 30m) + Per-Lesson Breakdown */
   const priceToggle = $('#priceBreakdownToggle');
-  if (priceToggle) {
+  const durationBtns = $$('[data-duration]');
+  let activeDuration = '60';
+  let isPerLesson = false;
+
+  const syncPricingDisplay = (animate = true) => {
     const lblTotal = $('[data-price-mode-lbl="total"]');
     const lblPer = $('[data-price-mode-lbl="per"]');
-    let isPerLesson = false;
-    const setPriceMode = nextPer => {
-      if (nextPer === isPerLesson) return;
-      isPerLesson = nextPer;
-      priceToggle.setAttribute('aria-checked', String(isPerLesson));
-      if (lblTotal) lblTotal.classList.toggle('is-on', !isPerLesson);
-      if (lblPer) lblPer.classList.toggle('is-on', isPerLesson);
-      $$('[data-price-total]').forEach(b => {
-        const nextVal = isPerLesson ? b.dataset.pricePer : b.dataset.priceTotal;
-        const unitEl = b.parentElement ? $('[data-unit-total]', b.parentElement) : null;
-        const nextUnit = unitEl ? (isPerLesson ? unitEl.dataset.unitPer : unitEl.dataset.unitTotal) : '';
-        if (reduceMotion) {
-          b.textContent = nextVal;
-          if (unitEl) unitEl.textContent = nextUnit;
-          return;
+    if (priceToggle) priceToggle.setAttribute('aria-checked', String(isPerLesson));
+    if (lblTotal) lblTotal.classList.toggle('is-on', !isPerLesson);
+    if (lblPer) lblPer.classList.toggle('is-on', isPerLesson);
+    durationBtns.forEach(btn => {
+      const isMatch = btn.dataset.duration === activeDuration;
+      btn.classList.toggle('active', isMatch);
+      btn.setAttribute('aria-pressed', String(isMatch));
+    });
+
+    $$('[data-total-60], [data-price-total]').forEach(b => {
+      const hasDur = b.hasAttribute('data-total-60');
+      const nextVal = hasDur
+        ? (isPerLesson ? b.dataset[`per${activeDuration}`] : b.dataset[`total${activeDuration}`])
+        : (isPerLesson ? b.dataset.pricePer : b.dataset.priceTotal);
+      const card = b.closest('.price-card');
+      const unitEl = b.parentElement ? $('.js-price-unit, [data-unit-total]', b.parentElement) : null;
+      let nextUnit = '';
+      if (unitEl) {
+        if (unitEl.hasAttribute('data-unit-60-total')) {
+          nextUnit = unitEl.dataset[`unit${activeDuration}${isPerLesson ? 'Per' : 'Total'}`] || '';
+        } else {
+          nextUnit = isPerLesson ? unitEl.dataset.unitPer : unitEl.dataset.unitTotal;
         }
-        b.classList.add('is-flipping');
-        setTimeout(() => {
-          b.textContent = nextVal;
-          if (unitEl) unitEl.textContent = nextUnit;
-          b.classList.remove('is-flipping');
-        }, 160);
+      }
+      const anchorEl = card ? $('.js-price-anchor', card) : null;
+      const saveEl = card ? $('.js-price-save', card) : null;
+      const ctaEl = card ? $('a[data-href-60]', card) : null;
+      const nextAnchor = anchorEl ? (anchorEl.dataset[`anchor${activeDuration}`] || '') : '';
+      const nextSave = saveEl ? (saveEl.dataset[`save${activeDuration}`] || '') : '';
+      if (ctaEl) ctaEl.href = ctaEl.dataset[`href${activeDuration}`] || ctaEl.href;
+
+      if (!animate || reduceMotion) {
+        if (nextVal !== undefined) b.textContent = nextVal;
+        if (unitEl) unitEl.textContent = nextUnit;
+        if (anchorEl && nextAnchor) anchorEl.textContent = nextAnchor;
+        if (saveEl && nextSave) saveEl.textContent = nextSave;
+        return;
+      }
+      b.classList.add('is-flipping');
+      setTimeout(() => {
+        if (nextVal !== undefined) b.textContent = nextVal;
+        if (unitEl) unitEl.textContent = nextUnit;
+        if (anchorEl && nextAnchor) anchorEl.textContent = nextAnchor;
+        if (saveEl && nextSave) saveEl.textContent = nextSave;
+        b.classList.remove('is-flipping');
+      }, 160);
+    });
+  };
+
+  if (priceToggle || durationBtns.length) {
+    if (priceToggle) {
+      const lblTotal = $('[data-price-mode-lbl="total"]');
+      const lblPer = $('[data-price-mode-lbl="per"]');
+      priceToggle.addEventListener('click', () => { isPerLesson = !isPerLesson; syncPricingDisplay(true); });
+      if (lblTotal) lblTotal.addEventListener('click', () => { if (isPerLesson) { isPerLesson = false; syncPricingDisplay(true); } });
+      if (lblPer) lblPer.addEventListener('click', () => { if (!isPerLesson) { isPerLesson = true; syncPricingDisplay(true); } });
+    }
+    durationBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextDur = btn.dataset.duration === '30' ? '30' : '60';
+        if (nextDur !== activeDuration) {
+          activeDuration = nextDur;
+          syncPricingDisplay(true);
+        }
       });
-    };
-    priceToggle.addEventListener('click', () => setPriceMode(!isPerLesson));
-    if (lblTotal) lblTotal.addEventListener('click', () => setPriceMode(false));
-    if (lblPer) lblPer.addEventListener('click', () => setPriceMode(true));
+    });
   }
 
   /* 5G. Bilingual Coaching Style Preview */
@@ -1765,54 +1812,6 @@
       });
     });
 
-    /* D. Featherlight Custom Cursor Follower (.speako-cursor) */
-    const cursor = document.createElement('div');
-    cursor.className = 'speako-cursor';
-    cursor.setAttribute('aria-hidden', 'true');
-    cursor.innerHTML = '<span class="speako-cursor-label"></span>';
-    document.body.appendChild(cursor);
-    const cursorLbl = $('.speako-cursor-label', cursor);
-
-    let cx = -100, cy = -100, tx = -100, ty = -100, cRaf = 0;
-    const tickCursor = () => {
-      cx += (tx - cx) * 0.24;
-      cy += (ty - cy) * 0.24;
-      cursor.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
-      if (Math.hypot(tx - cx, ty - cy) > 0.35) {
-        cRaf = requestAnimationFrame(tickCursor);
-      } else {
-        cRaf = 0;
-      }
-    };
-
-    window.addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse') return;
-      if (cx < -50) { cx = e.clientX; cy = e.clientY; }
-      tx = e.clientX;
-      ty = e.clientY;
-      cursor.classList.add('is-active');
-
-      const labeled = e.target && e.target.closest ? e.target.closest('[data-cursor-label]') : null;
-      const interactive = e.target && e.target.closest ? e.target.closest('a, button, [role="switch"], .step') : null;
-      if (labeled) {
-        cursorLbl.textContent = labeled.getAttribute('data-cursor-label') || '';
-        cursor.classList.add('is-labeled');
-        cursor.classList.remove('is-hover');
-      } else if (interactive) {
-        cursorLbl.textContent = '';
-        cursor.classList.remove('is-labeled');
-        cursor.classList.add('is-hover');
-      } else {
-        cursorLbl.textContent = '';
-        cursor.classList.remove('is-labeled', 'is-hover');
-      }
-
-      if (!cRaf) cRaf = requestAnimationFrame(tickCursor);
-    }, { passive: true });
-
-    document.addEventListener('mouseleave', () => {
-      cursor.classList.remove('is-active', 'is-hover', 'is-labeled');
-    });
   })();
 
   /* 5K. Floating Corner Mascot Buddy & Interactive Easter Eggs */

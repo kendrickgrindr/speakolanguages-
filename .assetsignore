@@ -1,7 +1,10 @@
 src/
 migrations/
+scripts/
 .git/
 .gitignore
 .assetsignore
 README.md
+IMAGE_LICENSES.md
+DEPLOYMENT_NOTES.md
 .DS_Store

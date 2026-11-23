@@ -8,6 +8,8 @@ import { EmailMessage } from "cloudflare:email";
 
 const DEFAULT_WEB3FORMS_KEY = "80eb59e8-9b95-46ba-9c0d-8c84d49e4889";
 const GOOGLE_CLIENT_ID = "79359271791-9vlm6a8gmtbbv5vpa17frd568le3srfl.apps.googleusercontent.com";
+const PRIMARY_CALENDAR_EMAIL = "lastpiyah@gmail.com";
+const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const NOTIFY_EMAILS = ["lastpiyah@icloud.com", "lastpiyah@gmail.com"];
 const MAIN_ADMIN_ID = "admin-main";
 const LEAD_TEACHER_ID = "teacher-piya";
@@ -27,12 +29,34 @@ const DEFAULT_AVAILABILITY = {
 };
 
 const PACKAGES = {
-  "thai-trial": { title: "Free Thai Trial (1 Lesson)", course: "thai", lessons: 1, price: 0, is_trial: true },
-  "thai-8": { title: "8 Thai Lessons Package", course: "thai", lessons: 8, price: 4490, is_trial: false },
-  "thai-16": { title: "16 Thai Lessons Package", course: "thai", lessons: 16, price: 8880, is_trial: false },
-  "english-trial": { title: "Free English Trial (1 Lesson)", course: "english", lessons: 1, price: 0, is_trial: true },
-  "english-8": { title: "8 English Lessons Package", course: "english", lessons: 8, price: 3690, is_trial: false },
-  "english-16": { title: "16 English Lessons Package", course: "english", lessons: 16, price: 7380, is_trial: false },
+  "thai-ai-trial": { title: "Speako AI Free Trial (3 Thai Lessons)", course: "thai", lessons: 0, price_usd: 0, standard_usd: 0, duration_min: 30, validity_days: 30, is_trial: true },
+  "thai-trial": { title: "First 1-on-1 Thai Trial (30 min · Credited Back)", course: "thai", lessons: 1, price_usd: 7, standard_usd: 10, duration_min: 30, validity_days: 30, is_trial: true },
+  "thai-single-30": { title: "30-Min Single Thai Lesson", course: "thai", lessons: 1, price_usd: 12, standard_usd: 14, duration_min: 30, validity_days: 30, is_trial: false },
+  "thai-single-60": { title: "60-Min Single Thai Lesson", course: "thai", lessons: 1, price_usd: 20, standard_usd: 24, duration_min: 60, validity_days: 30, is_trial: false },
+  "thai-starter-30": { title: "Starter Thai Package · 8×30m (1 Month)", course: "thai", lessons: 8, price_usd: 84, standard_usd: 99, duration_min: 30, validity_days: 60, is_trial: false },
+  "thai-standard-30": { title: "Standard Thai Package · 16×30m (2 Months)", course: "thai", lessons: 16, price_usd: 155, standard_usd: 185, duration_min: 30, validity_days: 90, is_trial: false },
+  "thai-pro-30": { title: "Pro Thai Fluency · 24×30m (3 Months)", course: "thai", lessons: 24, price_usd: 219, standard_usd: 259, duration_min: 30, validity_days: 120, is_trial: false },
+  "thai-starter-60": { title: "Starter Thai Package · 8×60m (Hero Offer)", course: "thai", lessons: 8, price_usd: 149, standard_usd: 179, duration_min: 60, validity_days: 60, is_trial: false },
+  "thai-standard-60": { title: "Standard Thai Package · 16×60m (Most Popular)", course: "thai", lessons: 16, price_usd: 279, standard_usd: 329, duration_min: 60, validity_days: 90, is_trial: false },
+  "thai-pro-60": { title: "Pro Thai Fluency · 24×60m (3 Months)", course: "thai", lessons: 24, price_usd: 389, standard_usd: 459, duration_min: 60, validity_days: 120, is_trial: false },
+  "thai-8": { title: "Starter Thai Package · 8×60m (Hero Offer)", course: "thai", lessons: 8, price_usd: 149, standard_usd: 179, duration_min: 60, validity_days: 60, is_trial: false },
+  "thai-16": { title: "Standard Thai Package · 16×60m (Most Popular)", course: "thai", lessons: 16, price_usd: 279, standard_usd: 329, duration_min: 60, validity_days: 90, is_trial: false },
+
+  "english-ai-trial": { title: "Speako AI Free Trial (3 English Lessons)", course: "english", lessons: 0, price_usd: 0, standard_usd: 0, duration_min: 30, validity_days: 30, is_trial: true },
+  "english-trial": { title: "First 1-on-1 English Trial (30 min · Credited Back)", course: "english", lessons: 1, price_usd: 7, standard_usd: 10, duration_min: 30, validity_days: 30, is_trial: true },
+  "english-single-30": { title: "30-Min Single English Lesson", course: "english", lessons: 1, price_usd: 12, standard_usd: 14, duration_min: 30, validity_days: 30, is_trial: false },
+  "english-single-60": { title: "60-Min Single English Lesson", course: "english", lessons: 1, price_usd: 20, standard_usd: 24, duration_min: 60, validity_days: 30, is_trial: false },
+  "english-starter-30": { title: "Starter English Package · 8×30m (1 Month)", course: "english", lessons: 8, price_usd: 84, standard_usd: 99, duration_min: 30, validity_days: 60, is_trial: false },
+  "english-standard-30": { title: "Standard English Package · 16×30m (2 Months)", course: "english", lessons: 16, price_usd: 155, standard_usd: 185, duration_min: 30, validity_days: 90, is_trial: false },
+  "english-pro-30": { title: "Pro English Fluency · 24×30m (3 Months)", course: "english", lessons: 24, price_usd: 219, standard_usd: 259, duration_min: 30, validity_days: 120, is_trial: false },
+  "english-starter-60": { title: "Starter English Package · 8×60m (Hero Offer)", course: "english", lessons: 8, price_usd: 149, standard_usd: 179, duration_min: 60, validity_days: 60, is_trial: false },
+  "english-standard-60": { title: "Standard English Package · 16×60m (Most Popular)", course: "english", lessons: 16, price_usd: 279, standard_usd: 329, duration_min: 60, validity_days: 90, is_trial: false },
+  "english-pro-60": { title: "Pro English Fluency · 24×60m (3 Months)", course: "english", lessons: 24, price_usd: 389, standard_usd: 459, duration_min: 60, validity_days: 120, is_trial: false },
+  "english-8": { title: "Starter English Package · 8×60m (Hero Offer)", course: "english", lessons: 8, price_usd: 149, standard_usd: 179, duration_min: 60, validity_days: 60, is_trial: false },
+  "english-16": { title: "Standard English Package · 16×60m (Most Popular)", course: "english", lessons: 16, price_usd: 279, standard_usd: 329, duration_min: 60, validity_days: 90, is_trial: false },
+
+  "ai-monthly": { title: "Speako AI Monthly Subscription", course: "thai", lessons: 0, price_usd: 7.99, standard_usd: 9.99, duration_min: 30, validity_days: 30, is_trial: false },
+  "ai-yearly": { title: "Speako AI Yearly Subscription", course: "thai", lessons: 0, price_usd: 55, standard_usd: 69, duration_min: 30, validity_days: 365, is_trial: false },
 };
 
 const COURSE_TITLES = {
@@ -418,14 +442,15 @@ function buildRawMime({ from, to, subject, html, text }) {
   ].join("\r\n");
 }
 
-async function sendEmails(env, subject, payload) {
+async function sendEmails(env, subject, payload, recipients = NOTIFY_EMAILS) {
   const deliveries = [];
   const errors = [];
+  const targetList = [...new Set((Array.isArray(recipients) ? recipients : [recipients]).filter((e) => e && String(e).includes("@")))];
   const { html, text } = formatNotificationEmail(subject, payload);
   const fromAddr = "bookings@speakolanguages.com";
 
   if (env && env.EMAIL && typeof env.EMAIL.send === "function") {
-    for (const target of NOTIFY_EMAILS) {
+    for (const target of targetList) {
       try {
         const res = await env.EMAIL.send({ from: fromAddr, to: target, subject, html, text });
         deliveries.push({ to: target, provider: "cloudflare-email", id: res?.messageId || "sent" });
@@ -442,7 +467,7 @@ async function sendEmails(env, subject, payload) {
   }
 
   if (env && env.RESEND_API_KEY) {
-    const remaining = NOTIFY_EMAILS.filter((t) => !deliveries.some((d) => d.to === t));
+    const remaining = targetList.filter((t) => !deliveries.some((d) => d.to === t));
     if (remaining.length) {
       try {
         const res = await fetch("https://api.resend.com/emails", {
@@ -510,6 +535,454 @@ async function sendEmails(env, subject, payload) {
     errors,
     email_payload: deliveries.length > 0 ? null : { subject, ...payload },
   };
+}
+
+let _schemaEnsured = false;
+async function ensureSchema(db) {
+  if (_schemaEnsured) return;
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id TEXT PRIMARY KEY,
+        action TEXT NOT NULL,
+        actor_id TEXT NOT NULL,
+        actor_email TEXT NOT NULL,
+        target_id TEXT DEFAULT '',
+        target_email TEXT DEFAULT '',
+        previous_value TEXT DEFAULT '',
+        new_value TEXT DEFAULT '',
+        metadata_json TEXT DEFAULT '{}',
+        created_at TEXT NOT NULL
+      )`).run();
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS oauth_tokens (
+        provider TEXT PRIMARY KEY,
+        account_email TEXT NOT NULL,
+        refresh_token TEXT NOT NULL,
+        access_token TEXT DEFAULT '',
+        expires_at INTEGER DEFAULT 0,
+        scope TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`).run();
+
+    const bInfo = (await db.prepare("PRAGMA table_info(bookings)").all()).results || [];
+    const bCols = new Set(bInfo.map((c) => c.name));
+    const bAdditions = [
+      ["duration_min", "INTEGER DEFAULT 60"],
+      ["calendar_event_id", "TEXT DEFAULT ''"],
+      ["calendar_status", "TEXT DEFAULT ''"],
+      ["calendar_error", "TEXT DEFAULT ''"],
+      ["calendar_html_link", "TEXT DEFAULT ''"],
+      ["credit_used", "INTEGER DEFAULT -1"],
+    ];
+    for (const [col, ddl] of bAdditions) {
+      if (!bCols.has(col)) await db.prepare(`ALTER TABLE bookings ADD COLUMN ${col} ${ddl}`).run();
+    }
+
+    const txInfo = (await db.prepare("PRAGMA table_info(transactions)").all()).results || [];
+    const txCols = new Set(txInfo.map((c) => c.name));
+    const txAdditions = [
+      ["amount_usd", "REAL DEFAULT 0"],
+      ["currency", "TEXT DEFAULT 'USD'"],
+      ["duration_min", "INTEGER DEFAULT 60"],
+      ["validity_days", "INTEGER DEFAULT 60"],
+    ];
+    for (const [col, ddl] of txAdditions) {
+      if (!txCols.has(col)) await db.prepare(`ALTER TABLE transactions ADD COLUMN ${col} ${ddl}`).run();
+    }
+    _schemaEnsured = true;
+  } catch (err) {
+    console.error("ensureSchema error:", err);
+  }
+}
+
+async function addAuditLog(db, { action, actorId = "", actorEmail = "", targetId = "", targetEmail = "", previousValue = "", newValue = "", metadata = {} }) {
+  try {
+    await db
+      .prepare(
+        `INSERT INTO audit_logs (id, action, actor_id, actor_email, target_id, target_email, previous_value, new_value, metadata_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        `aud-${randomHex(5)}`,
+        String(action || ""),
+        String(actorId || ""),
+        String(actorEmail || ""),
+        String(targetId || ""),
+        String(targetEmail || ""),
+        String(previousValue || ""),
+        String(newValue || ""),
+        JSON.stringify(metadata || {}),
+        nowIso()
+      )
+      .run();
+  } catch (err) {
+    console.error("Audit log insert failed:", err);
+  }
+}
+
+function normalizeIanaTimezone(rawTz) {
+  const raw = String(rawTz || "").trim();
+  if (!raw || /thailand|bangkok|gmt\+7|utc\+7|ict/i.test(raw)) return "Asia/Bangkok";
+  if (/^utc$/i.test(raw)) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: raw }).format(new Date());
+    return raw;
+  } catch {
+    return "Asia/Bangkok";
+  }
+}
+
+function buildCalendarSlotTimes(dateStr, timeSlot, durationMin = 60, studentTimezone = "Thailand (GMT+7)") {
+  const [y, m, d] = String(dateStr).split("-").map(Number);
+  const [hh, mm] = String(timeSlot).split(":").map(Number);
+  const dur = Number(durationMin) === 30 ? 30 : 60;
+  const startUtcMs = Date.UTC(y, m - 1, d, hh - 7, mm, 0);
+  const endUtcMs = startUtcMs + dur * 60 * 1000;
+  const startBkk = new Date(startUtcMs + 7 * 3600 * 1000);
+  const endBkk = new Date(endUtcMs + 7 * 3600 * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  const fmtBkk = (dt) =>
+    `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}T${pad(dt.getUTCHours())}:${pad(dt.getUTCMinutes())}:00+07:00`;
+
+  const ianaTz = normalizeIanaTimezone(studentTimezone);
+  let studentLocalLabel = `${dateStr} ${timeSlot} (Asia/Bangkok UTC+7)`;
+  try {
+    studentLocalLabel =
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: ianaTz,
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(new Date(startUtcMs)) + ` (${ianaTz})`;
+  } catch {}
+
+  return {
+    durationMin: dur,
+    startIso: fmtBkk(startBkk),
+    endIso: fmtBkk(endBkk),
+    bangkokTimeLabel: `${dateStr} ${timeSlot} (Asia/Bangkok UTC+7)`,
+    studentTimezone: ianaTz,
+    studentLocalLabel,
+  };
+}
+
+async function fetchWithRetry(url, options, maxAttempts = 3) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(7000) });
+      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429)) {
+        return res;
+      }
+      lastErr = new Error(`HTTP ${res.status} from Google Calendar API`);
+    } catch (err) {
+      lastErr = err;
+    }
+    if (attempt < maxAttempts) {
+      await new Promise((r) => setTimeout(r, attempt * 350));
+    }
+  }
+  throw lastErr || new Error("Google Calendar request failed after retries");
+}
+
+async function getGoogleCalendarAccessToken(env, db) {
+  if (env?.GOOGLE_CALENDAR_ACCESS_TOKEN) {
+    return { token: env.GOOGLE_CALENDAR_ACCESS_TOKEN, source: "env_access_token" };
+  }
+  const row = await db.prepare("SELECT * FROM oauth_tokens WHERE provider = 'google_calendar'").first().catch(() => null);
+  if (row?.access_token && Number(row.expires_at || 0) > Date.now() + 60_000) {
+    return { token: row.access_token, source: "db_cached_token" };
+  }
+  const refreshToken = env?.GOOGLE_REFRESH_TOKEN || row?.refresh_token || "";
+  const clientId = env?.GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID;
+  const clientSecret = env?.GOOGLE_CLIENT_SECRET || "";
+  if (!refreshToken || !clientSecret) {
+    return { token: "", source: "unconfigured", reason: !refreshToken ? "Missing OAuth refresh token" : "Missing GOOGLE_CLIENT_SECRET" };
+  }
+  const body = new URLSearchParams({
+    client_id: clientId,
+    client_secret: clientSecret,
+    refresh_token: refreshToken,
+    grant_type: "refresh_token",
+  });
+  const res = await fetchWithRetry("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    throw new Error(data.error_description || data.error || `OAuth refresh failed (HTTP ${res.status})`);
+  }
+  const expiresAt = Date.now() + Number(data.expires_in || 3600) * 1000;
+  await db
+    .prepare(
+      `INSERT INTO oauth_tokens (provider, account_email, refresh_token, access_token, expires_at, scope, updated_at)
+       VALUES ('google_calendar', ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(provider) DO UPDATE SET
+         access_token = excluded.access_token,
+         expires_at = excluded.expires_at,
+         updated_at = excluded.updated_at`
+    )
+    .bind(PRIMARY_CALENDAR_EMAIL, refreshToken, data.access_token, expiresAt, CALENDAR_SCOPE, nowIso())
+    .run();
+  return { token: data.access_token, source: "refreshed_oauth2" };
+}
+
+async function syncGoogleCalendarBooking(env, db, booking, student, teacher) {
+  const times = buildCalendarSlotTimes(booking.date_str, booking.time_slot, booking.duration_min, student.timezone || booking.timezone);
+  const summary = `Speako 1-on-1: Lesson ${booking.lesson_number} — ${booking.lesson_title} (${student.name})`;
+  const description = [
+    `Speako Languages Live 1-on-1 Lesson`,
+    `Course: ${booking.course_title}`,
+    `Lesson: Lesson ${booking.lesson_number}: ${booking.lesson_title}`,
+    `Duration: ${times.durationMin} minutes`,
+    `Teacher: ${teacher.name} (${PRIMARY_CALENDAR_EMAIL})`,
+    `Student: ${student.name} (${student.email})`,
+    `Time (Bangkok UTC+7): ${times.bangkokTimeLabel}`,
+    `Student Local Time: ${times.studentLocalLabel}`,
+    `Student Notes: ${booking.student_notes || "None"}`,
+    `Portal: https://speakolanguages.com/schedule/student.html`,
+  ].join("\n");
+
+  try {
+    const auth = await getGoogleCalendarAccessToken(env, db);
+    if (!auth.token) {
+      const reason = `Google Calendar OAuth not connected (${auth.reason || "missing credentials"}).`;
+      await db
+        .prepare("UPDATE bookings SET calendar_status = 'pending_oauth', calendar_error = ? WHERE id = ?")
+        .bind(reason, booking.id)
+        .run();
+      await addAuditLog(db, {
+        action: "calendar_event_failed",
+        actorId: student.id,
+        actorEmail: student.email,
+        targetId: booking.id,
+        targetEmail: PRIMARY_CALENDAR_EMAIL,
+        newValue: "pending_oauth",
+        metadata: { reason },
+      });
+      await addNotification(
+        db,
+        "calendar_error",
+        `⚠️ Google Meet setup needed: ${student.name} (${booking.date_str} ${booking.time_slot})`,
+        `Google Calendar event could not be created automatically (${reason}). Please connect Google Calendar OAuth in Admin or issue a Meet link manually.`,
+        student,
+        booking.id
+      );
+      return { ok: false, status: "pending_oauth", error: reason, times };
+    }
+
+    const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events?conferenceDataVersion=1&sendUpdates=all`;
+    const eventBody = {
+      summary,
+      description,
+      start: { dateTime: times.startIso, timeZone: "Asia/Bangkok" },
+      end: { dateTime: times.endIso, timeZone: "Asia/Bangkok" },
+      attendees: [
+        { email: PRIMARY_CALENDAR_EMAIL, displayName: teacher.name, responseStatus: "accepted" },
+        { email: student.email, displayName: student.name },
+      ],
+      conferenceData: {
+        createRequest: {
+          requestId: `${booking.id}-${randomHex(4)}`,
+          conferenceSolutionKey: { type: "hangoutsMeet" },
+        },
+      },
+      reminders: {
+        useDefault: false,
+        overrides: [
+          { method: "email", minutes: 60 },
+          { method: "popup", minutes: 15 },
+        ],
+      },
+    };
+
+    const res = await fetchWithRetry(calUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${auth.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(eventBody),
+    });
+    const resData = await res.json().catch(() => ({}));
+    if (!res.ok || !resData.id) {
+      throw new Error(resData?.error?.message || `Google Calendar API HTTP ${res.status}`);
+    }
+    const meetUri =
+      resData.hangoutLink ||
+      resData.conferenceData?.entryPoints?.find((e) => e.entryPointType === "video")?.uri ||
+      booking.meeting_link;
+
+    await db
+      .prepare(
+        `UPDATE bookings SET meeting_link = ?, calendar_event_id = ?, calendar_status = 'created',
+                             calendar_html_link = ?, calendar_error = '', updated_at = ? WHERE id = ?`
+      )
+      .bind(meetUri, resData.id, resData.htmlLink || "", nowIso(), booking.id)
+      .run();
+
+    await addAuditLog(db, {
+      action: "calendar_event_created",
+      actorId: student.id,
+      actorEmail: student.email,
+      targetId: resData.id,
+      targetEmail: PRIMARY_CALENDAR_EMAIL,
+      newValue: meetUri,
+      metadata: { booking_id: booking.id, start: times.startIso, end: times.endIso },
+    });
+
+    return { ok: true, status: "created", meetLink: meetUri, eventId: resData.id, htmlLink: resData.htmlLink || "", times };
+  } catch (err) {
+    const errMsg = String(err?.message || err).slice(0, 300);
+    console.error("Google Calendar create failed:", errMsg);
+    await db
+      .prepare("UPDATE bookings SET calendar_status = 'failed', calendar_error = ? WHERE id = ?")
+      .bind(errMsg, booking.id)
+      .run();
+    await addAuditLog(db, {
+      action: "calendar_event_failed",
+      actorId: student.id,
+      actorEmail: student.email,
+      targetId: booking.id,
+      targetEmail: PRIMARY_CALENDAR_EMAIL,
+      newValue: "failed",
+      metadata: { error: errMsg },
+    });
+    await addNotification(
+      db,
+      "calendar_error",
+      `⚠️ Google Meet creation failed: ${student.name}`,
+      `Google Calendar API failed for booking ${booking.id} (${booking.date_str} ${booking.time_slot}): ${errMsg}`,
+      student,
+      booking.id
+    );
+    await sendEmails(
+      env,
+      `[Speako URGENT] Google Meet Creation Failed (${booking.student_name})`,
+      {
+        Booking: booking.id,
+        Student: `${student.name} (${student.email})`,
+        Slot: `${booking.date_str} ${booking.time_slot} (Bangkok UTC+7)`,
+        Error: errMsg,
+      },
+      NOTIFY_EMAILS
+    );
+    return { ok: false, status: "failed", error: errMsg, times };
+  }
+}
+
+async function updateGoogleCalendarBooking(env, db, booking, student, teacher) {
+  const times = buildCalendarSlotTimes(booking.date_str, booking.time_slot, booking.duration_min, student?.timezone || booking.timezone);
+  if (!booking.calendar_event_id) {
+    return { ok: false, skipped: true, times };
+  }
+  try {
+    const auth = await getGoogleCalendarAccessToken(env, db);
+    if (!auth.token) return { ok: false, error: "OAuth token unavailable", times };
+    const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events/${encodeURIComponent(booking.calendar_event_id)}?conferenceDataVersion=1&sendUpdates=all`;
+    const patchBody = {
+      summary: `Speako 1-on-1: Lesson ${booking.lesson_number} — ${booking.lesson_title} (${booking.student_name})`,
+      description: [
+        `Speako Languages Live 1-on-1 Lesson (Updated)`,
+        `Course: ${booking.course_title}`,
+        `Lesson: Lesson ${booking.lesson_number}: ${booking.lesson_title}`,
+        `Duration: ${times.durationMin} minutes`,
+        `Time (Bangkok UTC+7): ${times.bangkokTimeLabel}`,
+        `Student Local Time: ${times.studentLocalLabel}`,
+        `Google Meet: ${booking.meeting_link}`,
+      ].join("\n"),
+      start: { dateTime: times.startIso, timeZone: "Asia/Bangkok" },
+      end: { dateTime: times.endIso, timeZone: "Asia/Bangkok" },
+    };
+    const res = await fetchWithRetry(calUrl, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${auth.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(patchBody),
+    });
+    const resData = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(resData?.error?.message || `Google Calendar PATCH HTTP ${res.status}`);
+
+    await db
+      .prepare("UPDATE bookings SET calendar_status = 'updated', calendar_error = '', updated_at = ? WHERE id = ?")
+      .bind(nowIso(), booking.id)
+      .run();
+    await addAuditLog(db, {
+      action: "calendar_event_updated",
+      actorId: student?.id || booking.student_id,
+      actorEmail: student?.email || booking.student_email,
+      targetId: booking.calendar_event_id,
+      targetEmail: PRIMARY_CALENDAR_EMAIL,
+      newValue: times.startIso,
+      metadata: { booking_id: booking.id },
+    });
+    return { ok: true, times };
+  } catch (err) {
+    const errMsg = String(err?.message || err).slice(0, 300);
+    await db.prepare("UPDATE bookings SET calendar_error = ? WHERE id = ?").bind(errMsg, booking.id).run();
+    await addAuditLog(db, {
+      action: "calendar_event_update_failed",
+      actorId: student?.id || booking.student_id,
+      actorEmail: student?.email || booking.student_email,
+      targetId: booking.calendar_event_id,
+      targetEmail: PRIMARY_CALENDAR_EMAIL,
+      newValue: "failed",
+      metadata: { error: errMsg, booking_id: booking.id },
+    });
+    return { ok: false, error: errMsg, times };
+  }
+}
+
+async function deleteGoogleCalendarBooking(env, db, booking, actor) {
+  if (!booking.calendar_event_id) return { ok: false, skipped: true };
+  try {
+    const auth = await getGoogleCalendarAccessToken(env, db);
+    if (!auth.token) return { ok: false, error: "OAuth token unavailable" };
+    const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events/${encodeURIComponent(booking.calendar_event_id)}?sendUpdates=all`;
+    const res = await fetchWithRetry(calUrl, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    if (!res.ok && res.status !== 404 && res.status !== 410) {
+      throw new Error(`Google Calendar DELETE HTTP ${res.status}`);
+    }
+    await db
+      .prepare("UPDATE bookings SET calendar_status = 'cancelled', calendar_error = '', updated_at = ? WHERE id = ?")
+      .bind(nowIso(), booking.id)
+      .run();
+    await addAuditLog(db, {
+      action: "calendar_event_deleted",
+      actorId: actor?.id || "",
+      actorEmail: actor?.email || "",
+      targetId: booking.calendar_event_id,
+      targetEmail: PRIMARY_CALENDAR_EMAIL,
+      newValue: "cancelled",
+      metadata: { booking_id: booking.id },
+    });
+    return { ok: true };
+  } catch (err) {
+    const errMsg = String(err?.message || err).slice(0, 300);
+    await db.prepare("UPDATE bookings SET calendar_error = ? WHERE id = ?").bind(errMsg, booking.id).run();
+    await addAuditLog(db, {
+      action: "calendar_event_delete_failed",
+      actorId: actor?.id || "",
+      actorEmail: actor?.email || "",
+      targetId: booking.calendar_event_id,
+      targetEmail: PRIMARY_CALENDAR_EMAIL,
+      newValue: "failed",
+      metadata: { error: errMsg, booking_id: booking.id },
+    });
+    return { ok: false, error: errMsg };
+  }
 }
 
 function jsonResponse(data, status = 200) {
@@ -583,12 +1056,14 @@ async function addTransaction(db, student, packageId, method) {
   const count = Number(cntRow?.c || 0) + 1;
   const txId = `tx-${randomHex(4)}`;
   const ts = nowIso();
-  const payLabel = pkg.price === 0 && method !== "Admin Assigned" ? "Free Trial" : method;
+  const priceUsd = Number(pkg.price_usd ?? pkg.price ?? 0);
+  const payLabel = priceUsd === 0 && method !== "Admin Assigned" ? "Free Trial" : method;
   await db
     .prepare(
       `INSERT INTO transactions (id, invoice_no, student_id, student_name, student_email, package_id, package_title,
-                                 course_type, lessons_added, amount_thb, payment_method, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?)`
+                                 course_type, lessons_added, amount_thb, amount_usd, currency, duration_min, validity_days,
+                                 payment_method, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'USD', ?, ?, ?, 'paid', ?, ?)`
     )
     .bind(
       txId,
@@ -600,18 +1075,23 @@ async function addTransaction(db, student, packageId, method) {
       pkg.title,
       pkg.course,
       pkg.lessons,
-      pkg.price,
+      Math.round(priceUsd * 34),
+      priceUsd,
+      Number(pkg.duration_min || 60),
+      Number(pkg.validity_days || 60),
       payLabel,
       nowStr(),
       ts
     )
     .run();
 
-  const creditSql =
-    pkg.course === "thai"
-      ? "UPDATE users SET thai_credits = thai_credits + ?, updated_at = ? WHERE id = ?"
-      : "UPDATE users SET english_credits = english_credits + ?, updated_at = ? WHERE id = ?";
-  await db.prepare(creditSql).bind(pkg.lessons, ts, student.id).run();
+  if (pkg.lessons > 0) {
+    const creditSql =
+      pkg.course === "thai"
+        ? "UPDATE users SET thai_credits = thai_credits + ?, updated_at = ? WHERE id = ?"
+        : "UPDATE users SET english_credits = english_credits + ?, updated_at = ? WHERE id = ?";
+    await db.prepare(creditSql).bind(pkg.lessons, ts, student.id).run();
+  }
   if (pkg.is_trial) {
     await db.prepare("UPDATE users SET trial_used = 1, updated_at = ? WHERE id = ?").bind(ts, student.id).run();
   }
@@ -624,11 +1104,13 @@ async function addPackageRequest(db, student, packageId, method = "Pending Admin
   const count = Number(cntRow?.c || 0) + 1;
   const txId = `tx-${randomHex(4)}`;
   const ts = nowIso();
+  const priceUsd = Number(pkg.price_usd ?? pkg.price ?? 0);
   await db
     .prepare(
       `INSERT INTO transactions (id, invoice_no, student_id, student_name, student_email, package_id, package_title,
-                                 course_type, lessons_added, amount_thb, payment_method, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', ?, ?)`
+                                 course_type, lessons_added, amount_thb, amount_usd, currency, duration_min, validity_days,
+                                 payment_method, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'USD', ?, ?, ?, 'pending_payment', ?, ?)`
     )
     .bind(
       txId,
@@ -640,7 +1122,10 @@ async function addPackageRequest(db, student, packageId, method = "Pending Admin
       pkg.title,
       pkg.course,
       pkg.lessons,
-      pkg.price,
+      Math.round(priceUsd * 34),
+      priceUsd,
+      Number(pkg.duration_min || 60),
+      Number(pkg.validity_days || 60),
       method,
       nowStr(),
       ts
@@ -702,8 +1187,60 @@ function parseSlotInfo(dateStr, timeSlot) {
   };
 }
 
+function toBase64Url(bytes) {
+  let bin = "";
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i += 1) bin += String.fromCharCode(arr[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function fromBase64Url(str) {
+  const b64 = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+  const pad = b64.length % 4 ? "=".repeat(4 - (b64.length % 4)) : "";
+  const bin = atob(b64 + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function getOAuthStateKey(env) {
+  const secret = `${env?.GOOGLE_CLIENT_SECRET || ""}:${env?.WEB3FORMS_KEY || DEFAULT_WEB3FORMS_KEY}:speako-gcal-state`;
+  return crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"]
+  );
+}
+
+async function signOAuthState(env, payloadObj) {
+  const payloadBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+  const key = await getOAuthStateKey(env);
+  const sig = await crypto.subtle.sign("HMAC", key, payloadBytes);
+  return `${toBase64Url(payloadBytes)}.${toBase64Url(sig)}`;
+}
+
+async function verifyOAuthState(env, stateStr) {
+  const [payloadB64, sigB64] = String(stateStr || "").split(".");
+  if (!payloadB64 || !sigB64) return null;
+  try {
+    const payloadBytes = fromBase64Url(payloadB64);
+    const sigBytes = fromBase64Url(sigB64);
+    const key = await getOAuthStateKey(env);
+    const ok = await crypto.subtle.verify("HMAC", key, sigBytes, payloadBytes);
+    if (!ok) return null;
+    const parsed = JSON.parse(new TextDecoder().decode(payloadBytes));
+    if (!parsed?.exp || Date.now() > Number(parsed.exp)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 async function handleApi(apiPath, method, request, env, ctx) {
   const db = env.DB;
+  await ensureSchema(db);
   let data = {};
   if (method === "POST") {
     const raw = await request.text();
@@ -716,7 +1253,127 @@ async function handleApi(apiPath, method, request, env, ctx) {
     }
   }
 
+  if (method === "GET" && apiPath === "/api/admin/google-calendar/callback") {
+    const reqUrl = new URL(request.url);
+    const code = reqUrl.searchParams.get("code") || "";
+    const stateStr = reqUrl.searchParams.get("state") || "";
+    const oauthErr = reqUrl.searchParams.get("error") || "";
+    const redirectBase = `${reqUrl.origin}/schedule/admin.html`;
+    if (oauthErr) {
+      return Response.redirect(`${redirectBase}?gcal=error&reason=${encodeURIComponent(oauthErr)}`, 302);
+    }
+    const statePayload = await verifyOAuthState(env, stateStr);
+    if (!statePayload || !code) {
+      return Response.redirect(`${redirectBase}?gcal=error&reason=${encodeURIComponent("Invalid or expired OAuth state")}`, 302);
+    }
+    const clientId = env?.GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID;
+    const clientSecret = env?.GOOGLE_CLIENT_SECRET || "";
+    if (!clientSecret) {
+      return Response.redirect(`${redirectBase}?gcal=error&reason=${encodeURIComponent("Server missing GOOGLE_CLIENT_SECRET")}`, 302);
+    }
+    const redirectUri = `${reqUrl.origin}/api/admin/google-calendar/callback`;
+    const body = new URLSearchParams({
+      code,
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: redirectUri,
+      grant_type: "authorization_code",
+    });
+    const tokenRes = await fetchWithRetry("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    });
+    const tokenData = await tokenRes.json().catch(() => ({}));
+    if (!tokenRes.ok || !tokenData.access_token) {
+      const reason = tokenData.error_description || tokenData.error || `HTTP ${tokenRes.status}`;
+      return Response.redirect(`${redirectBase}?gcal=error&reason=${encodeURIComponent(reason)}`, 302);
+    }
+    const existing = await db.prepare("SELECT refresh_token FROM oauth_tokens WHERE provider = 'google_calendar'").first().catch(() => null);
+    const refreshToken = tokenData.refresh_token || existing?.refresh_token || "";
+    if (!refreshToken) {
+      return Response.redirect(`${redirectBase}?gcal=error&reason=${encodeURIComponent("Google did not return a refresh_token; revoke app access and retry")}`, 302);
+    }
+    const expiresAt = Date.now() + Number(tokenData.expires_in || 3600) * 1000;
+    await db
+      .prepare(
+        `INSERT INTO oauth_tokens (provider, account_email, refresh_token, access_token, expires_at, scope, updated_at)
+         VALUES ('google_calendar', ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(provider) DO UPDATE SET
+           account_email = excluded.account_email,
+           refresh_token = excluded.refresh_token,
+           access_token = excluded.access_token,
+           expires_at = excluded.expires_at,
+           scope = excluded.scope,
+           updated_at = excluded.updated_at`
+      )
+      .bind(PRIMARY_CALENDAR_EMAIL, refreshToken, tokenData.access_token, expiresAt, tokenData.scope || CALENDAR_SCOPE, nowIso())
+      .run();
+    await addAuditLog(db, {
+      action: "calendar_oauth_connected",
+      actorId: statePayload.admin_id || MAIN_ADMIN_ID,
+      actorEmail: statePayload.admin_email || "admin@speakolanguages.com",
+      targetEmail: PRIMARY_CALENDAR_EMAIL,
+      newValue: "connected",
+      metadata: { scope: tokenData.scope || CALENDAR_SCOPE },
+    });
+    return Response.redirect(`${redirectBase}?gcal=connected`, 302);
+  }
+
   const me = await getSessionUser(db, request);
+
+  if (method === "GET" && apiPath === "/api/admin/google-calendar/status") {
+    requireAuth(me, "admin");
+    const reqUrl = new URL(request.url);
+    const row = await db
+      .prepare("SELECT provider, account_email, scope, expires_at, updated_at, refresh_token FROM oauth_tokens WHERE provider = 'google_calendar'")
+      .first()
+      .catch(() => null);
+    const hasRefresh = Boolean(env?.GOOGLE_REFRESH_TOKEN || row?.refresh_token);
+    const hasSecret = Boolean(env?.GOOGLE_CLIENT_SECRET);
+    const hasStaticToken = Boolean(env?.GOOGLE_CALENDAR_ACCESS_TOKEN);
+    return {
+      connected: Boolean(hasStaticToken || (hasRefresh && hasSecret)),
+      account_email: PRIMARY_CALENDAR_EMAIL,
+      scope: row?.scope || CALENDAR_SCOPE,
+      has_refresh_token: hasRefresh,
+      has_client_secret: hasSecret,
+      updated_at: row?.updated_at || "",
+      redirect_uri: `${reqUrl.origin}/api/admin/google-calendar/callback`,
+    };
+  }
+
+  if ((method === "POST" || method === "GET") && apiPath === "/api/admin/google-calendar/connect") {
+    requireAuth(me, "admin");
+    const reqUrl = new URL(request.url);
+    const clientId = env?.GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID;
+    const redirectUri = `${reqUrl.origin}/api/admin/google-calendar/callback`;
+    const state = await signOAuthState(env, {
+      admin_id: me.id,
+      admin_email: me.email,
+      exp: Date.now() + 10 * 60 * 1000,
+      nonce: randomHex(8),
+    });
+    const authParams = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      scope: CALENDAR_SCOPE,
+      access_type: "offline",
+      include_granted_scopes: "true",
+      prompt: "consent",
+      login_hint: PRIMARY_CALENDAR_EMAIL,
+      state,
+    });
+    return {
+      ok: true,
+      auth_url: `https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`,
+      redirect_uri: redirectUri,
+      scope: CALENDAR_SCOPE,
+      calendar_email: PRIMARY_CALENDAR_EMAIL,
+      has_client_secret: Boolean(env?.GOOGLE_CLIENT_SECRET),
+    };
+  }
 
   if (method === "GET" && apiPath === "/api/me") {
     requireAuth(me);
@@ -988,10 +1645,24 @@ async function handleApi(apiPath, method, request, env, ctx) {
       const uRows = (await db.prepare("SELECT * FROM users ORDER BY is_deleted, role, created_at").all()).results || [];
       const userMap = new Map(uRows.map((u) => [u.id, u]));
       const pRows = (await db.prepare("SELECT * FROM posts WHERE is_deleted = 0 ORDER BY created_at DESC").all()).results || [];
+      const auditRows = (await db.prepare("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100").all().catch(() => ({ results: [] }))).results || [];
+      const gcalRow = await db
+        .prepare("SELECT provider, account_email, scope, expires_at, updated_at, refresh_token FROM oauth_tokens WHERE provider = 'google_calendar'")
+        .first()
+        .catch(() => null);
       out.users = uRows.map(pubUser);
       out.bookings = (await db.prepare("SELECT * FROM bookings ORDER BY date_str, time_slot").all()).results || [];
       out.transactions = (await db.prepare("SELECT * FROM transactions ORDER BY created_at DESC").all()).results || [];
       out.notifications = (await db.prepare("SELECT * FROM notifications ORDER BY created_at DESC LIMIT 200").all()).results || [];
+      out.audit_logs = auditRows;
+      out.gcal_status = {
+        connected: Boolean(env?.GOOGLE_CALENDAR_ACCESS_TOKEN || ((env?.GOOGLE_REFRESH_TOKEN || gcalRow?.refresh_token) && env?.GOOGLE_CLIENT_SECRET)),
+        account_email: PRIMARY_CALENDAR_EMAIL,
+        scope: gcalRow?.scope || CALENDAR_SCOPE,
+        has_refresh_token: Boolean(env?.GOOGLE_REFRESH_TOKEN || gcalRow?.refresh_token),
+        has_client_secret: Boolean(env?.GOOGLE_CLIENT_SECRET),
+        updated_at: gcalRow?.updated_at || "",
+      };
       out.posts = pRows.map((p) => pubPost(p, userMap));
       out.pending_posts_count = out.posts.filter((p) => p.status === "pending").length;
       out.notify_emails = NOTIFY_EMAILS;
@@ -1008,27 +1679,31 @@ async function handleApi(apiPath, method, request, env, ctx) {
     if (pkg.is_trial && (await trialAlreadyUsed(db, me.id, packageId))) {
       throw new ApiError(400, "You've already used this free trial.");
     }
+    const priceUsd = Number(pkg.price_usd ?? 0);
+    const feeLabel = priceUsd === 0 ? "$0 USD (Free Trial)" : `$${priceUsd} USD`;
     const txId = await addPackageRequest(db, me, packageId, "Pending Admin Payment");
     const emailRes = await sendEmails(
       env,
-      `[Speako Package Booking] ${me.name} – ${pkg.title} (฿${pkg.price.toLocaleString("en-US")} THB)`,
+      `[Speako Package Booking] ${me.name} – ${pkg.title} (${feeLabel})`,
       {
         "Student Name": me.name,
         "Student Email": me.email,
         "Student Phone": me.phone || "Not provided",
         "Package Requested": pkg.title,
         Course: COURSE_TITLES[pkg.course],
+        "Session Duration": `${pkg.duration_min || 60} minutes`,
         "Credits to Grant": `+${pkg.lessons} ${pkg.course[0].toUpperCase() + pkg.course.slice(1)} lessons`,
-        "Package Fee": `฿${pkg.price.toLocaleString("en-US")} THB`,
+        "Package Fee": feeLabel,
         "Action Required": "Contact student to continue with fees & payment, then grant credits in Speako Admin Portal.",
         "Requested At": nowStr(),
-      }
+      },
+      [...NOTIFY_EMAILS, me.email]
     );
     await addNotification(
       db,
       "purchase",
       `Package booking request: ${me.name} · ${pkg.title}`,
-      `${me.name} (${me.email}) requested ${pkg.title} (฿${pkg.price.toLocaleString("en-US")} THB · +${pkg.lessons} lessons). Please contact student for fees & payment, then grant credits in Admin.`,
+      `${me.name} (${me.email}) requested ${pkg.title} (${feeLabel} · +${pkg.lessons} lessons). Please contact student for fees & payment, then grant credits in Admin.`,
       me,
       "",
       deliveredLabel(emailRes)
@@ -1113,10 +1788,12 @@ async function handleApi(apiPath, method, request, env, ctx) {
     }
 
     const credits = Number(courseId === "thai" ? student.thai_credits : student.english_credits) || 0;
+    const durationMin = Number(data.duration_min) === 30 || requestedPkg?.duration_min === 30 ? 30 : 60;
     let pendingPayment = false;
     let paymentStatus = "";
     const ts = nowIso();
     const courseLabel = courseId[0].toUpperCase() + courseId.slice(1);
+    const creditUsed = credits > 0 ? 1 : 0;
     if (credits > 0) {
       const decSql =
         courseId === "thai"
@@ -1129,7 +1806,8 @@ async function handleApi(apiPath, method, request, env, ctx) {
       if (role === "admin") {
         paymentStatus = "Complimentary class scheduled by Admin";
       } else if (requestedPkg) {
-        paymentStatus = `Pending Fees & Payment — Requested ${requestedPkg.title} (฿${requestedPkg.price.toLocaleString("en-US")} THB · +${requestedPkg.lessons} lessons). Contact student for payment, then grant credits in Admin.`;
+        const reqUsd = Number(requestedPkg.price_usd ?? 0);
+        paymentStatus = `Pending Fees & Payment — Requested ${requestedPkg.title} ($${reqUsd} USD · +${requestedPkg.lessons} lessons). Contact student for payment, then grant credits in Admin.`;
       } else {
         paymentStatus = "Pending Fees & Payment (0 credits) — Contact student for fees & payment, then grant credits in Admin.";
       }
@@ -1140,8 +1818,9 @@ async function handleApi(apiPath, method, request, env, ctx) {
       .prepare(
         `INSERT INTO bookings (id, student_id, student_name, student_email, teacher_id, teacher_name, course_id,
                                course_title, lesson_number, lesson_title, date_str, time_slot, timezone, status,
-                               meeting_link, student_notes, teacher_feedback, homework_status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, '', 'pending', ?, ?)`
+                               meeting_link, student_notes, teacher_feedback, homework_status,
+                               duration_min, calendar_status, credit_used, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', '', ?, '', 'pending', ?, 'pending', ?, ?, ?)`
       )
       .bind(
         bkId,
@@ -1157,12 +1836,18 @@ async function handleApi(apiPath, method, request, env, ctx) {
         dateStr,
         timeSlot,
         String(data.timezone || student.timezone || "Thailand (GMT+7)"),
-        `https://meet.speako.live/${bkId}`,
         String(data.student_notes || ""),
+        durationMin,
+        creditUsed,
         nowStr(),
         ts
       )
       .run();
+
+    const createdBk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bkId).first();
+    const calRes = await syncGoogleCalendarBooking(env, db, createdBk, student, teacher);
+    const bk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bkId).first();
+    const meetLinkLabel = bk?.meeting_link || "Pending Google Calendar authorization (will be emailed shortly)";
 
     const who = role === "student" ? "booked" : `was scheduled by ${me.name} for`;
     const emailRes = await sendEmails(
@@ -1172,33 +1857,43 @@ async function handleApi(apiPath, method, request, env, ctx) {
         "Student Name": student.name,
         "Student Email": student.email,
         "Student Phone": student.phone || "Not provided",
-        Teacher: teacher.name,
+        Teacher: `${teacher.name} (${PRIMARY_CALENDAR_EMAIL})`,
         Course: COURSE_TITLES[courseId],
         Lesson: `Lesson ${lessonNumber}: ${lessonTitle}`,
+        Duration: `${durationMin} minutes`,
         Date: dateStr,
-        Time: `${timeSlot} (Thailand GMT+7)`,
+        "Time (Bangkok UTC+7)": calRes.times.bangkokTimeLabel,
+        "Student Local Time": calRes.times.studentLocalLabel,
+        "Google Meet Link": meetLinkLabel,
+        "Calendar Sync": bk?.calendar_status || calRes.status || "pending_oauth",
+        ...(bk?.calendar_html_link ? { "Google Calendar Event": bk.calendar_html_link } : {}),
         "Payment & Credits": paymentStatus,
         "Student Notes": data.student_notes || "None",
         "Booked By": me.name,
-      }
+      },
+      [...NOTIFY_EMAILS, student.email]
     );
     await addNotification(
       db,
       "booking",
       `New class: ${student.name} · ${dateStr} ${timeSlot}`,
-      `${student.name} (${student.email}) ${who} Lesson ${lessonNumber}: ${lessonTitle} (${courseLabel}) with ${teacher.name} on ${dateStr} at ${timeSlot}. [${paymentStatus}]`,
+      `${student.name} (${student.email}) ${who} Lesson ${lessonNumber}: ${lessonTitle} (${courseLabel}, ${durationMin}m) with ${teacher.name} on ${dateStr} at ${timeSlot}. Meet: ${bk?.meeting_link || "pending OAuth"} [${paymentStatus}]`,
       student,
       bkId,
       deliveredLabel(emailRes)
     );
 
     const updated = await db.prepare("SELECT * FROM users WHERE id = ?").bind(student.id).first();
-    const bk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bkId).first();
     return {
       booking: bk,
       user: pubUser(updated),
       pending_payment: pendingPayment,
       payment_status: paymentStatus,
+      calendar_sync: {
+        ok: calRes.ok,
+        status: bk?.calendar_status || calRes.status || "pending",
+        error: calRes.error || "",
+      },
       emailed_to: emailRes.deliveries.map((d) => d.to),
       email_sent: emailRes.sent,
       email_payload: emailRes.email_payload,
@@ -1212,8 +1907,8 @@ async function handleApi(apiPath, method, request, env, ctx) {
     const action = data.action;
 
     if (me.role === "student") {
-      if (bk.student_id !== me.id || action !== "cancel") {
-        throw new ApiError(403, "You can only cancel your own upcoming classes.");
+      if (bk.student_id !== me.id || !["cancel", "reschedule"].includes(action)) {
+        throw new ApiError(403, "You can only cancel or reschedule your own upcoming classes.");
       }
     } else if (me.role === "teacher") {
       if (bk.teacher_id !== (me.teacher_id || LEAD_TEACHER_ID)) {
@@ -1222,15 +1917,19 @@ async function handleApi(apiPath, method, request, env, ctx) {
     }
 
     const student = await db.prepare("SELECT * FROM users WHERE id = ?").bind(bk.student_id).first();
+    const teacher = await db.prepare("SELECT * FROM teachers WHERE id = ?").bind(bk.teacher_id).first();
     const ts = nowIso();
     let emailRes = null;
+    let calRes = null;
 
     if (action === "cancel") {
       if (bk.status !== "confirmed") throw new ApiError(400, "Only upcoming classes can be cancelled.");
       await db.prepare("UPDATE bookings SET status = 'cancelled', updated_at = ? WHERE id = ?").bind(ts, bk.id).run();
       if (student) {
         const curCredits = Number(bk.course_id === "thai" ? student.thai_credits : student.english_credits) || 0;
-        if (curCredits > 0) {
+        const shouldRefund =
+          Number(bk.credit_used) === 1 || ((bk.credit_used === -1 || bk.credit_used == null) && curCredits > 0);
+        if (shouldRefund) {
           const refSql =
             bk.course_id === "thai"
               ? "UPDATE users SET thai_credits = thai_credits + 1, updated_at = ? WHERE id = ?"
@@ -1238,21 +1937,23 @@ async function handleApi(apiPath, method, request, env, ctx) {
           await db.prepare(refSql).bind(ts, bk.student_id).run();
         }
       }
+      calRes = await deleteGoogleCalendarBooking(env, db, bk, me);
       const by = me.role === "student" ? "the student" : me.name;
-      if (me.role === "student") {
-        emailRes = await sendEmails(
-          env,
-          `[Speako Cancellation] ${bk.student_name} – ${bk.lesson_title} (${bk.date_str} ${bk.time_slot})`,
-          {
-            "Student Name": bk.student_name,
-            "Student Email": bk.student_email,
-            Lesson: bk.lesson_title,
-            Date: bk.date_str,
-            Time: bk.time_slot,
-            Note: "Cancelled by student.",
-          }
-        );
-      }
+      const recipients = [...NOTIFY_EMAILS, ...(bk.student_email ? [bk.student_email] : [])];
+      emailRes = await sendEmails(
+        env,
+        `[Speako Cancellation] ${bk.student_name} – ${bk.lesson_title} (${bk.date_str} ${bk.time_slot})`,
+        {
+          "Student Name": bk.student_name,
+          "Student Email": bk.student_email,
+          Lesson: bk.lesson_title,
+          Date: bk.date_str,
+          Time: `${bk.time_slot} (Bangkok UTC+7)`,
+          "Calendar Event": calRes.ok ? "Removed from Google Calendar" : calRes.skipped ? "No Calendar event attached" : `Delete note: ${calRes.error || "pending"}`,
+          Note: `Cancelled by ${by}.`,
+        },
+        recipients
+      );
       await addNotification(
         db,
         "cancel",
@@ -1261,6 +1962,65 @@ async function handleApi(apiPath, method, request, env, ctx) {
         student,
         bk.id,
         emailRes ? deliveredLabel(emailRes) : null
+      );
+    } else if (action === "reschedule") {
+      if (bk.status !== "confirmed") throw new ApiError(400, "Only upcoming classes can be rescheduled.");
+      const newDate = String(data.date_str || "").trim();
+      const newTime = String(data.time_slot || "").trim();
+      const newTimezone = String(data.timezone || bk.timezone || student?.timezone || "Thailand (GMT+7)");
+      const slotInfo = parseSlotInfo(newDate, newTime);
+      if (!slotInfo) throw new ApiError(400, "Please choose a valid date and time.");
+      if (me.role === "student") {
+        if (slotInfo.key <= bangkokNowKey()) {
+          throw new ApiError(400, "Please choose a time in the future.");
+        }
+        const avail = JSON.parse(teacher?.availability_json || "{}")[slotInfo.weekday] || [];
+        if (!avail.includes(newTime)) {
+          throw new ApiError(400, "Your teacher isn't available at that time. Please pick another slot.");
+        }
+      }
+      const overlap = await db
+        .prepare(
+          "SELECT 1 AS found FROM bookings WHERE teacher_id = ? AND date_str = ? AND time_slot = ? AND status != 'cancelled' AND id != ? LIMIT 1"
+        )
+        .bind(bk.teacher_id, newDate, newTime, bk.id)
+        .first();
+      if (overlap) throw new ApiError(409, "That time slot is already booked. Please choose another time.");
+
+      await db
+        .prepare("UPDATE bookings SET date_str = ?, time_slot = ?, timezone = ?, updated_at = ? WHERE id = ?")
+        .bind(newDate, newTime, newTimezone, ts, bk.id)
+        .run();
+      const movedBk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bk.id).first();
+      calRes = movedBk.calendar_event_id
+        ? await updateGoogleCalendarBooking(env, db, movedBk, student, teacher)
+        : await syncGoogleCalendarBooking(env, db, movedBk, student, teacher || { name: bk.teacher_name });
+      const latestBk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bk.id).first();
+      const recipients = [...NOTIFY_EMAILS, ...(bk.student_email ? [bk.student_email] : [])];
+      emailRes = await sendEmails(
+        env,
+        `[Speako Rescheduled] ${bk.student_name} – ${bk.lesson_title} (${newDate} ${newTime})`,
+        {
+          "Student Name": bk.student_name,
+          "Student Email": bk.student_email,
+          Course: bk.course_title,
+          Lesson: `Lesson ${bk.lesson_number}: ${bk.lesson_title}`,
+          "Previous Time": `${bk.date_str} ${bk.time_slot} (Bangkok UTC+7)`,
+          "New Time (Bangkok UTC+7)": calRes.times?.bangkokTimeLabel || `${newDate} ${newTime}`,
+          "Student Local Time": calRes.times?.studentLocalLabel || `${newDate} ${newTime}`,
+          "Google Meet Link": latestBk?.meeting_link || "Pending Google Calendar authorization",
+          "Updated By": me.name,
+        },
+        recipients
+      );
+      await addNotification(
+        db,
+        "reschedule",
+        `Class rescheduled: ${bk.student_name}`,
+        `${bk.lesson_title} moved from ${bk.date_str} ${bk.time_slot} to ${newDate} at ${newTime} by ${me.name}.`,
+        student,
+        bk.id,
+        deliveredLabel(emailRes)
       );
     } else if (action === "complete") {
       if (bk.status !== "confirmed") throw new ApiError(400, "Only upcoming classes can be marked complete.");
@@ -1305,7 +2065,10 @@ async function handleApi(apiPath, method, request, env, ctx) {
           ? "UPDATE users SET thai_credits = MAX(0, thai_credits - 1), updated_at = ? WHERE id = ?"
           : "UPDATE users SET english_credits = MAX(0, english_credits - 1), updated_at = ? WHERE id = ?";
       if (wasActive && !nowActive) {
-        await db.prepare(incOld).bind(ts, bk.student_id).run();
+        const curOld = Number(bk.course_id === "thai" ? student?.thai_credits : student?.english_credits) || 0;
+        if (Number(bk.credit_used) === 1 || ((bk.credit_used === -1 || bk.credit_used == null) && curOld > 0)) {
+          await db.prepare(incOld).bind(ts, bk.student_id).run();
+        }
       } else if (!wasActive && nowActive) {
         await db.prepare(decNew).bind(ts, bk.student_id).run();
       } else if (wasActive && nowActive && newCourse !== bk.course_id) {
@@ -1321,14 +2084,44 @@ async function handleApi(apiPath, method, request, env, ctx) {
         .bind(newDate, newTime, newCourse, COURSE_TITLES[newCourse], newLesson, newTitle, newStatus, newFeedback, ts, bk.id)
         .run();
 
+      const editedBk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bk.id).first();
+      const scheduleChanged =
+        newDate !== bk.date_str ||
+        newTime !== bk.time_slot ||
+        newCourse !== bk.course_id ||
+        newTitle !== bk.lesson_title ||
+        newLesson !== bk.lesson_number;
+      if (wasActive && !nowActive) {
+        calRes = await deleteGoogleCalendarBooking(env, db, editedBk || bk, me);
+      } else if (nowActive && scheduleChanged && editedBk?.calendar_event_id) {
+        calRes = await updateGoogleCalendarBooking(env, db, editedBk, student, teacher);
+      }
+
       if (newDate !== bk.date_str || newTime !== bk.time_slot) {
+        const recipients = [...NOTIFY_EMAILS, ...(bk.student_email ? [bk.student_email] : [])];
+        emailRes = await sendEmails(
+          env,
+          `[Speako Rescheduled] ${bk.student_name} – ${newTitle} (${newDate} ${newTime})`,
+          {
+            "Student Name": bk.student_name,
+            "Student Email": bk.student_email,
+            Lesson: `Lesson ${newLesson}: ${newTitle}`,
+            "New Date": newDate,
+            "New Time (Bangkok UTC+7)": calRes?.times?.bangkokTimeLabel || newTime,
+            "Student Local Time": calRes?.times?.studentLocalLabel || newTime,
+            "Google Meet Link": editedBk?.meeting_link || "Pending Google Calendar authorization",
+            "Updated By": me.name,
+          },
+          recipients
+        );
         await addNotification(
           db,
           "reschedule",
           `Class rescheduled: ${bk.student_name}`,
           `${newTitle} moved to ${newDate} at ${newTime} by ${me.name}.`,
           student,
-          bk.id
+          bk.id,
+          deliveredLabel(emailRes)
         );
       }
     } else {
@@ -1338,6 +2131,7 @@ async function handleApi(apiPath, method, request, env, ctx) {
     const updated = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bk.id).first();
     return {
       booking: updated,
+      calendar_sync: calRes || null,
       email_sent: emailRes ? emailRes.sent : false,
       email_payload: emailRes ? emailRes.email_payload : null,
     };
@@ -1411,11 +2205,14 @@ async function handleApi(apiPath, method, request, env, ctx) {
         .prepare("UPDATE transactions SET status = 'paid', payment_method = 'Approved by Admin', updated_at = ? WHERE id = ?")
         .bind(ts, tx.id)
         .run();
-      const addSql =
-        tx.course_type === "thai"
-          ? "UPDATE users SET thai_credits = thai_credits + ?, updated_at = ? WHERE id = ?"
-          : "UPDATE users SET english_credits = english_credits + ?, updated_at = ? WHERE id = ?";
-      await db.prepare(addSql).bind(Number(tx.lessons_added || 0), ts, tx.student_id).run();
+      const lessonsToAdd = Number(tx.lessons_added || 0);
+      if (lessonsToAdd > 0) {
+        const addSql =
+          tx.course_type === "thai"
+            ? "UPDATE users SET thai_credits = thai_credits + ?, updated_at = ? WHERE id = ?"
+            : "UPDATE users SET english_credits = english_credits + ?, updated_at = ? WHERE id = ?";
+        await db.prepare(addSql).bind(lessonsToAdd, ts, tx.student_id).run();
+      }
       if (PACKAGES[tx.package_id]?.is_trial) {
         await db.prepare("UPDATE users SET trial_used = 1, updated_at = ? WHERE id = ?").bind(ts, tx.student_id).run();
       }
@@ -1447,11 +2244,13 @@ async function handleApi(apiPath, method, request, env, ctx) {
           .prepare("UPDATE transactions SET status = 'paid', payment_method = 'Approved by Admin', updated_at = ? WHERE id = ?")
           .bind(ts, pendingTx.id)
           .run();
-        const addSql =
-          pkg.course === "thai"
-            ? "UPDATE users SET thai_credits = thai_credits + ?, updated_at = ? WHERE id = ?"
-            : "UPDATE users SET english_credits = english_credits + ?, updated_at = ? WHERE id = ?";
-        await db.prepare(addSql).bind(pkg.lessons, ts, uid).run();
+        if (Number(pkg.lessons || 0) > 0) {
+          const addSql =
+            pkg.course === "thai"
+              ? "UPDATE users SET thai_credits = thai_credits + ?, updated_at = ? WHERE id = ?"
+              : "UPDATE users SET english_credits = english_credits + ?, updated_at = ? WHERE id = ?";
+          await db.prepare(addSql).bind(pkg.lessons, ts, uid).run();
+        }
         if (pkg.is_trial) {
           await db.prepare("UPDATE users SET trial_used = 1, updated_at = ? WHERE id = ?").bind(ts, uid).run();
         }
@@ -1472,6 +2271,16 @@ async function handleApi(apiPath, method, request, env, ctx) {
         .bind(role, teacherId, nextPerm, ts, uid)
         .run();
       await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(uid).run();
+      await addAuditLog(db, {
+        action: "user_role_changed",
+        actorId: me.id,
+        actorEmail: me.email,
+        targetId: u.id,
+        targetEmail: u.email,
+        previousValue: u.role,
+        newValue: role,
+        metadata: { source: "admin_portal_ui", teacher_id: teacherId },
+      });
     } else if (action === "set_post_permission") {
       const perm = String(data.post_permission || "").trim();
       if (!new Set(["ai_auto", "approval", "disabled"]).has(perm)) {
@@ -1899,6 +2708,7 @@ export default {
       }
       try {
         const result = await handleApi(apiPath, request.method, request, env, ctx);
+        if (result instanceof Response) return result;
         return jsonResponse(result, 200);
       } catch (err) {
         if (err instanceof ApiError) {

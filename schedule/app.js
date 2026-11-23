@@ -75,6 +75,7 @@ const STATE = {
   // Booking wizard state (Student)
   bookTeacherId: "teacher-piya",
   bookCourseId: "thai",
+  bookDurationMin: 60,
   bookLessonNum: 1,
   bookDateOffset: 0,
   bookSelectedDate: "",
@@ -85,6 +86,7 @@ const STATE = {
   // Curriculum & Pricing filter
   curriculumCourse: "thai",
   pricingCourse: "thai",
+  pricingDuration: "60",
 
   // Admin filters
   adminRoleFilter: "all",
@@ -93,12 +95,41 @@ const STATE = {
   adminJournalFilter: "pending",
   posts: [],
   pending_posts_count: 0,
+  audit_logs: [],
+  gcal_status: null,
   stagedAvatarUrl: undefined,
 
   // Student Portal UI states (in-memory only, no localStorage)
   prepChecklist: { 0: false, 1: false, 2: false },
   confirmCancelBookingId: "",
 };
+
+function formatTxAmount(tx) {
+  if (tx && tx.amount_usd != null && (Number(tx.amount_usd) > 0 || tx.currency === "USD")) {
+    return `$${Number(tx.amount_usd).toLocaleString("en-US", { maximumFractionDigits: 2 })} USD`;
+  }
+  if (tx && Number(tx.amount_thb || 0) > 0) {
+    return `฿${Number(tx.amount_thb).toLocaleString("en-US")} THB`;
+  }
+  return "$0 USD";
+}
+
+function renderMeetBadge(b, large = false) {
+  const link = b?.meeting_link || "";
+  if (link && link.includes("meet.google.com")) {
+    return `
+      <a href="${esc(link)}" target="_blank" rel="noopener" class="btn btn-primary ${large ? "" : "btn-sm"}">Join Google Meet ↗</a>
+      <span class="pill-tag" style="font-size:11px;">📅 Google Calendar Synced</span>
+    `;
+  }
+  if (link) {
+    return `<a href="${esc(link)}" target="_blank" rel="noopener" class="btn btn-primary ${large ? "" : "btn-sm"}">Join Class ↗</a>`;
+  }
+  if (b?.calendar_status === "failed") {
+    return `<span class="pill-tag red" style="font-size:11.5px;">⚠ Calendar sync retry queued</span>`;
+  }
+  return `<span class="pill-tag amber" style="font-size:11.5px;">⏳ Google Meet link pending Calendar sync</span>`;
+}
 
 const PREP_CHECKLIST_ITEMS = [
   "Test your mic and camera",
@@ -432,6 +463,8 @@ async function refreshState() {
   STATE.students = data.students || [];
   STATE.posts = data.posts || [];
   STATE.pending_posts_count = Number(data.pending_posts_count || 0);
+  STATE.audit_logs = data.audit_logs || [];
+  STATE.gcal_status = data.gcal_status || null;
   STATE.my_teacher = data.my_teacher || STATE.teachers[0] || null;
   if (data.notify_emails) STATE.notify_emails = data.notify_emails;
   if (data.main_admin_id) STATE.main_admin_id = data.main_admin_id;
@@ -814,12 +847,17 @@ function renderStudentSchedule(main) {
           </div>
 
           <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center;">
-            <a href="${esc(nextClass.meeting_link)}" target="_blank" rel="noopener" class="btn ${isUrgentOrLive ? "btn-primary btn-join-active" : "btn-white"}">Join ↗</a>
+            ${
+              nextClass.meeting_link
+                ? `<a href="${esc(nextClass.meeting_link)}" target="_blank" rel="noopener" class="btn ${isUrgentOrLive ? "btn-primary btn-join-active" : "btn-white"}">Join Google Meet ↗</a>`
+                : `<span class="pill-tag dark" style="border:1px solid rgba(255,255,255,0.28);">⏳ Meet link pending Calendar sync</span>`
+            }
             ${
               nextLessonObj?.slideDeckUrl
                 ? `<button class="btn btn-outline" onclick="openSlideDeck('${esc(nextLessonObj.slideDeckUrl)}','Lesson ${nextClass.lesson_number}: ${esc(nextClass.lesson_title)}')">Slides ↗</button>`
                 : ""
             }
+            <button class="btn btn-outline" onclick="openStudentRescheduleModal('${esc(nextClass.id)}')">Reschedule</button>
             <button class="btn btn-outline" onclick="openStudentLessonDetail('${esc(nextClass.course_id)}', ${nextClass.lesson_number})">Details</button>
           </div>
         </div>
@@ -940,12 +978,13 @@ function renderStudentSchedule(main) {
                 `
                     : `
                   <div class="upcoming-actions">
-                    <a href="${esc(b.meeting_link)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Join</a>
+                    ${renderMeetBadge(b)}
                     ${
                       bkLesson?.slideDeckUrl
                         ? `<button class="btn btn-outline btn-sm" onclick="openSlideDeck('${esc(bkLesson.slideDeckUrl)}','Lesson ${b.lesson_number}: ${esc(b.lesson_title)}')">Slides</button>`
                         : ""
                     }
+                    <button class="btn btn-outline btn-sm" onclick="openStudentRescheduleModal('${esc(b.id)}')">Reschedule</button>
                     <button class="btn btn-outline btn-sm" onclick="openStudentLessonDetail('${esc(b.course_id)}', ${b.lesson_number})">Details</button>
                     <button type="button" class="link-cancel" onclick="STATE.confirmCancelBookingId='${esc(b.id)}';renderCurrentPortal(false)">Cancel</button>
                   </div>
@@ -1109,7 +1148,7 @@ function selectBookingTimeSlot(slot) {
     btn.classList.toggle("selected", btn.dataset.slot === slot);
   });
   const sumEl = document.getElementById("summary-selected-time");
-  if (sumEl) sumEl.textContent = `${slot} (1 hr · GMT+7)`;
+  if (sumEl) sumEl.textContent = `${slot} (${STATE.bookDurationMin || 60} min · GMT+7)`;
 }
 
 async function studentCancelBooking(bookingId) {
@@ -1119,8 +1158,84 @@ async function studentCancelBooking(bookingId) {
     dispatchEmailFallback(res);
     await refreshState();
     renderCurrentPortal(false);
-    showToast("Class cancelled — 1 lesson credit refunded to your account.");
-    setMascotMood("relaxed", "ไม่เป็นไรครับ (mâi bpen rai)", "1 credit refunded — rebook anytime!");
+    showToast("Class cancelled — Calendar event updated & credit refunded if applied.");
+    setMascotMood("relaxed", "ไม่เป็นไรครับ (mâi bpen rai)", "Class updated — rebook anytime!");
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function openStudentRescheduleModal(bookingId) {
+  const bk = STATE.bookings.find((b) => b.id === bookingId);
+  if (!bk) return;
+  const teacher = STATE.teachers.find((t) => t.id === bk.teacher_id) || STATE.teachers[0] || { availability: {} };
+  const days = getUpcomingDays(14, 0);
+  const availDays = days.map((d) => {
+    const rawSlots = (teacher?.availability || {})[d.dow] || [];
+    const open = rawSlots.filter(
+      (slot) => !STATE.busy.some((x) => x.teacher_id === bk.teacher_id && x.date_str === d.dateStr && x.time_slot === slot && x.id !== bk.id)
+    );
+    return { ...d, open };
+  });
+  const firstDay = availDays.find((d) => d.dateStr === bk.date_str && d.open.length) || availDays.find((d) => d.open.length) || availDays[0];
+  window._reschedAvail = availDays;
+  openModal(`
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span class="pill-tag">📅 Reschedule 1-on-1 Class</span>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕ Close</button>
+      </div>
+      <h2 style="font-size:22px;">Move Lesson ${bk.lesson_number}: ${esc(bk.lesson_title)}</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-top:4px;margin-bottom:16px;">
+        Current slot: <strong>${esc(bk.date_str)} at ${esc(bk.time_slot)} (GMT+7)</strong>. Google Calendar &amp; your Meet link update automatically.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px;">New Date</label>
+          <select id="resched-date" class="input-clean" onchange="syncRescheduleTimeSelect('${esc(bk.id)}')">
+            ${availDays
+              .filter((d) => d.open.length > 0)
+              .map((d) => `<option value="${esc(d.dateStr)}" ${d.dateStr === firstDay.dateStr ? "selected" : ""}>${esc(d.fullLabel)} (${d.open.length} open)</option>`)
+              .join("")}
+          </select>
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px;">New Time Slot (Bangkok UTC+7)</label>
+          <select id="resched-time" class="input-clean">
+            ${(firstDay?.open || []).map((s) => `<option value="${esc(s)}">${esc(s)} (${bk.duration_min || 60} min · GMT+7)</option>`).join("")}
+          </select>
+        </div>
+        <button class="btn btn-primary btn-lg" onclick="submitStudentReschedule('${esc(bk.id)}')">Save New Date &amp; Time</button>
+      </div>
+    </div>
+  `);
+}
+
+function syncRescheduleTimeSelect() {
+  const dVal = document.getElementById("resched-date")?.value;
+  const tEl = document.getElementById("resched-time");
+  if (!tEl || !window._reschedAvail) return;
+  const found = window._reschedAvail.find((d) => d.dateStr === dVal);
+  tEl.innerHTML = (found?.open || []).map((s) => `<option value="${esc(s)}">${esc(s)} (GMT+7)</option>`).join("");
+}
+
+async function submitStudentReschedule(bookingId) {
+  const date_str = document.getElementById("resched-date")?.value;
+  const time_slot = document.getElementById("resched-time")?.value;
+  if (!date_str || !time_slot) return showToast("Please pick a date and open time slot.");
+  try {
+    const res = await api("/api/booking/update", {
+      booking_id: bookingId,
+      action: "reschedule",
+      date_str,
+      time_slot,
+      timezone: STATE.user?.timezone || "Thailand (GMT+7)",
+    });
+    dispatchEmailFallback(res);
+    closeModal();
+    await refreshState();
+    renderCurrentPortal(false);
+    showToast(`Rescheduled to ${date_str} at ${time_slot}!`);
   } catch (err) {
     showToast(err.message);
   }
@@ -1157,7 +1272,10 @@ function renderStudentBooking(main) {
 
   const creditsForCourse =
     STATE.bookCourseId === "thai" ? STATE.user.thai_credits : STATE.user.english_credits;
-  const pkgsForCourse = window.SPEAKO_DATA?.pricing?.[STATE.bookCourseId] || [];
+  const allPkgsForCourse = window.SPEAKO_DATA?.pricing?.[STATE.bookCourseId] || [];
+  const pkgsForCourse = allPkgsForCourse.filter(
+    (p) => String(p.id || "").endsWith("-trial") || Number(p.durationMin || 60) === Number(STATE.bookDurationMin || 60)
+  );
   const selectedLessonObj = lessons.find((l) => l.number === STATE.bookLessonNum) || lessons[0] || {
     number: 1,
     title: "Lesson 1",
@@ -1215,7 +1333,7 @@ function renderStudentBooking(main) {
         <!-- 1. Choose Language Course -->
         <div>
           <label style="font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);display:block;margin-bottom:10px;">
-            1. Choose Course
+            1. Choose Course &amp; Session Length
           </label>
           <div class="choice-pills">
             <button type="button" class="choice-card ${STATE.bookCourseId === "thai" ? "selected" : ""}" onclick="STATE.bookCourseId='thai';STATE.bookSelectedPackageId='';renderCurrentPortal(false)">
@@ -1232,6 +1350,10 @@ function renderStudentBooking(main) {
               </div>
               <span class="pill-tag">${STATE.user.english_credits} credits</span>
             </button>
+          </div>
+          <div class="segmented-nav" style="margin-top:12px;">
+            <button type="button" class="seg-btn ${Number(STATE.bookDurationMin || 60) === 60 ? "active" : ""}" onclick="STATE.bookDurationMin=60;STATE.bookSelectedPackageId='';renderCurrentPortal(false)">60 Minutes (Full Session)</button>
+            <button type="button" class="seg-btn ${Number(STATE.bookDurationMin || 60) === 30 ? "active" : ""}" onclick="STATE.bookDurationMin=30;STATE.bookSelectedPackageId='';renderCurrentPortal(false)">30 Minutes (Focus Session)</button>
           </div>
         </div>
 
@@ -1318,9 +1440,13 @@ function renderStudentBooking(main) {
                   (p) => `
                 <div class="choice-card ${STATE.bookSelectedPackageId === p.id ? "selected" : ""}" style="padding:12px 16px;" onclick="STATE.bookSelectedPackageId='${p.id}';renderCurrentPortal(false)">
                   <div>
-                    <strong>${esc(p.title)}</strong> (${p.lessons} lesson${p.lessons > 1 ? "s" : ""})
+                    <strong>${esc(p.title)}</strong> (${p.lessons} lesson${p.lessons > 1 ? "s" : ""} · ${p.durationMin || 60}m)
+                    ${p.unit ? `<div style="font-size:11.5px;color:#0A7E5E;font-weight:600;">${esc(p.unit)}</div>` : ""}
                   </div>
-                  <strong style="color:var(--navy);">฿${p.price.toLocaleString()}</strong>
+                  <div style="text-align:right;">
+                    ${p.standardPrice && p.standardPrice > p.price ? `<span style="font-size:12px;color:var(--muted);text-decoration:line-through;margin-right:4px;">$${p.standardPrice}</span>` : ""}
+                    <strong style="color:var(--navy);">$${p.price} USD</strong>
+                  </div>
                 </div>
               `
                 )
@@ -1361,7 +1487,11 @@ function renderStudentBooking(main) {
             </div>
             <div style="display:flex;justify-content:space-between;">
               <span style="color:var(--muted);">Time</span>
-              <strong id="summary-selected-time">${esc(STATE.bookSelectedTime)} (1 hr · GMT+7)</strong>
+              <strong id="summary-selected-time">${esc(STATE.bookSelectedTime)} (${STATE.bookDurationMin || 60} min · GMT+7)</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;">
+              <span style="color:var(--muted);">Classroom</span>
+              <strong>Google Meet (Calendar Invite)</strong>
             </div>
             <div style="display:flex;justify-content:space-between;">
               <span style="color:var(--muted);">Your Credits</span>
@@ -1389,30 +1519,47 @@ async function submitStudentBooking() {
       lesson_title: lessonObj?.title || `Lesson ${STATE.bookLessonNum}`,
       date_str: STATE.bookSelectedDate,
       time_slot: STATE.bookSelectedTime,
+      duration_min: STATE.bookDurationMin || 60,
+      timezone: STATE.user?.timezone || "Thailand (GMT+7)",
       package_id: STATE.bookSelectedPackageId || undefined,
       student_notes: STATE.bookNotes,
     });
     dispatchEmailFallback(res);
     await refreshState();
     setMascotMood("excited", "เย้! จองเรียนแล้ว (Yêe!)", "Class booked — see you soon!");
+    const meetUrl = res.booking?.meeting_link || "";
+    const calStatus = res.booking?.calendar_status || res.calendar_sync?.status || "pending";
     openModal(`
       <div style="text-align:center;padding:12px 6px;">
         ${mascotImg("excited", "mascot-modal-hero", "Excited Speako Mascot")}
         <span class="pill-tag">✓ Confirmed &amp; Teacher Notified</span>
         <h2 style="font-size:26px;margin-top:10px;">Your Private Class is Booked!</h2>
         <p style="color:var(--muted);font-size:14.5px;margin-top:6px;">
-          <strong>Lesson ${res.booking.lesson_number}: ${esc(res.booking.lesson_title)}</strong> with <strong>${esc(res.booking.teacher_name)}</strong>
+          <strong>Lesson ${res.booking.lesson_number}: ${esc(res.booking.lesson_title)}</strong> (${res.booking.duration_min || 60} min) with <strong>${esc(res.booking.teacher_name)}</strong>
         </p>
-        <div style="margin:20px 0;padding:16px;border-radius:16px;background:var(--bg);font-size:14px;">
-          <div><strong>Date:</strong> ${esc(res.booking.date_str)} at <strong>${esc(res.booking.time_slot)}</strong></div>
+        <div style="margin:20px 0;padding:16px;border-radius:16px;background:var(--bg);font-size:14px;text-align:left;">
+          <div><strong>Date &amp; Time:</strong> ${esc(res.booking.date_str)} at <strong>${esc(res.booking.time_slot)} (Bangkok GMT+7)</strong></div>
+          <div style="margin-top:8px;">
+            <strong>Google Meet:</strong>
+            ${
+              meetUrl
+                ? `<a href="${esc(meetUrl)}" target="_blank" rel="noopener" style="color:var(--teal);font-weight:700;">${esc(meetUrl)} ↗</a>`
+                : `<span style="color:var(--muted);">Calendar invite pending OAuth confirmation (${esc(calStatus)}). Kendrick was alerted to finalize your Meet link.</span>`
+            }
+          </div>
           <div style="margin-top:8px;font-size:13px;color:var(--ink);">
             ${
               res.pending_payment
-                ? `<strong>Next Step (Fees &amp; Credits):</strong> An email has been sent to <strong>${esc(res.booking.teacher_name)}</strong> to follow up with you regarding fees &amp; payment, and then grant your lesson credits.`
-                : `Your teacher has been notified by email and 1 lesson credit has been applied.`
+                ? `<strong>Next Step (Fees &amp; Credits):</strong> Confirmation &amp; booking details have been emailed to <strong>${esc(res.booking.teacher_name)}</strong> and your inbox.`
+                : `Confirmation emailed to your inbox with Google Calendar invite details, and 1 lesson credit has been applied.`
             }
           </div>
         </div>
+        ${
+          meetUrl
+            ? `<a href="${esc(meetUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-lg" style="width:100%;margin-bottom:10px;">Open Google Meet Room ↗</a>`
+            : ""
+        }
         <button class="btn btn-primary btn-lg" style="width:100%;" onclick="closeModal();switchTab('schedule')">View My Schedule</button>
       </div>
     `);
@@ -1565,18 +1712,27 @@ function openStudentLessonDetail(courseId, lessonNum) {
 // ---------------- STUDENT: CREDITS, PACKAGES & RECEIPTS ----------------
 function renderStudentCredits(main) {
   const u = STATE.user;
-  const pkgs = window.SPEAKO_DATA?.pricing?.[STATE.pricingCourse] || [];
+  const allPkgs = window.SPEAKO_DATA?.pricing?.[STATE.pricingCourse] || [];
+  const dur = Number(STATE.pricingDuration || 60);
+  const pkgs = allPkgs.filter((p) => String(p.id || "").endsWith("-trial") || Number(p.durationMin || 60) === dur);
+  const aiPkgs = (window.SPEAKO_DATA?.pricing?.ai || []).filter((a) => a.id !== "ai-free-trial");
 
   main.innerHTML = `
     <div class="page-hero">
       <div>
-        <span class="pill-tag">Accounting &amp; Packages</span>
+        <span class="pill-tag">Accounting &amp; Global USD Packages</span>
         <h1 style="margin-top:8px;">Credits, Packages &amp; Receipts</h1>
-        <p>Select a lesson package below — Kendrick will receive an email to arrange fees &amp; payment and add the credits to your account.</p>
+        <p>Select a Thai or English package below (all prices in USD · Speako AI included FREE with every 8/16/24-lesson package).</p>
       </div>
-      <div class="segmented-nav">
-        <button class="seg-btn ${STATE.pricingCourse === "thai" ? "active" : ""}" onclick="STATE.pricingCourse='thai';renderCurrentPortal(false)">🇹🇭 Thai Packages</button>
-        <button class="seg-btn ${STATE.pricingCourse === "english" ? "active" : ""}" onclick="STATE.pricingCourse='english';renderCurrentPortal(false)">🇬🇧 English Packages</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <div class="segmented-nav">
+          <button class="seg-btn ${STATE.pricingCourse === "thai" ? "active" : ""}" onclick="STATE.pricingCourse='thai';renderCurrentPortal(false)">🇹🇭 Thai</button>
+          <button class="seg-btn ${STATE.pricingCourse === "english" ? "active" : ""}" onclick="STATE.pricingCourse='english';renderCurrentPortal(false)">🇬🇧 English</button>
+        </div>
+        <div class="segmented-nav">
+          <button class="seg-btn ${dur === 60 ? "active" : ""}" onclick="STATE.pricingDuration='60';renderCurrentPortal(false)">60-Min</button>
+          <button class="seg-btn ${dur === 30 ? "active" : ""}" onclick="STATE.pricingDuration='30';renderCurrentPortal(false)">30-Min</button>
+        </div>
       </div>
     </div>
 
@@ -1598,14 +1754,14 @@ function renderStudentCredits(main) {
       </div>
     </div>
 
-    <!-- Weekly Offer Countdown & No-Commitment Reassurance -->
+    <!-- Entry Value Offer -->
     <div class="schedule-offer-banner anim-up">
       <div style="display:flex;align-items:center;gap:16px;">
         ${mascotImg("proud", "mascot-banner-side", "Proud Speako Mascot")}
         <div>
-          <span class="pill-tag" style="background:rgba(244,124,107,.2);color:#ffb4a8;border:1px solid rgba(244,124,107,.42);">⚡ Weekly Trial Window Closes Sunday</span>
-          <h3 style="color:#fff;font-size:20px;margin-top:8px;">Free Trial Slots &amp; Bonus Notes Held Until Sunday</h3>
-          <p style="font-size:13.5px;color:#c9d6e8;margin-top:4px;">Zero sales pressure after your 1st free class — choose a package only if you love learning with Kendrick.</p>
+          <span class="pill-tag" style="background:rgba(244,124,107,.2);color:#ffb4a8;border:1px solid rgba(244,124,107,.42);">✓ $7 1-on-1 Trial 100% Credited Back</span>
+          <h3 style="color:#fff;font-size:20px;margin-top:8px;">Start with 3 Free AI Lessons ($0) + $7 Live Trial on Google Meet</h3>
+          <p style="font-size:13.5px;color:#c9d6e8;margin-top:4px;">Zero sales pressure — your $7 trial fee credits back in full when you upgrade to any 8, 16, or 24-lesson package.</p>
         </div>
       </div>
       <div class="schedule-offer-grid" role="timer" aria-label="Weekly offer countdown">
@@ -1616,8 +1772,8 @@ function renderStudentCredits(main) {
       </div>
     </div>
 
-    <!-- Official Pricing Cards -->
-    <div class="grid-3 anim-up" style="margin-bottom:40px;">
+    <!-- Official Unified USD Pricing Cards -->
+    <div class="anim-up" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:18px;margin-bottom:24px;">
       ${pkgs
         .map(
           (p) => `
@@ -1625,10 +1781,15 @@ function renderStudentCredits(main) {
           ${p.featuredBadge ? `<div class="start-here-badge">${esc(p.featuredBadge)}</div>` : ""}
           <div>
             <span class="pill-tag ${p.darkCard ? "dark" : ""}">${esc(p.badge)}</span>
-            <h3 style="font-size:22px;margin-top:12px;${p.darkCard ? "color:#fff;" : ""}">${esc(p.title)}</h3>
-            <div style="margin-top:14px;display:flex;align-items:baseline;gap:6px;">
-              <span class="price-amount">${esc(p.currency)}${p.price.toLocaleString()}</span>
-              <span style="font-size:13px;opacity:0.75;">${esc(p.unit || p.currencySuffix || "THB")}</span>
+            <h3 style="font-size:20px;margin-top:12px;${p.darkCard ? "color:#fff;" : ""}">${esc(p.title)}</h3>
+            <div style="margin-top:14px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+              ${
+                p.standardPrice && p.standardPrice > p.price
+                  ? `<span style="font-size:15px;opacity:0.65;text-decoration:line-through;">$${p.standardPrice}</span>`
+                  : ""
+              }
+              <span class="price-amount">${esc(p.currency || "$")}${p.price.toLocaleString()}</span>
+              <span style="font-size:12.5px;opacity:0.8;">${esc(p.unit || "USD")}</span>
             </div>
           </div>
           <ul class="price-features">
@@ -1641,6 +1802,26 @@ function renderStudentCredits(main) {
       `
         )
         .join("")}
+    </div>
+
+    <!-- Speako AI Standalone Strip -->
+    <div class="card anim-up" style="margin-bottom:36px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+      <div>
+        <span class="pill-tag">🤖 Self-Paced Practice</span>
+        <h3 style="font-size:18px;margin-top:6px;">Speako AI App Only — Practice Between Classes</h3>
+        <p style="font-size:13.5px;color:var(--muted);margin-top:2px;">Already included FREE with every Starter, Standard, and Pro live 1-on-1 package.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        ${aiPkgs
+          .map(
+            (a) => `
+          <button class="btn btn-outline btn-sm" onclick="studentPurchasePackage('${esc(a.id)}')">
+            ${esc(a.title)}: $${a.price} ${esc(a.unit)}
+          </button>
+        `
+          )
+          .join("")}
+      </div>
     </div>
 
     <!-- Invoices & Receipts -->
@@ -1670,7 +1851,7 @@ function renderStudentCredits(main) {
                 </div>
               </div>
               <div style="display:flex;align-items:center;gap:12px;">
-                <strong style="font-size:16px;">฿${Number(tx.amount_thb).toLocaleString()}</strong>
+                <strong style="font-size:16px;">${esc(formatTxAmount(tx))}</strong>
                 <button class="btn btn-ghost btn-sm" onclick="window.print()">Print Receipt</button>
               </div>
             </div>
@@ -1699,12 +1880,12 @@ async function studentPurchasePackage(packageId) {
         <span class="pill-tag">Booking Request Emailed to Kendrick</span>
         <h2 style="font-size:25px;margin-top:10px;">${esc(tx.package_title || "Package Requested")}</h2>
         <p style="color:var(--muted);font-size:14.5px;margin-top:8px;">
-          We have sent an email notification to <strong>Kendrick</strong> regarding your booking for
-          <strong>${esc(tx.package_title)}</strong> (<strong>฿${Number(tx.amount_thb || 0).toLocaleString()} THB</strong>).
+          We have sent an email notification regarding your request for
+          <strong>${esc(tx.package_title)}</strong> (<strong>${esc(formatTxAmount(tx))}</strong>).
         </p>
         <div style="margin:18px 0;padding:16px;border-radius:16px;background:var(--bg);font-size:13.5px;color:var(--ink);text-align:left;">
           <div><strong>1. Fees &amp; Payment:</strong> Kendrick will contact you shortly to arrange payment.</div>
-          <div style="margin-top:6px;"><strong>2. Credits Added by Admin:</strong> Once confirmed, Kendrick will add <strong>+${tx.lessons_added || 1} lesson credit${(tx.lessons_added || 1) > 1 ? "s" : ""}</strong> to your account.</div>
+          <div style="margin-top:6px;"><strong>2. Credits Added by Admin:</strong> Once confirmed, <strong>+${tx.lessons_added || 0} lesson credit${Number(tx.lessons_added || 0) === 1 ? "" : "s"}</strong> will be unlocked on your account.</div>
           <div style="margin-top:6px;"><strong>3. Schedule Your Class:</strong> You can also pick your preferred class date &amp; time right now!</div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -2208,6 +2389,10 @@ async function downloadAdminClientBackup() {
 function renderAdminAccounts(main) {
   const activeUsers = STATE.users.filter((u) => !u.is_deleted);
   const trashedUsers = STATE.users.filter((u) => u.is_deleted);
+  const ownerAcct = STATE.users.find((u) => String(u.email || "").toLowerCase() === "lastpiyah@gmail.com");
+  const urlParams = new URLSearchParams(window.location.search);
+  const gcalParam = urlParams.get("gcal");
+  const gcalReason = urlParams.get("reason") || "";
 
   const filtered = activeUsers.filter((u) => {
     if (STATE.adminRoleFilter !== "all" && u.role !== STATE.adminRoleFilter) return false;
@@ -2223,7 +2408,7 @@ function renderAdminAccounts(main) {
       <div>
         <span class="pill-tag">Main Admin</span>
         <h1 style="margin-top:8px;">Accounts</h1>
-        <p>Manage credits, packages, roles, and account recovery.</p>
+        <p>Manage credits, packages, roles, audit logs, and account recovery.</p>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-ghost" onclick="downloadAdminClientBackup()">⬇ Export Backup (.json)</button>
@@ -2231,6 +2416,35 @@ function renderAdminAccounts(main) {
           Trash (${trashedUsers.length})
         </button>
         <button class="btn btn-primary" onclick="openAdminCreateUserModal()">+ Account</button>
+      </div>
+    </div>
+
+    ${
+      gcalParam === "connected"
+        ? `<div class="card anim-up" style="margin-bottom:20px;border:1px solid rgba(10,126,94,0.35);background:#ECFFF8;"><strong>✓ Google Calendar Connected:</strong> OAuth 2.0 refresh token for <code>lastpiyah@gmail.com</code> saved securely on the server.</div>`
+        : gcalParam === "error"
+          ? `<div class="card anim-up" style="margin-bottom:20px;border:1px solid rgba(185,28,28,0.35);background:#FEF2F2;"><strong>⚠ Google Calendar OAuth Error:</strong> ${esc(gcalReason || "Authorization failed.")}</div>`
+          : ""
+    }
+
+    <!-- Owner Admin Role Toggle (Explicit Confirmation Required) -->
+    <div class="card anim-up" style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="pill-tag">🔐 Owner Role Control</span>
+          <span class="role-portal-badge ${esc(ownerAcct?.role || "student")}">${esc(ownerAcct?.role || "not found")}</span>
+        </div>
+        <h3 style="font-size:18px;margin-top:8px;">Owner Account: <code>lastpiyah@gmail.com</code></h3>
+        <p style="font-size:13px;color:var(--muted);margin-top:2px;">
+          Role changes require explicit confirmation and write an entry to the D1 audit trail. CLI script: <code>scripts/toggle_admin_role.py</code> (dry-run by default).
+        </p>
+      </div>
+      <div>
+        ${
+          ownerAcct
+            ? `<button class="btn ${ownerAcct.role === "admin" ? "btn-ghost" : "btn-dark"} btn-sm" onclick="adminToggleOwnerRole('${esc(ownerAcct.id)}','${esc(ownerAcct.role)}')">${ownerAcct.role === "admin" ? "Revert to Student (Confirm)" : "Promote to Admin (Confirm)"}</button>`
+            : `<span class="pill-tag gray">Account not registered yet</span>`
+        }
       </div>
     </div>
 
@@ -2331,7 +2545,58 @@ function renderAdminAccounts(main) {
       `
       }
     </div>
+
+    <!-- Security & Google Calendar Audit Trail -->
+    <div class="anim-up" style="margin-top:32px;">
+      <h3 style="font-size:20px;margin-bottom:14px;">Security &amp; Calendar Audit Trail (${(STATE.audit_logs || []).length})</h3>
+      ${
+        (STATE.audit_logs || []).length === 0
+          ? `<div class="card" style="padding:24px;color:var(--muted);font-size:14px;">No role or Google Calendar audit events recorded yet.</div>`
+          : `
+        <div class="list-group">
+          ${(STATE.audit_logs || [])
+            .slice(0, 30)
+            .map(
+              (log) => `
+            <div class="list-row" style="flex-wrap:wrap;">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="pill-tag">${esc(log.action)}</span>
+                  <strong>${esc(log.target_email || log.target_id || "—")}</strong>
+                  ${log.previous_value || log.new_value ? `<span style="font-size:12.5px;color:var(--muted);">${esc(log.previous_value || "∅")} → <strong>${esc(log.new_value || "∅")}</strong></span>` : ""}
+                </div>
+                <div style="font-size:12.5px;color:var(--muted);margin-top:3px;">
+                  Actor: ${esc(log.actor_email || log.actor_id)} · ${esc(log.created_at)}
+                </div>
+              </div>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      `
+      }
+    </div>
   `;
+}
+
+async function adminToggleOwnerRole(userId, currentRole) {
+  const nextRole = currentRole === "admin" ? "student" : "admin";
+  if (
+    !window.confirm(
+      `Confirm changing lastpiyah@gmail.com role from "${currentRole}" to "${nextRole}"? This updates live production access and logs to the D1 audit trail.`
+    )
+  ) {
+    return;
+  }
+  try {
+    await api("/api/admin/user/update", { user_id: userId, action: "set_role", role: nextRole });
+    await refreshState();
+    renderCurrentPortal(false);
+    showToast(`lastpiyah@gmail.com updated to ${nextRole} and logged to audit trail.`);
+  } catch (err) {
+    showToast(err.message);
+  }
 }
 
 async function adminQuickCredit(userId, thai_credits, english_credits) {
@@ -2384,12 +2649,22 @@ function openAdminManageAccountModal(userId) {
         <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Grant Package (+ Credits &amp; Receipt)</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <select id="adm-pkg-select" class="input-clean" style="flex:1;">
-            <option value="thai-trial">Free Thai Trial (+1 TH)</option>
-            <option value="thai-8">8 Thai Lessons (+8 TH · ฿4,490)</option>
-            <option value="thai-16">16 Thai Lessons (+16 TH · ฿8,880)</option>
-            <option value="english-trial">Free English Trial (+1 EN)</option>
-            <option value="english-8">8 English Lessons (+8 EN · ฿3,690)</option>
-            <option value="english-16">16 English Lessons (+16 EN · ฿7,380)</option>
+            <option value="thai-trial">Thai Trial 30m (+1 TH · $7 USD · Credited Back)</option>
+            <option value="thai-starter-60">Starter Thai 60m (+8 TH · $149 USD)</option>
+            <option value="thai-standard-60">Standard Thai 60m (+16 TH · $279 USD)</option>
+            <option value="thai-pro-60">Pro Thai 60m (+24 TH · $389 USD)</option>
+            <option value="thai-starter-30">Starter Thai 30m (+8 TH · $84 USD)</option>
+            <option value="thai-standard-30">Standard Thai 30m (+16 TH · $155 USD)</option>
+            <option value="thai-pro-30">Pro Thai 30m (+24 TH · $219 USD)</option>
+            <option value="english-trial">English Trial 30m (+1 EN · $7 USD · Credited Back)</option>
+            <option value="english-starter-60">Starter English 60m (+8 EN · $149 USD)</option>
+            <option value="english-standard-60">Standard English 60m (+16 EN · $279 USD)</option>
+            <option value="english-pro-60">Pro English 60m (+24 EN · $389 USD)</option>
+            <option value="english-starter-30">Starter English 30m (+8 EN · $84 USD)</option>
+            <option value="english-standard-30">Standard English 30m (+16 EN · $155 USD)</option>
+            <option value="english-pro-30">Pro English 30m (+24 EN · $219 USD)</option>
+            <option value="ai-monthly">Speako AI Monthly ($7.99 USD/mo)</option>
+            <option value="ai-yearly">Speako AI Yearly ($55 USD/yr)</option>
           </select>
           <button class="btn btn-primary btn-sm" onclick="adminGrantPackage('${esc(u.id)}')">Grant Package</button>
         </div>
@@ -2573,7 +2848,48 @@ async function submitAdminCreateUser(e) {
 
 // ---------------- ADMIN: ALL STUDENT SCHEDULES ----------------
 function renderAdminSchedules(main) {
-  renderTeacherSchedule(main);
+  const gs = STATE.gcal_status || {};
+  const connected = Boolean(gs.connected);
+  const gcalCardHtml = `
+    <div class="card anim-up" style="margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="pill-tag ${connected ? "" : "amber"}">${connected ? "📅 Google Calendar &amp; Meet Connected" : "⏳ Google Calendar OAuth Needed"}</span>
+          <span style="font-size:12px;color:var(--muted);">Scope: <code>calendar.events</code></span>
+        </div>
+        <h3 style="font-size:18px;margin-top:8px;">Google Meet Auto-Generation (${esc(gs.account_email || "lastpiyah@gmail.com")})</h3>
+        <p style="font-size:13px;color:var(--muted);margin-top:2px;">
+          ${
+            connected
+              ? `Bookings automatically create Google Calendar events with live Google Meet links and student invites.`
+              : `Missing ${!gs.has_client_secret ? "<code>GOOGLE_CLIENT_SECRET</code> Worker secret" : "OAuth refresh token"}. Authorize Google Calendar below to enable automatic Meet links.`
+          }
+        </p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-primary btn-sm" onclick="connectAdminGoogleCalendar()">${connected ? "Reconnect Google Calendar" : "Connect Google Calendar"}</button>
+      </div>
+    </div>
+  `;
+  main.innerHTML = `<div id="admin-gcal-banner"></div><div id="admin-sched-host"></div>`;
+  const banner = document.getElementById("admin-gcal-banner");
+  const host = document.getElementById("admin-sched-host");
+  if (banner) banner.innerHTML = gcalCardHtml;
+  if (host) renderTeacherSchedule(host);
+}
+
+async function connectAdminGoogleCalendar() {
+  try {
+    const res = await api("/api/admin/google-calendar/connect", {});
+    if (!res.has_client_secret) {
+      showToast("Set GOOGLE_CLIENT_SECRET Worker secret in Cloudflare before completing Google OAuth.");
+    }
+    if (res.auth_url) {
+      window.location.href = res.auth_url;
+    }
+  } catch (err) {
+    showToast(err.message);
+  }
 }
 
 // ---------------- ADMIN: TEACHERS MANAGEMENT ----------------
@@ -2702,9 +3018,15 @@ async function adminRemoveTeacher(teacherId) {
 
 // ---------------- ADMIN: INVOICES & REVENUE ----------------
 function renderAdminInvoices(main) {
-  const paidRevenue = STATE.transactions
-    .filter((tx) => tx.status !== "pending_payment")
-    .reduce((sum, tx) => sum + Number(tx.amount_thb || 0), 0);
+  const paidTxs = STATE.transactions.filter((tx) => tx.status !== "pending_payment");
+  const paidUsd = paidTxs.reduce(
+    (sum, tx) => sum + (tx.amount_usd != null && (Number(tx.amount_usd) > 0 || tx.currency === "USD") ? Number(tx.amount_usd || 0) : 0),
+    0
+  );
+  const legacyThb = paidTxs.reduce(
+    (sum, tx) => sum + (!(tx.amount_usd != null && (Number(tx.amount_usd) > 0 || tx.currency === "USD")) ? Number(tx.amount_thb || 0) : 0),
+    0
+  );
   const pendingCount = STATE.transactions.filter((tx) => tx.status === "pending_payment").length;
   main.innerHTML = `
     <div class="page-hero">
@@ -2712,7 +3034,7 @@ function renderAdminInvoices(main) {
         <span class="pill-tag">Accounting Ledger</span>
         <h1 style="margin-top:8px;">Revenue &amp; Student Package Requests</h1>
         <p>
-          Confirmed revenue: <strong>฿${paidRevenue.toLocaleString()} THB</strong> ·
+          Confirmed revenue: <strong>$${paidUsd.toLocaleString("en-US", { maximumFractionDigits: 2 })} USD</strong>${legacyThb > 0 ? ` + <strong>฿${legacyThb.toLocaleString("en-US")} THB (legacy)</strong>` : ""} ·
           Pending payment requests: <strong>${pendingCount}</strong>
         </p>
       </div>
@@ -2742,7 +3064,7 @@ function renderAdminInvoices(main) {
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;">
-              <strong style="font-size:16px;">฿${Number(tx.amount_thb).toLocaleString()}</strong>
+              <strong style="font-size:16px;">${esc(formatTxAmount(tx))}</strong>
               ${
                 tx.status === "pending_payment"
                   ? `<button class="btn btn-primary btn-sm" onclick="adminApproveTransaction('${esc(tx.id)}')">Approve &amp; Grant +${tx.lessons_added} Credits</button>`

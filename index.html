@@ -10,9 +10,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261123a">
+<link rel="stylesheet" href="css/style.css?v=20261123b">
 </head>
 <body>
+<a class="skip-link" href="#top">Skip to main content</a>
 
 <!-- ============ FLOATING LIQUID GLASS HEADER ============ -->
 <header class="nav-wrap" id="header">
@@ -22,7 +23,7 @@
       <span class="brand-text">Speako <em class="brand-rotator" data-words="Languages,Thai,Thailand,Language,English,World">Languages</em></span>
     </a>
     <ul class="nav-links" id="navLinks">
-      <li><a href="#about">About</a></li>
+      <li><a href="#about">Teachers</a></li>
       <li><a href="courses.html" data-spy="#courses">Courses</a></li>
       <li><a href="#pricing">Pricing</a></li>
       <li><a href="#faq">FAQ</a></li>
@@ -30,12 +31,12 @@
       <li><a href="/post/">Journal</a></li>
       <li class="nav-cta-mobile">
         <a class="btn btn-ghost" href="/schedule/?mode=signin" data-portal-link>Sign In</a>
-        <a class="btn btn-primary" href="/schedule/?mode=signup">Book Free Trial <i class="arr"></i></a>
+        <a class="btn btn-primary" href="/schedule/?mode=signup&amp;tab=book">Book your first class <i class="arr"></i></a>
       </li>
     </ul>
     <div class="nav-actions">
       <a class="btn btn-ghost btn-sm" href="/schedule/?mode=signin" data-portal-link>Sign In</a>
-      <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup">Book Free Trial <i class="arr"></i></a>
+      <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup&amp;tab=book">Book your first class <i class="arr"></i></a>
     </div>
     <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
     <span class="nav-progress" id="navProgress" aria-hidden="true"></span>
@@ -64,11 +65,11 @@
   </div>
   <div class="container hero-inner">
     <div class="pill-badge reveal" data-tooltip="Live tutor timezone: Bangkok (UTC+7)">
-      <span class="dot"></span> Available &middot; <span id="bkkClock" class="bkk-live">BKK</span> &middot; Live 1-on-1
+      <span class="dot"></span> Live 1-on-1 Thai &amp; English &middot; <span id="bkkClock" class="bkk-live">BKK</span>
     </div>
     <h1 class="split-title" data-blur-split>
-      <span class="line"><span>Speak with confidence,</span></span>
-      <span class="line accent"><span><span class="hero-accent-wrap">one lesson at a time.<svg class="hero-underline" viewBox="0 0 320 20" preserveAspectRatio="none" aria-hidden="true">
+      <span class="line"><span>Speak Thai &amp; English with confidence,</span></span>
+      <span class="line accent"><span><span class="hero-accent-wrap">one live lesson at a time.<svg class="hero-underline" viewBox="0 0 320 20" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="heroArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#0b2a5b" stop-opacity="0.78"/>
@@ -87,10 +88,10 @@
         <path class="hu-shimmer" d="M 3 11 C 88 4.2, 232 4.2, 317 10"/>
       </svg></span></span></span>
     </h1>
-    <p class="lead reveal" style="--d:.2s">Private Thai and English coaching around your pace. Start with 1 free class — zero obligation afterward.</p>
+    <p class="lead reveal" style="--d:.2s">Private 1-on-1 coaching built around real daily speaking. Book 30 or 60-minute live sessions with automatic Google Calendar &amp; Google Meet invites — plus Speako AI included free.</p>
     <div class="hero-slot-row reveal" style="--d:.26s">
       <span style="font-size:13.5px;color:var(--muted);font-weight:600">Practice real life:</span>
-      <a class="hero-slot" id="heroSlot" href="/schedule/?mode=signup" aria-live="polite" data-tooltip="Click to book your free 1-on-1 trial session">
+      <a class="hero-slot" id="heroSlot" href="/schedule/?mode=signup&amp;tab=book" aria-live="polite" data-tooltip="Click to book your first live 1-on-1 class">
         <span class="hero-slot-item active">🇹🇭 Speak Thai naturally</span>
         <span class="hero-slot-item">🍜 Order food with tones</span>
         <span class="hero-slot-item">🇬🇧 Fluent daily English</span>
@@ -98,17 +99,27 @@
       </a>
     </div>
     <div class="hero-actions reveal" style="--d:.32s">
-      <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup">Claim Free Trial <i class="arr"></i></a>
-      <a class="btn btn-ghost" data-magnetic href="/schedule/">Open Schedule Portal <i class="arr"></i></a>
+      <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup&amp;tab=book">Book your first class <i class="arr"></i></a>
+      <a class="btn btn-ghost" data-magnetic href="#pricing">Explore pricing &amp; packages</a>
     </div>
-    <div class="hero-offer-strip reveal" style="--d:.38s" aria-live="polite">
-      <span>⚡ Weekly trial batch closes Sunday</span>
-      <span class="hero-offer-digits js-weekly-countdown">--d --h --m --s</span>
-    </div>
-    <div class="zero-commit-pill reveal" style="--d:.42s">✓ Zero commitment after 1st free class · 30 or 60 min · No card needed</div>
-    <p class="hero-signin-note reveal" style="--d:.46s">
+    <div class="zero-commit-pill reveal" style="--d:.38s">✓ 3 Free AI Speaking Lessons ($0) · First 30-Min Live Trial $7 (100% credited back on enrollment)</div>
+    <p class="hero-signin-note reveal" style="--d:.44s">
       Already have an account? <a class="hero-signin-link link-underline" href="/schedule/?mode=signin" data-portal-link>Sign in</a>
     </p>
+    <div class="hero-bento-strip reveal" style="--d:.48s">
+      <div class="hero-bento-card">
+        <strong>🎥 Live 1-on-1 on Google Meet</strong>
+        <p>Automatic Google Calendar invites &amp; Meet links sent in your local timezone.</p>
+      </div>
+      <div class="hero-bento-card">
+        <strong>⏱️ 30 or 60-Minute Sessions</strong>
+        <p>Full-duration guarantee with vocabulary-first or conversation tracks.</p>
+      </div>
+      <div class="hero-bento-card">
+        <strong>🤖 Speako AI Included Free</strong>
+        <p>Interactive speaking roleplays &amp; neural audio bundled with every package.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -207,16 +218,16 @@
       </div>
     </div>
     <div class="about-copy reveal-right">
-      <span class="tag reveal">Meet Your Tutor</span>
+      <span class="tag reveal">Meet Your Instructor</span>
       <h2 class="reveal">Like learning with a friend, <span class="accent">not a textbook.</span></h2>
       <div class="authority-pills reveal">
         <span class="auth-badge-chip" data-tooltip="Born &amp; based in Bangkok — real daily Thai pronunciation">✓ Native Thai Coach</span>
-        <span class="auth-badge-chip" data-tooltip="Structured speaking methodology built for adult beginners">★ TESOL / IELTS Standards</span>
+        <span class="auth-badge-chip" data-tooltip="8-lesson structured speaking curriculum for real daily life">★ Structured 8-Lesson Method</span>
         <span class="auth-badge-chip" data-tooltip="Every tone &amp; grammar point explained clearly in English">🗣️ Clear Bilingual EN + TH</span>
       </div>
-      <p class="sub reveal" style="margin-top:18px;font-size:16px">I help you speak naturally from day one—explained clearly in English, tailored to 30 or 60 minutes, vocab-first or conversation, with zero pressure after your trial.</p>
+      <p class="sub reveal" style="margin-top:18px;font-size:16px">I’m Kendrick, founder of Speako Languages. I help beginners speak Thai and English naturally from day one—explained clearly in English or Thai, tailored to 30 or 60-minute sessions, vocabulary-first or full conversation.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px" class="reveal">
-        <a href="/schedule/?mode=signup" class="btn btn-primary" data-magnetic>Claim Free Trial <i class="arr"></i></a>
+        <a href="/schedule/?mode=signup&amp;tab=book" class="btn btn-primary" data-magnetic>Book your first class <i class="arr"></i></a>
         <button type="button" class="btn btn-ghost btn-sm" id="introPreviewBtn" data-tooltip="Hear a 12-second bilingual coaching sample">▶ Hear Bilingual Style</button>
       </div>
       <div class="nudge-box" id="introPreviewBox" hidden style="margin-top:14px">
@@ -231,11 +242,11 @@
   </div>
 </section>
 
-<!-- ============ HIGH-CONTRAST DARK SECTION: WHY + SOCIAL PROOF + UNITY ============ -->
+<!-- ============ HIGH-CONTRAST DARK SECTION: METHODOLOGY + GUARANTEES + COMMUNITY ============ -->
 <section class="section dark-band" id="why">
   <div class="container">
     <div class="scrub-stage">
-      <span class="tag">03 &middot; Progress &amp; Proof &middot; 4.9★ Rated</span>
+      <span class="tag">03 &middot; Structured Methodology &amp; Real Outcomes</span>
       <p class="scrub-statement" id="scrubStatement">Short daily wins build real Thai and English confidence faster than memorizing textbooks alone.</p>
       <svg class="journey-line" viewBox="0 0 680 48" aria-hidden="true">
         <defs>
@@ -254,33 +265,33 @@
     <div class="features" data-stagger>
       <article class="feature reveal border-draw">
         <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg></div>
-        <h3>Live 1-on-1 only</h3><p>Direct feedback on tones and speaking—never pre-recorded.</p>
+        <h3>Live 1-on-1 on Google Meet</h3><p>Direct feedback on tones and speaking with auto-generated Meet links and calendar invites.</p>
       </article>
       <article class="feature reveal border-draw" style="--d:.06s">
         <div class="ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div>
-        <h3>Private /schedule portal</h3><p>Pick your own slots, track credits, and review slides in seconds.</p>
+        <h3>Private /schedule portal</h3><p>Pick 30 or 60-min slots in your timezone, manage bookings, and review slides anytime.</p>
       </article>
       <article class="feature reveal border-draw" style="--d:.12s">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="m12 20-6.8-6.6a4.4 4.4 0 0 1 6.2-6.2L12 7.8l.6-.6a4.4 4.4 0 0 1 6.2 6.2L12 20Z"/></svg></div>
-        <h3>AI habit nudges</h3><p>2×/week study rhythm and daily Thai tips keep fluency moving.</p>
+        <h3>Speako AI included free</h3><p>Every live package bundles unlimited Speako AI speaking practice between classes.</p>
       </article>
     </div>
 
-    <div class="story-grid reveal" data-stagger>
-      <article class="story-card border-draw">
-        <div class="story-top"><span>@sarah.travels</span><span>TikTok · Bangkok</span></div>
-        <p class="story-quote">“Ordered Pad Thai in full Thai on week two—zero textbook stress.”</p>
-        <span class="story-author">Sarah · Expat</span>
+    <div class="proof-grid reveal" data-stagger>
+      <article class="proof-card border-draw">
+        <span class="proof-kicker">Structured Curriculum</span>
+        <h3>8-Lesson Survival Milestones</h3>
+        <p>Every package maps directly to Lesson 1–8 interactive slide decks with native neural Thai audio.</p>
       </article>
-      <article class="story-card border-draw">
-        <div class="story-top"><span>Daniel K.</span><span>4.9★ Review</span></div>
-        <p class="story-quote">“After 3 lessons I bargained in Thai cleanly—English explanations made tones click.”</p>
-        <span class="story-author">Daniel K. · Designer</span>
+      <article class="proof-card border-draw">
+        <span class="proof-kicker">Zero-Risk Trial Policy</span>
+        <h3>100% Trial Credit-Back Guarantee</h3>
+        <p>Your $7 30-min 1-on-1 trial fee is credited back in full when you enroll in any 8, 16, or 24-lesson package.</p>
       </article>
-      <article class="story-card border-draw">
-        <div class="story-top"><span>@alex_bkk</span><span>IG Reels</span></div>
-        <p class="story-quote">“Tried the free Thai phrases, booked one free lesson, now chat daily.”</p>
-        <span class="story-author">Alex · Nomad</span>
+      <article class="proof-card border-draw">
+        <span class="proof-kicker">Time &amp; Format Promise</span>
+        <h3>Full-Duration &amp; Timezone Sync</h3>
+        <p>Every 30 or 60-minute session runs its full scheduled length, synced automatically to Google Calendar.</p>
       </article>
     </div>
 
@@ -290,7 +301,7 @@
         <h3 style="font-size:clamp(22px,2.8vw,28px);margin-bottom:8px">Practice together, <span class="accent">never alone.</span></h3>
         <p style="font-size:15px">Join our learner crew outside 1-on-1 class hours.</p>
         <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
-          <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup">Join Free Trial <i class="arr"></i></a>
+          <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup&amp;tab=book">Book your first class <i class="arr"></i></a>
           <a class="btn btn-light btn-sm" href="https://line.me/ti/p/PwkDtHTxLK" target="_blank" rel="noopener">LINE Community</a>
         </div>
       </div>
@@ -320,12 +331,12 @@
           <img class="cv-hover-photo" src="assets/images/thai-wat-arun-cc0.jpg" width="960" height="567" alt="Wat Arun riverside in Bangkok, Thailand" loading="lazy">
           <span class="badge">Beginner &middot; Advanced</span>
           <span class="cv-script">สวัสดี &middot; Thai</span>
-          <span class="hover-case-pill">[ CLAIM FREE TRIAL → ]</span>
+          <span class="hover-case-pill">[ BOOK FIRST CLASS → ]</span>
         </div>
         <div class="course-body">
           <h3>Thai Courses: Daily &amp; Survival Thai</h3>
           <p>Greetings, tones, food, taxis, and real daily conversations in Thailand.</p>
-          <ul class="meta"><li>30 or 60 min</li><li>Vocab-first option</li><li class="free">Free 1st lesson</li></ul>
+          <ul class="meta"><li>30 or 60 min</li><li>Vocab-first option</li><li class="free">$7 Live Trial (Credited Back)</li></ul>
           <div class="course-foot">
             <a class="btn btn-primary btn-sm" href="thai.html">Explore Thai <i class="arr"></i></a>
             <a class="btn btn-ghost btn-sm" href="/schedule/?mode=signup&amp;course=thai&amp;tab=book">Book Thai Trial</a>
@@ -335,15 +346,15 @@
 
       <article class="course-card clip-reveal border-draw" style="--d:.1s" data-tilt data-cursor-label="Explore English">
         <div class="course-visual navy">
-          <img class="cv-hover-photo" src="assets/images/thai-night-market.jpg" width="1280" height="720" alt="Evening cityscape and conversation hubs in Bangkok" loading="lazy">
+          <img class="cv-hover-photo" src="assets/images/english-lesson-online.jpg" width="1200" height="800" alt="Learner on a laptop joining an online live 1-on-1 English video class" loading="lazy">
           <span class="badge">Beginner &middot; Advanced</span>
           <span class="cv-script">Hello &middot; English</span>
-          <span class="hover-case-pill">[ CLAIM FREE TRIAL → ]</span>
+          <span class="hover-case-pill">[ BOOK FIRST CLASS → ]</span>
         </div>
         <div class="course-body">
           <h3>English Courses: Daily &amp; Work Speaking</h3>
           <p>Clear introductions, everyday fluency, and confident work conversations.</p>
-          <ul class="meta"><li>30 or 60 min</li><li>Live 1-on-1</li><li class="free">Free 1st lesson</li></ul>
+          <ul class="meta"><li>30 or 60 min</li><li>Live on Google Meet</li><li class="free">$7 Live Trial (Credited Back)</li></ul>
           <div class="course-foot">
             <a class="btn btn-primary btn-sm" href="english.html">Explore English <i class="arr"></i></a>
             <a class="btn btn-ghost btn-sm" href="/schedule/?mode=signup&amp;course=english&amp;tab=book">Book English Trial</a>
@@ -413,9 +424,9 @@
 
         <article class="immersion-card border-draw" data-tilt data-cursor-label="Listen">
           <div class="immersion-media img-scale-scroll">
-            <img src="assets/images/thai-night-market.jpg" width="1280" height="720" alt="Colorful tents of Bangkok night market glowing at dusk" loading="lazy" data-parallax="0.05">
-            <span class="immersion-loc">03 &middot; Twilight Night Markets, Bangkok</span>
-            <span class="immersion-license" data-tooltip="Speako Editorial Archive · Verified Commercial Use">Speako Editorial</span>
+            <img src="assets/images/thai-night-market.jpg" width="1280" height="834" alt="Colorful tents of Train Night Market Ratchada in Bangkok glowing at dusk" loading="lazy" data-parallax="0.05">
+            <span class="immersion-loc">03 &middot; Ratchada Night Market, Bangkok</span>
+            <span class="immersion-license" data-tooltip="Wikimedia Commons · CC BY 2.0 (Photo: aotaro)">CC BY 2.0 · aotaro</span>
           </div>
           <div class="immersion-body">
             <div class="immersion-phrase-row">
@@ -432,9 +443,9 @@
 
         <article class="immersion-card border-draw" data-tilt data-cursor-label="Listen">
           <div class="immersion-media img-scale-scroll">
-            <img src="assets/images/thai-floating-market.jpg" width="960" height="1280" alt="Traditional wooden boats along a Thai floating market canal" loading="lazy" data-parallax="0.05">
-            <span class="immersion-loc">04 &middot; Canal Floating Markets &amp; Expat Life</span>
-            <span class="immersion-license" data-tooltip="Speako Editorial Archive · Verified Commercial Use">Speako Editorial</span>
+            <img src="assets/images/thai-floating-market.jpg" width="1080" height="720" alt="Vendors and customers in wooden boats along a Bangkok floating market canal" loading="lazy" data-parallax="0.05">
+            <span class="immersion-loc">04 &middot; Canal Floating Markets, Thailand</span>
+            <span class="immersion-license" data-tooltip="Unsplash License · Free Commercial Use (Photo: Mauro Lima @limamauro23)">Unsplash · Mauro Lima</span>
           </div>
           <div class="immersion-body">
             <div class="immersion-phrase-row">
@@ -442,7 +453,7 @@
                 <span class="immersion-th">พูดไทย &amp; English Flow</span>
                 <span class="immersion-rom">“Bilingual confidence every week”</span>
               </div>
-              <a class="btn btn-ghost btn-xs" href="/schedule/?mode=signup">Book Trial →</a>
+              <a class="btn btn-ghost btn-xs" href="/schedule/?mode=signup&amp;tab=book">Book Trial →</a>
             </div>
             <h3>Weekend Community &amp; Real Cultural Immersion</h3>
             <p>Practice in 1-on-1 online sessions, then join our Thai-only market &amp; cooking days in real life.</p>
@@ -453,7 +464,7 @@
     <div class="container">
       <div class="immersion-progress-wrap">
         <div class="immersion-progress-track"><div class="immersion-progress-bar" id="immersionProgressBar"></div></div>
-        <span class="immersion-credit-note">Photography verified: Wikimedia Commons CC0 1.0 Public Domain (Wat Arun by Bernard Spragg; Chiang Mai Pad Thai by Iudexvivorum) &amp; Speako Thailand Archive.</span>
+        <span class="immersion-credit-note">Photography verified &amp; licensed: Wikimedia Commons CC0 1.0 (Bernard Spragg, Iudexvivorum), CC BY 2.0 (aotaro), Unsplash License (Mauro Lima, Bluestonex).</span>
       </div>
     </div>
   </div>
@@ -464,20 +475,20 @@
   <div class="how-sticky-stage">
     <div class="container">
       <div class="section-head center">
-        <span class="tag reveal">How It Works</span>
+        <span class="tag reveal">How Classes Work</span>
         <h2 class="reveal">Five simple steps to <span class="accent">speaking confidently.</span></h2>
       </div>
       <ol class="steps" id="howSteps">
-        <li class="step is-colored is-current" data-step-idx="0"><span class="num">1</span><div class="step-copy"><h3>Pick Thai or English</h3><p>Beginner or advanced.</p></div></li>
-        <li class="step" data-step-idx="1"><span class="num">2</span><div class="step-copy"><h3>Sign up in /schedule</h3><p>Takes 20 seconds.</p></div></li>
-        <li class="step" data-step-idx="2"><span class="num">3</span><div class="step-copy"><h3>Choose your slot</h3><p>30 or 60 min options.</p></div></li>
-        <li class="step" data-step-idx="3"><span class="num">4</span><div class="step-copy"><h3>Try 1 free class</h3><p>No obligation afterward.</p></div></li>
-        <li class="step" data-step-idx="4"><span class="num">5</span><div class="step-copy"><h3>Build fluency</h3><p>Weekly AI &amp; slide support.</p></div></li>
+        <li class="step is-colored is-current" data-step-idx="0"><span class="num">1</span><div class="step-copy"><h3>Try Free AI or $7 Trial</h3><p>3 free AI lessons ($0) or 30-min live trial ($7, credited back).</p></div></li>
+        <li class="step" data-step-idx="1"><span class="num">2</span><div class="step-copy"><h3>Choose Thai or English</h3><p>Pick 30 or 60-min sessions, vocab-first or conversation.</p></div></li>
+        <li class="step" data-step-idx="2"><span class="num">3</span><div class="step-copy"><h3>Book in /schedule</h3><p>Auto Google Calendar invite &amp; Google Meet link sent.</p></div></li>
+        <li class="step" data-step-idx="3"><span class="num">4</span><div class="step-copy"><h3>Speak Live 1-on-1</h3><p>Real-life roleplays with slides &amp; bilingual feedback.</p></div></li>
+        <li class="step" data-step-idx="4"><span class="num">5</span><div class="step-copy"><h3>Practice with Free AI</h3><p>Speako AI access included free between live classes.</p></div></li>
       </ol>
       <div class="steps-scroll-status" aria-live="polite">
         <span class="steps-status-pill">
           <span class="steps-status-dot"></span>
-          <b id="stepsStatusText">Step 1 of 5 · Pick Thai or English</b>
+          <b id="stepsStatusText">Step 1 of 5 · Try Free AI or $7 Trial</b>
           <span class="steps-status-sub" id="stepsStatusSub">Scroll to reveal steps 1 → 5</span>
         </span>
       </div>
@@ -485,20 +496,25 @@
   </div>
 </section>
 
-<!-- ============ PRICING (SCARCITY + SOCIAL PROOF + RECIPROCITY) ============ -->
+<!-- ============ PRICING (UNIFIED GLOBAL USD PRICING MODEL) ============ -->
 <section class="section" id="pricing">
   <div class="container">
     <div class="section-head center">
-      <span class="tag reveal">Pricing</span>
-      <h2 class="reveal">Simple pricing, <span class="accent">zero pressure.</span></h2>
-      <p class="sub reveal">Start free — decide afterward only if you want a full course.</p>
+      <span class="tag reveal">Unified Global USD Pricing</span>
+      <h2 class="reveal">Same transparent rates for <span class="accent">Thai &amp; English.</span></h2>
+      <p class="sub reveal">Start with 3 free AI lessons ($0) or a $7 live 30-min trial (100% credited back when you enroll). Every package bundles Speako AI free.</p>
     </div>
 
     <div class="pricing-controls-row reveal">
       <div class="tabs" role="tablist" aria-label="Language">
-        <button class="tab active" role="tab" aria-selected="true" data-tab="thai">Thai</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="english">English</button>
+        <button class="tab active" role="tab" aria-selected="true" data-tab="thai">🇹🇭 Thai Courses</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="english">🇬🇧 English Courses</button>
         <span class="tab-glider"></span>
+      </div>
+
+      <div class="duration-seg" role="group" aria-label="Session length">
+        <button type="button" class="duration-btn active" data-duration="60" aria-pressed="true">60-Min Packages</button>
+        <button type="button" class="duration-btn" data-duration="30" aria-pressed="false">30-Min Packages</button>
       </div>
 
       <div class="micro-toggle-wrap pricing-toggle-wrap" data-tooltip="Toggle between full package price and per-lesson breakdown">
@@ -510,75 +526,196 @@
       </div>
     </div>
 
-    <!-- Scarcity: Large Countdown Offer Timer -->
-    <div class="offer-countdown-banner reveal-zoom" aria-live="polite">
-      <div class="offer-cd-copy">
-        <span class="offer-cd-eyebrow"><span class="scarcity-dot"></span> Weekly Trial Batch Closing Soon</span>
-        <h3>Claim your Free 1-on-1 Lesson + Custom Notes before Sunday</h3>
-        <p>Live tutor hours are limited each week.</p>
-        <div class="offer-cd-safe">✓ Zero obligation after 1st free class — never pressured to buy</div>
+    <!-- Entry Funnel & Single Lesson Rates -->
+    <div class="entry-funnel-strip reveal">
+      <div class="entry-funnel-item">
+        <span class="entry-funnel-label">Entry Step 1 · AI Trial</span>
+        <div class="entry-funnel-price">$0</div>
+        <div class="entry-funnel-sub">3 free AI speaking lessons · No card required</div>
       </div>
-      <div class="countdown-clock-wrap">
-        <div class="countdown-grid" role="timer" aria-label="Time left for this week's free trial offer">
-          <div class="cd-box"><span class="cd-num" data-cd="days">00</span><span class="cd-lbl">Days</span></div>
-          <div class="cd-box"><span class="cd-num" data-cd="hours">00</span><span class="cd-lbl">Hours</span></div>
-          <div class="cd-box"><span class="cd-num" data-cd="mins">00</span><span class="cd-lbl">Mins</span></div>
-          <div class="cd-box hot"><span class="cd-num" data-cd="secs">00</span><span class="cd-lbl">Secs</span></div>
+      <div class="entry-funnel-item highlight">
+        <span class="entry-funnel-label">Entry Step 2 · Live Trial (30m)</span>
+        <div class="entry-funnel-price">$7 <s>$10</s></div>
+        <div class="entry-funnel-sub">100% credited back when you enroll in any package</div>
+      </div>
+      <div class="entry-funnel-item">
+        <span class="entry-funnel-label">Pay-As-You-Go · 30 Min</span>
+        <div class="entry-funnel-price">$12 <s>$14</s></div>
+        <div class="entry-funnel-sub">Single 30-min live lesson · Festival rate $10</div>
+      </div>
+      <div class="entry-funnel-item">
+        <span class="entry-funnel-label">Pay-As-You-Go · 60 Min</span>
+        <div class="entry-funnel-price">$20 <s>$24</s></div>
+        <div class="entry-funnel-sub">Single 60-min live lesson · Festival rate $17</div>
+      </div>
+    </div>
+
+    <!-- Thai Pricing Panel (4 Cards: Trial + Starter + Standard + Pro) -->
+    <div class="price-grid-4 tab-panel active" data-panel="thai" data-stagger>
+      <article class="price-card featured reveal" data-tilt>
+        <span class="ribbon">Start Here</span>
+        <span class="lang-chip">🇹🇭 สวัสดี &middot; Live Trial</span>
+        <h3>First 1-on-1 Trial</h3>
+        <div class="amt"><b data-price-total="$7" data-price-per="$7">$7</b><span class="js-price-unit" data-unit-total="USD · 30 min" data-unit-per="credited back on enroll">USD · 30 min</span></div>
+        <div class="price-meta-row">
+          <span class="price-anchor">Standard $10</span>
+          <span class="save-pill">100% Credited Back</span>
         </div>
-        <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup">Claim Free Trial Before Timer Ends <i class="arr"></i></a>
+        <ul class="check">
+          <li>30-min live 1-on-1 on Google Meet</li>
+          <li>Instant Google Calendar invite</li>
+          <li>Full $7 deducted from any package</li>
+          <li>Plus 3 free Speako AI lessons ($0)</li>
+        </ul>
+        <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-trial&amp;tab=book">Book your first class <i class="arr"></i></a>
+      </article>
+
+      <article class="price-card reveal border-draw">
+        <span class="ribbon">Hero Offer</span>
+        <span class="lang-chip">🇹🇭 8 Lessons &middot; 1 Month</span>
+        <h3>Starter Package</h3>
+        <div class="amt"><b class="js-price-val" data-total-60="$149" data-per-60="$18.63" data-total-30="$84" data-per-30="$10.50">$149</b><span class="js-price-unit" data-unit-60-total="USD · 8×60 min" data-unit-60-per="/ lesson ($149 total)" data-unit-30-total="USD · 8×30 min" data-unit-30-per="/ lesson ($84 total)">USD · 8×60 min</span></div>
+        <div class="price-meta-row">
+          <span class="price-anchor js-price-anchor" data-anchor-60="$179" data-anchor-30="$99">$179</span>
+          <span class="save-pill js-price-save" data-save-60="Launch 17% Off" data-save-30="Launch 15% Off">Launch 17% Off</span>
+        </div>
+        <ul class="check">
+          <li>8 live 1-on-1 Thai lessons (Lessons 1–8)</li>
+          <li>Speako AI included FREE (1 month)</li>
+          <li>Interactive slides + neural Thai audio</li>
+          <li>60-day package validity · Google Meet</li>
+        </ul>
+        <a class="btn btn-outline" data-href-60="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-starter-60&amp;tab=credits" data-href-30="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-starter-30&amp;tab=credits" href="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-starter-60&amp;tab=credits">Choose Starter (8)</a>
+      </article>
+
+      <article class="price-card reveal border-draw">
+        <span class="ribbon popular">Most Popular</span>
+        <span class="lang-chip">🇹🇭 16 Lessons &middot; 2 Months</span>
+        <h3>Standard Package</h3>
+        <div class="amt"><b class="js-price-val" data-total-60="$279" data-per-60="$17.44" data-total-30="$155" data-per-30="$9.69">$279</b><span class="js-price-unit" data-unit-60-total="USD · 16×60 min" data-unit-60-per="/ lesson ($279 total)" data-unit-30-total="USD · 16×30 min" data-unit-30-per="/ lesson ($155 total)">USD · 16×60 min</span></div>
+        <div class="price-meta-row">
+          <span class="price-anchor js-price-anchor" data-anchor-60="$329" data-anchor-30="$185">$329</span>
+          <span class="save-pill js-price-save" data-save-60="Save 15%" data-save-30="Save 16%">Save 15%</span>
+        </div>
+        <ul class="check">
+          <li>16 live 1-on-1 Thai lessons (2×/week)</li>
+          <li>Speako AI included FREE (2 months)</li>
+          <li>Beginner → Conversation progression</li>
+          <li>90-day package validity · Priority slots</li>
+        </ul>
+        <a class="btn btn-outline" data-href-60="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-standard-60&amp;tab=credits" data-href-30="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-standard-30&amp;tab=credits" href="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-standard-60&amp;tab=credits">Choose Standard (16)</a>
+      </article>
+
+      <article class="price-card reveal border-draw">
+        <span class="lang-chip">🇹🇭 24 Lessons &middot; 3 Months</span>
+        <h3>Pro Fluency</h3>
+        <div class="amt"><b class="js-price-val" data-total-60="$389" data-per-60="$16.21" data-total-30="$219" data-per-30="$9.13">$389</b><span class="js-price-unit" data-unit-60-total="USD · 24×60 min" data-unit-60-per="/ lesson ($389 total)" data-unit-30-total="USD · 24×30 min" data-unit-30-per="/ lesson ($219 total)">USD · 24×60 min</span></div>
+        <div class="price-meta-row">
+          <span class="price-anchor js-price-anchor" data-anchor-60="$459" data-anchor-30="$259">$459</span>
+          <span class="save-pill js-price-save" data-save-60="Best Rate · 15% Off" data-save-30="Best Rate · 15% Off">Best Rate · 15% Off</span>
+        </div>
+        <ul class="check">
+          <li>24 live 1-on-1 Thai lessons (Intensive)</li>
+          <li>Speako AI included FREE (3 months)</li>
+          <li>Custom roleplays, expat &amp; work tracks</li>
+          <li>120-day validity · Lowest hourly rate</li>
+        </ul>
+        <a class="btn btn-outline" data-href-60="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-pro-60&amp;tab=credits" data-href-30="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-pro-30&amp;tab=credits" href="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-pro-60&amp;tab=credits">Choose Pro (24)</a>
+      </article>
+    </div>
+
+    <!-- English Pricing Panel (Unified Global USD Model) -->
+    <div class="price-grid-4 tab-panel" data-panel="english" data-stagger>
+      <article class="price-card featured reveal" data-tilt>
+        <span class="ribbon">Start Here</span>
+        <span class="lang-chip">🇬🇧 Hello &middot; Live Trial</span>
+        <h3>First 1-on-1 Trial</h3>
+        <div class="amt"><b data-price-total="$7" data-price-per="$7">$7</b><span class="js-price-unit" data-unit-total="USD · 30 min" data-unit-per="credited back on enroll">USD · 30 min</span></div>
+        <div class="price-meta-row">
+          <span class="price-anchor">Standard $10</span>
+          <span class="save-pill">100% Credited Back</span>
+        </div>
+        <ul class="check">
+          <li>30-min live 1-on-1 on Google Meet</li>
+          <li>Instant Google Calendar invite</li>
+          <li>Full $7 deducted from any package</li>
+          <li>Plus 3 free Speako AI lessons ($0)</li>
+        </ul>
+        <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup&amp;course=english&amp;pkg=english-trial&amp;tab=book">Book your first class <i class="arr"></i></a>
+      </article>
+
+      <article class="price-card reveal border-draw">
+        <span class="ribbon">Hero Offer</span>
+        <span class="lang-chip">🇬🇧 8 Lessons &middot; 1 Month</span>
+        <h3>Starter Package</h3>
+        <div class="amt"><b class="js-price-val" data-total-60="$149" data-per-60="$18.63" data-total-30="$84" data-per-30="$10.50">$149</b><span class="js-price-unit" data-unit-60-total="USD · 8×60 min" data-unit-60-per="/ lesson ($149 total)" data-unit-30-total="USD · 8×30 min" data-unit-30-per="/ lesson ($84 total)">USD · 8×60 min</span></div>
+        <div class="price-meta-row">
+          <span class="price-anchor js-price-anchor" data-anchor-60="$179" data-anchor-30="$99">$179</span>
+          <span class="save-pill js-price-save" data-save-60="Launch 17% Off" data-save-30="Launch 15% Off">Launch 17% Off</span>
+        </div>
+        <ul class="check">
+          <li>8 live 1-on-1 English lessons (Lessons 1–8)</li>
+          <li>Speako AI included FREE (1 month)</li>
+          <li>Daily life &amp; work speaking drills</li>
+          <li>60-day package validity · Google Meet</li>
+        </ul>
+        <a class="btn btn-outline" data-href-60="/schedule/?mode=signup&amp;course=english&amp;pkg=english-starter-60&amp;tab=credits" data-href-30="/schedule/?mode=signup&amp;course=english&amp;pkg=english-starter-30&amp;tab=credits" href="/schedule/?mode=signup&amp;course=english&amp;pkg=english-starter-60&amp;tab=credits">Choose Starter (8)</a>
+      </article>
+
+      <article class="price-card reveal border-draw">
+        <span class="ribbon popular">Most Popular</span>
+        <span class="lang-chip">🇬🇧 16 Lessons &middot; 2 Months</span>
+        <h3>Standard Package</h3>
+        <div class="amt"><b class="js-price-val" data-total-60="$279" data-per-60="$17.44" data-total-30="$155" data-per-30="$9.69">$279</b><span class="js-price-unit" data-unit-60-total="USD · 16×60 min" data-unit-60-per="/ lesson ($279 total)" data-unit-30-total="USD · 16×30 min" data-unit-30-per="/ lesson ($155 total)">USD · 16×60 min</span></div>
+        <div class="price-meta-row">
+          <span class="price-anchor js-price-anchor" data-anchor-60="$329" data-anchor-30="$185">$329</span>
+          <span class="save-pill js-price-save" data-save-60="Save 15%" data-save-30="Save 16%">Save 15%</span>
+        </div>
+        <ul class="check">
+          <li>16 live 1-on-1 English lessons (2×/week)</li>
+          <li>Speako AI included FREE (2 months)</li>
+          <li>Clear pronunciation &amp; confidence track</li>
+          <li>90-day package validity · Priority slots</li>
+        </ul>
+        <a class="btn btn-outline" data-href-60="/schedule/?mode=signup&amp;course=english&amp;pkg=english-standard-60&amp;tab=credits" data-href-30="/schedule/?mode=signup&amp;course=english&amp;pkg=english-standard-30&amp;tab=credits" href="/schedule/?mode=signup&amp;course=english&amp;pkg=english-standard-60&amp;tab=credits">Choose Standard (16)</a>
+      </article>
+
+      <article class="price-card reveal border-draw">
+        <span class="lang-chip">🇬🇧 24 Lessons &middot; 3 Months</span>
+        <h3>Pro Fluency</h3>
+        <div class="amt"><b class="js-price-val" data-total-60="$389" data-per-60="$16.21" data-total-30="$219" data-per-30="$9.13">$389</b><span class="js-price-unit" data-unit-60-total="USD · 24×60 min" data-unit-60-per="/ lesson ($389 total)" data-unit-30-total="USD · 24×30 min" data-unit-30-per="/ lesson ($219 total)">USD · 24×60 min</span></div>
+        <div class="price-meta-row">
+          <span class="price-anchor js-price-anchor" data-anchor-60="$459" data-anchor-30="$259">$459</span>
+          <span class="save-pill js-price-save" data-save-60="Best Rate · 15% Off" data-save-30="Best Rate · 15% Off">Best Rate · 15% Off</span>
+        </div>
+        <ul class="check">
+          <li>24 live 1-on-1 English lessons (Intensive)</li>
+          <li>Speako AI included FREE (3 months)</li>
+          <li>Business meetings, interviews &amp; travel</li>
+          <li>120-day validity · Lowest hourly rate</li>
+        </ul>
+        <a class="btn btn-outline" data-href-60="/schedule/?mode=signup&amp;course=english&amp;pkg=english-pro-60&amp;tab=credits" data-href-30="/schedule/?mode=signup&amp;course=english&amp;pkg=english-pro-30&amp;tab=credits" href="/schedule/?mode=signup&amp;course=english&amp;pkg=english-pro-60&amp;tab=credits">Choose Pro (24)</a>
+      </article>
+    </div>
+
+    <!-- Speako AI Standalone Banner -->
+    <div class="ai-standalone-banner reveal">
+      <div class="ai-standalone-copy">
+        <span class="tag" style="margin-bottom:6px">Speako AI Standalone</span>
+        <h3>Practice speaking daily between 1-on-1 sessions</h3>
+        <p>Included <strong>100% free</strong> with every live 1-on-1 package, or subscribe standalone for unlimited roleplays and vocabulary drills.</p>
       </div>
-    </div>
-
-    <div class="price-grid tab-panel active" data-panel="thai" data-stagger>
-      <article class="price-card featured reveal" data-tilt>
-        <span class="ribbon">Start here</span>
-        <span class="lang-chip">&#3626;&#3623;&#3633;&#3626;&#3604;&#3637; &middot; Thai</span>
-        <h3>Free Thai trial</h3>
-        <div class="amt"><b data-price-total="&#3647;0" data-price-per="&#3647;0">&#3647;0</b><span data-unit-total="1 lesson" data-unit-per="free trial">1 lesson</span></div>
-        <ul class="check"><li>30 or 60 min live 1-on-1</li><li>Custom notes to keep</li><li>Zero commitment after class</li></ul>
-        <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup&amp;course=thai&amp;tab=book">Claim Free Thai Trial <i class="arr"></i></a>
-      </article>
-      <article class="price-card reveal border-draw">
-        <span class="ribbon popular">Most Popular</span>
-        <span class="lang-chip">&#3626;&#3623;&#3633;&#3626;&#3604;&#3637; &middot; Thai</span>
-        <h3>8 Thai lessons</h3>
-        <div class="amt"><b data-price-total="&#3647;4,490" data-price-per="&#3647;561">&#3647;4,490</b><span data-unit-total="THB" data-unit-per="THB / lesson (&#3647;4,490 total)">THB</span></div>
-        <ul class="check"><li>8 live 1-on-1 hours</li><li>Interactive slides + AI nudges</li><li>Student community chat</li></ul>
-        <a class="btn btn-outline" href="/schedule/?mode=signup&amp;course=thai&amp;tab=credits">Choose 8 Lessons</a>
-      </article>
-      <article class="price-card reveal border-draw">
-        <span class="lang-chip">&#3626;&#3623;&#3633;&#3626;&#3604;&#3637; &middot; Thai</span>
-        <h3>16 Thai lessons</h3>
-        <div class="amt"><b data-price-total="&#3647;8,880" data-price-per="&#3647;555">&#3647;8,880</b><span data-unit-total="THB" data-unit-per="THB / lesson (&#3647;8,880 total)">THB</span></div>
-        <ul class="check"><li>16 live 1-on-1 hours</li><li>Full Beginner → Conversation path</li><li>Group classes &amp; market events</li></ul>
-        <a class="btn btn-outline" href="/schedule/?mode=signup&amp;course=thai&amp;tab=credits">Choose 16 Lessons</a>
-      </article>
-    </div>
-
-    <div class="price-grid tab-panel" data-panel="english" data-stagger>
-      <article class="price-card featured reveal" data-tilt>
-        <span class="ribbon">Start here</span>
-        <span class="lang-chip">Hello &middot; English</span>
-        <h3>Free English trial</h3>
-        <div class="amt"><b data-price-total="&#3647;0" data-price-per="&#3647;0">&#3647;0</b><span data-unit-total="1 lesson" data-unit-per="free trial">1 lesson</span></div>
-        <ul class="check"><li>30 or 60 min live 1-on-1</li><li>Level feedback &amp; notes</li><li>Zero commitment after class</li></ul>
-        <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup&amp;course=english&amp;tab=book">Claim Free English Trial <i class="arr"></i></a>
-      </article>
-      <article class="price-card reveal border-draw">
-        <span class="ribbon popular">Most Popular</span>
-        <span class="lang-chip">Hello &middot; English</span>
-        <h3>8 English lessons</h3>
-        <div class="amt"><b data-price-total="&#3647;3,690" data-price-per="&#3647;461">&#3647;3,690</b><span data-unit-total="THB" data-unit-per="THB / lesson (&#3647;3,690 total)">THB</span></div>
-        <ul class="check"><li>8 live 1-on-1 hours</li><li>Everyday &amp; work speaking</li><li>Interactive slides &amp; notes</li></ul>
-        <a class="btn btn-outline" href="/schedule/?mode=signup&amp;course=english&amp;tab=credits">Choose 8 Lessons</a>
-      </article>
-      <article class="price-card reveal border-draw">
-        <span class="lang-chip">Hello &middot; English</span>
-        <h3>16 English lessons</h3>
-        <div class="amt"><b data-price-total="&#3647;7,380" data-price-per="&#3647;461">&#3647;7,380</b><span data-unit-total="THB" data-unit-per="THB / lesson (&#3647;7,380 total)">THB</span></div>
-        <ul class="check"><li>16 live 1-on-1 hours</li><li>Full intros-to-fluency path</li><li>Personal feedback &amp; support</li></ul>
-        <a class="btn btn-outline" href="/schedule/?mode=signup&amp;course=english&amp;tab=credits">Choose 16 Lessons</a>
-      </article>
+      <div class="ai-standalone-plans">
+        <div class="ai-plan-pill">
+          <strong>$7.99 / mo <s style="font-size:12px;color:var(--muted);font-weight:500">$9.99</s></strong>
+          <span>AI Monthly · Festival $5.99/mo</span>
+        </div>
+        <div class="ai-plan-pill" style="border-color:var(--teal);background:rgba(15,166,163,.06)">
+          <strong>$55 / yr <s style="font-size:12px;color:var(--muted);font-weight:500">$69</s></strong>
+          <span>AI Yearly (~$4.58/mo · Festival $39/yr)</span>
+        </div>
+        <a class="btn btn-primary btn-sm" href="/schedule/?mode=signup&amp;tab=credits">Get Speako AI <i class="arr"></i></a>
+      </div>
     </div>
   </div>
 </section>
@@ -590,14 +727,15 @@
       <span class="tag reveal">FAQ</span>
       <h2 class="reveal">Quick <span class="accent">answers.</span></h2>
       <div style="display:flex;gap:10px;flex-wrap:wrap" class="reveal">
-        <a href="/schedule/?mode=signup" class="btn btn-primary" data-magnetic>Claim Free Trial <i class="arr"></i></a>
+        <a href="/schedule/?mode=signup&amp;tab=book" class="btn btn-primary" data-magnetic>Book your first class <i class="arr"></i></a>
       </div>
     </div>
     <div class="faq-list reveal-right" data-stagger>
-      <div class="faq-item open reveal"><button><span>Do I have to commit after my free class?</span><i class="plus"></i></button><div class="panel"><p>No. After your 1st free trial class, there is zero sales pressure and no card required.</p></div></div>
-      <div class="faq-item reveal"><button><span>Can I pick 30 min or vocabulary first?</span><i class="plus"></i></button><div class="panel"><p>Yes — choose 30 or 60 minutes, and start with practical vocabulary or full conversation.</p></div></div>
-      <div class="faq-item reveal"><button><span>How do I pick my class times?</span><i class="plus"></i></button><div class="panel"><p>Sign up inside <code>/schedule</code> to view open time slots and book directly in your time zone.</p></div></div>
-      <div class="faq-item reveal"><button><span>What do packages cost after the trial?</span><i class="plus"></i></button><div class="panel"><p>English: ฿3,690 (8) / ฿7,380 (16). Thai: ฿4,490 (8) / ฿8,880 (16).</p></div></div>
+      <div class="faq-item open reveal"><button><span>How does the $7 trial credit-back guarantee work?</span><i class="plus"></i></button><div class="panel"><p>Start with 3 free Speako AI lessons ($0, no card needed). When you’re ready for a live teacher, book a 30-minute 1-on-1 trial for $7 promo ($10 standard). If you enroll in any 8, 16, or 24-lesson package, 100% of your $7 is credited back toward your package.</p></div></div>
+      <div class="faq-item reveal"><button><span>Do Thai and English courses cost the same?</span><i class="plus"></i></button><div class="panel"><p>Yes! Both Thai and English follow one transparent global USD model: 30-min packages are $84 (8 lessons), $155 (16), and $219 (24). 60-min packages are $149 (8 lessons), $279 (16), and $389 (24). Every package includes Speako AI free.</p></div></div>
+      <div class="faq-item reveal"><button><span>How do I receive my Google Meet link and calendar invite?</span><i class="plus"></i></button><div class="panel"><p>As soon as you book inside <code>/schedule</code>, we automatically create a Google Calendar event with a live Google Meet link, invite your email in your selected timezone, and email your confirmation link.</p></div></div>
+      <div class="faq-item reveal"><button><span>Can I choose 30 min, 60 min, or vocabulary first?</span><i class="plus"></i></button><div class="panel"><p>Yes — choose 30 or 60-minute sessions when booking, and pick either a vocabulary-first foundation or real-life conversation practice. Every 60-minute session runs the full 60 minutes.</p></div></div>
+      <div class="faq-item reveal"><button><span>What happens if I need to reschedule or cancel?</span><i class="plus"></i></button><div class="panel"><p>You can reschedule or cancel directly in the Student Portal. Your lesson credit is automatically refunded on cancellation and your Google Calendar event &amp; Meet invite update automatically.</p></div></div>
     </div>
   </div>
 </section>
@@ -649,7 +787,7 @@
               <select name="course" id="courseSelect" required><option value="Thai">Thai</option><option value="English">English</option></select>
             </label>
             <label>Plan
-              <select name="plan" id="planSelect"><option>Free trial (1 lesson)</option><option>8 lessons</option><option>16 lessons</option><option>Not sure yet</option></select>
+              <select name="plan" id="planSelect"><option>3 Free AI Lessons ($0)</option><option>First 1-on-1 Trial ($7 · credited back)</option><option>Starter 8 Lessons ($84 30m / $149 60m)</option><option>Standard 16 Lessons ($155 30m / $279 60m)</option><option>Pro 24 Lessons ($219 30m / $389 60m)</option><option>Not sure yet</option></select>
             </label>
           </div>
           <div class="row two">
@@ -683,10 +821,10 @@
 <section class="cta reveal-zoom">
   <div class="cta-overlay" style="background:linear-gradient(135deg,#071936 0%,#0b2a5b 55%,#0b7f7c 100%)"></div>
   <div class="container cta-inner">
-    <h2 class="reveal">Start your first free class today.</h2>
+    <h2 class="reveal">Book your first class and start speaking today.</h2>
     <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-      <a class="btn btn-light reveal" data-magnetic href="/schedule/?mode=signup">Claim Free Trial <i class="arr"></i></a>
-      <a class="btn btn-primary reveal" data-magnetic href="/schedule/" style="--d:.1s">Open /schedule Portal <i class="arr"></i></a>
+      <a class="btn btn-light reveal" data-magnetic href="/schedule/?mode=signup&amp;tab=book">Book your first class <i class="arr"></i></a>
+      <a class="btn btn-primary reveal" data-magnetic href="#pricing" style="--d:.1s">View USD Packages <i class="arr"></i></a>
     </div>
   </div>
 </section>
@@ -736,6 +874,6 @@
   <button class="fab-main" type="button" aria-expanded="false" aria-controls="fabMenu" aria-label="Chat with Speako Languages"><svg class="i-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16a2.5 2.5 0 0 1-1.5-2.5z" fill="#fff"/></svg><svg class="i-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>Chat with us</span></button>
 </div>
 
-<script src="js/main.js?v=20261123a"></script>
+<script src="js/main.js?v=20261123b"></script>
 </body>
 </html>
