@@ -1,0 +1,21 @@
+name = "speako"
+main = "src/worker.js"
+compatibility_date = "2026-11-20"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "."
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "speako-db"
+database_id = "382bd686-7ed2-43e4-909c-9f335458577f"
+
+[ai]
+binding = "AI"
+
+[[send_email]]
+name = "EMAIL"
