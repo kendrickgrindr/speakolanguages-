@@ -2362,38 +2362,43 @@
       </div>
 
       <div class="sp-ticket-stage" id="spTicketStage">
-        <div style="padding:18px 20px 14px;background:radial-gradient(circle at top right,rgba(251,191,36,.24),transparent 60%),#090d16;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-            <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(251,191,36,.18);border:1px solid rgba(251,191,36,.55);color:#fde047;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;">
-              🚀 LAUNCHING PROMOTION · <span id="spModalQuotaTxt">5 OF 5 SPOTS</span>
-            </span>
-            <button type="button" id="spModalCloseBtn" aria-label="Minimize Launching Promotion" style="width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;font-size:13px;">✕</button>
-          </div>
-          <h3 id="spModalTitle" style="margin:0;font-size:22px;font-weight:800;line-height:1.18;color:#fff;letter-spacing:-.02em;">
-            FREE +1 Live Class <span style="color:#fbbf24;">($20 Value)</span>
-          </h3>
-          <p style="margin:7px 0 0;font-size:13.5px;color:#cbd5e1;line-height:1.4;">
-            Launching promotion discount: lock <strong style="color:#fff;">+1 free class</strong> with a <strong style="color:#fff;">$7 Trial</strong> before <strong style="color:#fbbf24;">00:00</strong>.
-          </p>
-        </div>
-
-        <div style="height:1px;background-image:linear-gradient(to right,rgba(251,191,36,.45) 50%,transparent 50%);background-size:10px 1px;"></div>
-
-        <div style="padding:16px 20px 18px;background:#111827;">
-          <div id="spModalHoldBox" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:14px;background:rgba(251,191,36,.09);border:1px solid rgba(251,191,36,.35);margin-bottom:14px;">
+        <div class="sp-voucher-wrap">
+          <div class="sp-voucher-left">
             <div>
-              <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#fde68a;">Launching Promo Hold</div>
-              <div style="font-size:11.5px;color:#94a3b8;">Auto-releases at 00:00</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                <span class="sp-voucher-badge">🚀 <span id="spModalQuotaTxt">5 OF 5 SPOTS LEFT</span></span>
+                <button type="button" id="spModalCloseBtn" aria-label="Minimize Gift Voucher" style="width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;font-size:13px;flex-shrink:0;">✕</button>
+              </div>
+              <div class="sp-voucher-kicker">Launching Gift Voucher</div>
+              <h3 id="spModalTitle" style="margin:4px 0 6px;font-size:24px;font-weight:900;line-height:1.12;color:#fff;letter-spacing:-.02em;">
+                FREE +1 Live Class
+              </h3>
+              <p style="margin:0;font-size:13px;color:#cbd5e1;line-height:1.42;">
+                Lock with a <strong style="color:#fff;">$7 Trial</strong> or any 8/16-lesson pack before <strong style="color:#fbbf24;">00:00</strong>.
+              </p>
             </div>
-            <div class="js-sp-cd" style="font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;color:#fbbf24;">59:59</div>
+            <div>
+              <button type="button" id="spApplyBtn" style="width:100%;padding:12px 18px;border-radius:999px;border:none;background:linear-gradient(135deg,#fde047 0%,#f59e0b 100%);color:#090d16;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 10px 26px -6px rgba(251,191,36,.65);">
+                Redeem Gift Voucher →
+              </button>
+              <div style="text-align:center;margin-top:7px;">
+                <button type="button" id="spReleaseBtn" style="background:none;border:none;color:#94a3b8;font-size:11.5px;text-decoration:underline;cursor:pointer;">
+                  No thanks, release spot
+                </button>
+              </div>
+            </div>
           </div>
-          <button type="button" id="spApplyBtn" style="width:100%;padding:13px 18px;border-radius:999px;border:none;background:linear-gradient(135deg,#fde047 0%,#f59e0b 100%);color:#090d16;font-size:14.5px;font-weight:800;cursor:pointer;box-shadow:0 10px 26px -6px rgba(251,191,36,.65);">
-            Claim Launching Bonus →
-          </button>
-          <div style="text-align:center;margin-top:9px;">
-            <button type="button" id="spReleaseBtn" style="background:none;border:none;color:#94a3b8;font-size:12px;text-decoration:underline;cursor:pointer;">
-              No thanks, release spot
-            </button>
+
+          <div class="sp-voucher-stub">
+            <span class="sp-stub-scallops" aria-hidden="true"></span>
+            <div>
+              <div class="sp-stub-val"><span class="cur">$</span>20</div>
+              <div class="sp-stub-word">VALUE</div>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#78350f;">Expires in</div>
+              <div class="sp-stub-timer js-sp-cd">59:59</div>
+            </div>
           </div>
         </div>
       </div>
