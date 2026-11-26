@@ -2319,6 +2319,7 @@
       modalOpen: false,
       claiming: false,
       hasBoomed: false,
+      popupTriggeredThisVisit: false,
     };
 
     function fmtTime(sec) {
@@ -2398,6 +2399,7 @@
             <div style="text-align:center;">
               <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#78350f;">Expires in</div>
               <div class="sp-stub-timer js-sp-cd">59:59</div>
+              <div class="sp-stub-serial">SPEAKO-VIP-26</div>
             </div>
           </div>
         </div>
@@ -2657,16 +2659,28 @@
       pricingSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
-    // Pop up 5 seconds after user is at the pricing section!
+    // Pop up in the center 5 seconds after user is at the pricing section!
     let pricingStayTimer = null;
+    function triggerCenterVoucherOnPricing() {
+      if (spState.popupTriggeredThisVisit) return;
+      spState.popupTriggeredThisVisit = true;
+      if (spState.status === 'waiting_scroll') {
+        claimOnScroll();
+      } else if (spState.status === 'held' && spState.remainingSec > 0) {
+        spState.modalOpen = true;
+        syncScholarUI();
+      }
+    }
     if ('IntersectionObserver' in window) {
       const spObs = new IntersectionObserver((entries) => {
-        if (spState.status !== 'waiting_scroll') return;
+        if (spState.popupTriggeredThisVisit) return;
+        const canTrigger = spState.status === 'waiting_scroll' || (spState.status === 'held' && spState.remainingSec > 0);
+        if (!canTrigger) return;
         const visible = entries.some(e => e.isIntersecting);
         if (visible && !pricingStayTimer) {
           pricingStayTimer = setTimeout(() => {
             pricingStayTimer = null;
-            if (spState.status === 'waiting_scroll') claimOnScroll();
+            triggerCenterVoucherOnPricing();
           }, 5000);
         } else if (!visible && pricingStayTimer) {
           clearTimeout(pricingStayTimer);
@@ -2675,9 +2689,7 @@
       }, { threshold: 0.15 });
       spObs.observe(pricingSec);
     } else {
-      setTimeout(() => {
-        if (spState.status === 'waiting_scroll') claimOnScroll();
-      }, 5000);
+      setTimeout(triggerCenterVoucherOnPricing, 5000);
     }
 
     setInterval(() => {

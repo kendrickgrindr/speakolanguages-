@@ -2493,13 +2493,12 @@ body.speako-mascot-dragging *{
   top:50%;
   left:50%;
   transform:translate(-50%,-50%);
-  width:min(620px,calc(100vw - 24px));
-  background:#090d16;
+  width:min(640px,calc(100vw - 24px));
+  background:transparent;
   color:#fff;
-  border-radius:20px;
-  border:2px solid #fbbf24;
-  overflow:hidden;
-  box-shadow:0 32px 80px -10px rgba(0,0,0,.78),0 0 42px -8px rgba(251,191,36,.45);
+  border-radius:18px;
+  overflow:visible;
+  filter:drop-shadow(0 28px 48px rgba(0,0,0,.72)) drop-shadow(0 0 24px rgba(251,191,36,.38));
   z-index:9600;
   display:none;
 }
@@ -2507,9 +2506,11 @@ body.speako-mascot-dragging *{
 
 /* Charge/Crack -> Lightning Boom -> Ticket Reveal (centered!) */
 .sp-charge-stage{
-  padding:34px 24px;
+  padding:36px 26px;
   text-align:center;
-  background:radial-gradient(circle at 50% 40%,rgba(251,191,36,.24),#090d16 70%);
+  border-radius:18px;
+  border:2px solid #fbbf24;
+  background:radial-gradient(circle at 50% 40%,rgba(251,191,36,.26),#090d16 70%);
 }
 .sp-modal.is-charging{
   animation:spChargeShake 140ms ease-in-out infinite alternate;
@@ -2578,30 +2579,47 @@ body.speako-mascot-dragging *{
   to{opacity:1;transform:scale(1)}
 }
 
-/* 2-Part Horizontal Gift Voucher Layout */
+/* 2-Part Horizontal Gift Voucher Layout with True Ticket Notches */
 .sp-voucher-wrap{
   display:grid;
-  grid-template-columns:1fr 196px;
-  min-height:245px;
+  grid-template-columns:1fr 205px;
+  min-height:252px;
   position:relative;
+  border-radius:16px;
+  border:2px solid #fbbf24;
+  overflow:hidden;
+  background:#0b1220;
 }
 .sp-voucher-left{
   position:relative;
-  padding:22px 24px;
+  padding:22px 26px 20px 30px;
   background-color:#0b1220;
-  background-image:radial-gradient(rgba(251,191,36,.16) 1.2px,transparent 1.2px);
+  background-image:radial-gradient(rgba(251,191,36,.18) 1.3px,transparent 1.3px);
   background-size:16px 16px;
   display:flex;
   flex-direction:column;
   justify-content:space-between;
   gap:12px;
 }
+/* Outer left ticket notch */
+.sp-voucher-left::before{
+  content:"";
+  position:absolute;
+  left:-13px;
+  top:50%;
+  transform:translateY(-50%);
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  background:rgba(4,7,14,.92);
+  border:2px solid #fbbf24;
+}
 .sp-voucher-stub{
   position:relative;
-  padding:22px 18px;
-  background:#fffbeb;
+  padding:22px 20px;
+  background:linear-gradient(180deg,#fffbeb 0%,#fef3c7 100%);
   color:#0b1220;
-  border-left:2px dashed rgba(245,158,11,.55);
+  border-left:2.5px dashed rgba(180,83,9,.45);
   display:flex;
   flex-direction:column;
   align-items:center;
@@ -2609,31 +2627,39 @@ body.speako-mascot-dragging *{
   text-align:center;
   gap:6px;
 }
-/* Scalloped ticket cutouts along tear line */
+/* True semicircular tear-line notches top & bottom + right outer notch */
 .sp-voucher-stub::before,
 .sp-voucher-stub::after{
   content:"";
   position:absolute;
-  left:-11px;
-  width:20px;
-  height:20px;
+  left:-13px;
+  width:22px;
+  height:22px;
   border-radius:50%;
-  background:rgba(4,7,14,.92);
+  background:rgba(4,7,14,.94);
   border:2px solid #fbbf24;
   z-index:2;
 }
-.sp-voucher-stub::before{top:-12px}
-.sp-voucher-stub::after{bottom:-12px}
+.sp-voucher-stub::before{top:-13px}
+.sp-voucher-stub::after{bottom:-13px}
 .sp-stub-scallops{
   position:absolute;
   left:-7px;
   top:16px;
   bottom:16px;
   width:12px;
-  background-image:radial-gradient(circle at 6px 8px,#0b1220 4px,transparent 4.5px);
+  background-image:radial-gradient(circle at 6px 8px,#0b1220 4.5px,transparent 5px);
   background-size:12px 16px;
   background-repeat:repeat-y;
   pointer-events:none;
+}
+.sp-stub-serial{
+  margin-top:4px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:10px;
+  letter-spacing:.14em;
+  color:#92400e;
+  opacity:.8;
 }
 .sp-stub-val{
   font-family:var(--h);
