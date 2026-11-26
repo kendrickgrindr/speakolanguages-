@@ -347,6 +347,7 @@ function closeModal() {
 }
 
 function openSlideDeck(url, title) {
+  window.SPEAKO_FEATURES?.trackActivitySilent?.("lesson", `deck:${url}`);
   openModal(
     `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:0 6px;">
@@ -356,7 +357,7 @@ function openSlideDeck(url, title) {
       </div>
       <div style="display:flex;gap:8px;">
         <a href="${esc(url)}" target="_blank" class="btn btn-ghost btn-sm">Open Full Tab ↗</a>
-        <button class="btn btn-dark btn-sm" onclick="closeModal()">Done</button>
+        <button class="btn btn-dark btn-sm" onclick="closeModal();renderCurrentPortal(false)">Done</button>
       </div>
     </div>
     <iframe class="deck-iframe" src="${esc(url)}" title="${esc(title)}"></iframe>
@@ -467,6 +468,21 @@ async function refreshState() {
   STATE.audit_logs = data.audit_logs || [];
   STATE.gcal_status = data.gcal_status || null;
   STATE.my_teacher = data.my_teacher || STATE.teachers[0] || null;
+  STATE.flags = data.flags || {};
+  STATE.gamification = data.gamification || null;
+  STATE.voice_recordings = data.voice_recordings || [];
+  STATE.phrase_scores = data.phrase_scores || [];
+  STATE.custom_decks = data.custom_decks || [];
+  STATE.preferences = data.preferences || null;
+  STATE.social_profile = data.social_profile || null;
+  STATE.leaderboard_weekly = data.leaderboard_weekly || [];
+  STATE.leaderboard_all = data.leaderboard_all || [];
+  STATE.study_notes = data.study_notes || [];
+  STATE.peer_practice = data.peer_practice || [];
+  STATE.campaigns = data.campaigns || [];
+  STATE.campaign_logs = data.campaign_logs || [];
+  STATE.scholar_pass = data.scholar_pass || null;
+  STATE.scholar_pool = data.scholar_pool || null;
   if (data.notify_emails) STATE.notify_emails = data.notify_emails;
   if (data.main_admin_id) STATE.main_admin_id = data.main_admin_id;
   if (STATE.teachers.length && !STATE.teachers.some((t) => t.id === STATE.bookTeacherId)) {
@@ -1065,6 +1081,9 @@ function renderStudentSchedule(main) {
     `
         : ""
     }
+    ${window.SPEAKO_FEATURES ? window.SPEAKO_FEATURES.renderDashboardGamification() : ""}
+    ${window.SPEAKO_FEATURES ? window.SPEAKO_FEATURES.renderMascotAndTopicsCard() : ""}
+    ${window.SPEAKO_FEATURES ? window.SPEAKO_FEATURES.renderSocialCard() : ""}
   `;
 }
 
@@ -1524,6 +1543,7 @@ async function submitStudentBooking() {
       timezone: STATE.user?.timezone || "Thailand (GMT+7)",
       package_id: STATE.bookSelectedPackageId || undefined,
       student_notes: STATE.bookNotes,
+      scholar_session_key: localStorage.getItem("speako_scholar_session_key") || "",
     });
     dispatchEmailFallback(res);
     await refreshState();
@@ -1600,6 +1620,7 @@ function renderStudentLessons(main) {
       <div class="segmented-nav">
         <button class="seg-btn ${STATE.curriculumCourse === "thai" ? "active" : ""}" onclick="STATE.curriculumCourse='thai';renderCurrentPortal(false)">🇹🇭 Basic Thai (8)</button>
         <button class="seg-btn ${STATE.curriculumCourse === "english" ? "active" : ""}" onclick="STATE.curriculumCourse='english';renderCurrentPortal(false)">🇬🇧 Basic English (8)</button>
+        ${window.SPEAKO_FEATURES?.isOn("MINDMAP_5B") ? `<button class="seg-btn" onclick="SPEAKO_FEATURES.openCustomDecksModal()">🃏 Custom Decks</button>` : ""}
       </div>
     </div>
 
@@ -1681,7 +1702,19 @@ function openStudentLessonDetail(courseId, lessonNum) {
         <div style="padding:16px;border-radius:16px;background:var(--bg);">
           <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">What You Will Learn</div>
           <ul style="padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:5px;">
-            ${whatToTeach.map((v) => `<li>${esc(v)}</li>`).join("")}
+            ${whatToTeach
+              .map((v) => {
+                const canListen = courseId === "thai" ? /[\u0E00-\u0E7F]/.test(v) : true;
+                return `<li style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span>${esc(v)}</span>
+                  ${
+                    canListen && window.SPEAKO_FEATURES
+                      ? `<button type="button" style="border:none;background:none;cursor:pointer;padding:2px 4px;font-size:13px;flex-shrink:0;" title="Listen to pronunciation" data-phrase="${esc(v)}" data-course="${esc(courseId)}" onclick="event.stopPropagation();SPEAKO_FEATURES.playPhraseAudio(this.dataset.phrase, this.dataset.course, this)">🔊</button>`
+                      : ""
+                  }
+                </li>`;
+              })
+              .join("")}
           </ul>
         </div>
 
@@ -1689,7 +1722,31 @@ function openStudentLessonDetail(courseId, lessonNum) {
           <div style="padding:16px;border-radius:16px;background:var(--bg);min-width:0;">
             <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Key Vocabulary</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;">
-              ${vocabulary.map((v) => `<span class="pill-tag vocab-pill">${esc(v)}</span>`).join("")}
+              ${vocabulary
+                .map((v) => {
+                  const isStarred =
+                    window.SPEAKO_FEATURES?.isOn("MINDMAP_5A") &&
+                    (STATE.gamification?.word_vault || []).some((w) => w.phrase === v && w.course_id === courseId);
+                  return `<span class="pill-tag vocab-pill" style="display:inline-flex;align-items:center;gap:6px;">
+                    <span>${esc(v)}</span>
+                    ${
+                      window.SPEAKO_FEATURES
+                        ? `<button type="button" style="border:none;background:none;cursor:pointer;padding:0;font-size:13px;" title="Listen to native pronunciation" data-phrase="${esc(v)}" data-course="${esc(courseId)}" onclick="event.stopPropagation();SPEAKO_FEATURES.playPhraseAudio(this.dataset.phrase, this.dataset.course, this)">🔊</button>`
+                        : ""
+                    }
+                    ${
+                      window.SPEAKO_FEATURES?.isOn("MINDMAP_5A")
+                        ? `<button type="button" style="border:none;background:none;cursor:pointer;padding:0;font-size:13px;${isStarred ? "color:#D97706;" : ""}" title="Bookmark tricky word" data-phrase="${esc(v)}" data-course="${esc(courseId)}" data-lesson="${l.number}" onclick="event.stopPropagation();SPEAKO_FEATURES.toggleVaultWord(this.dataset.course, Number(this.dataset.lesson), this.dataset.phrase, this)">${isStarred ? "★" : "☆"}</button>`
+                        : ""
+                    }
+                    ${
+                      window.SPEAKO_FEATURES?.isOn("MINDMAP_5B")
+                        ? `<button type="button" style="border:none;background:none;cursor:pointer;padding:0;font-size:13px;" title="Record your voice" data-phrase="${esc(v)}" data-course="${esc(courseId)}" data-lesson="${l.number}" onclick="event.stopPropagation();SPEAKO_FEATURES.startOrStopRecording(this.dataset.course, Number(this.dataset.lesson), this.dataset.phrase, this)">🎙️</button>`
+                        : ""
+                    }
+                  </span>`;
+                })
+                .join("")}
             </div>
           </div>
           <div style="padding:16px;border-radius:16px;background:var(--bg);min-width:0;">
@@ -1723,6 +1780,16 @@ function openStudentLessonDetail(courseId, lessonNum) {
   `);
 }
 
+function formatVaultCountdown(iso) {
+  if (!iso) return "7d left";
+  const ms = Math.max(0, new Date(iso).getTime() - Date.now());
+  const d = Math.floor(ms / 86400000);
+  const h = Math.floor((ms % 86400000) / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  if (d > 0) return `${d}d ${h}h left`;
+  return `${h}h ${m}m left`;
+}
+
 // ---------------- STUDENT: CREDITS, PACKAGES & RECEIPTS ----------------
 function renderStudentCredits(main) {
   const u = STATE.user;
@@ -1730,6 +1797,39 @@ function renderStudentCredits(main) {
   const dur = Number(STATE.pricingDuration || 60);
   const pkgs = allPkgs.filter((p) => String(p.id || "").endsWith("-trial") || Number(p.durationMin || 60) === dur);
   const aiPkgs = (window.SPEAKO_DATA?.pricing?.ai || []).filter((a) => a.id !== "ai-free-trial");
+  const sp = STATE.scholar_pass;
+  const spLocked = sp && sp.status === "locked";
+  const spHeld = sp && sp.status === "held";
+  const spActive = spLocked || spHeld;
+  const scholarVaultHtml = spLocked
+    ? `
+    <div class="anim-up" style="padding:22px 24px;border-radius:22px;background:linear-gradient(135deg,#040e21 0%,#0b2a5b 62%,#096b68 100%);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:24px;box-shadow:0 18px 40px -16px rgba(7,25,54,0.45);">
+      <div style="max-width:650px;">
+        <span style="display:inline-block;padding:4px 11px;border-radius:999px;background:rgba(94,234,212,0.18);border:1px solid rgba(94,234,212,0.4);color:#5eead4;font-size:11.5px;font-weight:800;letter-spacing:0.04em;">
+          LOCKED TO YOUR ACCOUNT · SCHOLAR VAULT
+        </span>
+        <h3 style="font-size:21px;font-weight:800;margin:10px 0 6px;color:#fff;">
+          $27 Total Value Reserved: $7 Trial Credit + 1 Bonus 60-Min Lesson ($20 Value)
+        </h3>
+        <p style="font-size:13.5px;color:#dbeafe;margin:0;line-height:1.5;">
+          Your $7 Trial booking secured 1 of this week's Scholar Passes! Complete your trial and enroll in any 8, 16, or 24-lesson package within <strong>7 days</strong> to unlock your extra class automatically.
+        </p>
+      </div>
+      <div style="padding:12px 18px;border-radius:14px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);text-align:right;">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#93c5fd;font-weight:700;">Vault Lock Window</div>
+        <div style="font-size:22px;font-weight:800;color:#5eead4;margin-top:2px;">${esc(formatVaultCountdown(sp.vault_expires_at))}</div>
+      </div>
+    </div>`
+    : spHeld
+    ? `
+    <div class="anim-up" style="padding:18px 22px;border-radius:20px;background:linear-gradient(135deg,#040e21 0%,#0b2a5b 58%,#096b68 100%);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:24px;">
+      <div>
+        <span style="padding:3px 10px;border-radius:999px;background:rgba(94,234,212,0.18);border:1px solid rgba(94,234,212,0.38);color:#5eead4;font-size:11px;font-weight:800;text-transform:uppercase;">Founding Learner Pass Active</span>
+        <h3 style="color:#fff;font-size:18px;margin:8px 0 4px;">+1 Bonus 60-Min Live Lesson ($20 Value) Ready to Lock</h3>
+        <p style="font-size:13px;color:#dbeafe;margin:0;">Book your $7 Live Trial or select any 8, 16, or 24-lesson package below to lock this bonus to your account.</p>
+      </div>
+    </div>`
+    : "";
 
   main.innerHTML = `
     <div class="page-hero">
@@ -1768,6 +1868,8 @@ function renderStudentCredits(main) {
       </div>
     </div>
 
+    ${scholarVaultHtml}
+
     <!-- Entry Value Offer -->
     <div class="schedule-offer-banner anim-up">
       <div style="display:flex;align-items:center;gap:16px;">
@@ -1796,6 +1898,13 @@ function renderStudentCredits(main) {
           <div>
             <span class="pill-tag ${p.darkCard ? "dark" : ""}">${esc(p.badge)}</span>
             <h3 style="font-size:20px;margin-top:12px;${p.darkCard ? "color:#fff;" : ""}">${esc(p.title)}</h3>
+            ${
+              spActive
+                ? p.lessons >= 8
+                  ? `<div style="display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:rgba(15,166,163,0.14);color:#096b68;border:1px solid rgba(15,166,163,0.28);">🎁 +1 Scholar Bonus (${p.lessons} → ${p.lessons + 1} Classes)</div>`
+                  : `<div style="display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:rgba(94,234,212,0.16);color:#5eead4;border:1px solid rgba(94,234,212,0.36);">⚡ Locks +1 Bonus Class ($20 Value)</div>`
+                : ""
+            }
             <div style="margin-top:14px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
               ${
                 p.standardPrice && p.standardPrice > p.price
@@ -1881,7 +1990,11 @@ function renderStudentCredits(main) {
 
 async function studentPurchasePackage(packageId) {
   try {
-    const res = await api("/api/purchase", { package_id: packageId, payment_method: "Pending Admin Payment" });
+    const res = await api("/api/purchase", {
+      package_id: packageId,
+      payment_method: "Pending Admin Payment",
+      scholar_session_key: localStorage.getItem("speako_scholar_session_key") || "",
+    });
     dispatchEmailFallback(res);
     await refreshState();
     renderCurrentPortal(false);
@@ -2379,6 +2492,7 @@ function renderAdminPortal(main) {
   else if (STATE.tab === "invoices") renderAdminInvoices(main);
   else if (STATE.tab === "journal") renderAdminJournal(main);
   else if (STATE.tab === "alerts") renderAdminAlerts(main);
+  else if (STATE.tab === "campaigns") window.SPEAKO_FEATURES?.renderAdminCampaigns?.(main);
 }
 
 async function downloadAdminClientBackup() {

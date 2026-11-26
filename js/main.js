@@ -2172,4 +2172,353 @@
       }
     });
   })();
+
+  /* 6. Weekly Founding Learner / Scholar Pass (Mid-Scroll + Live D1 Quota) */
+  (() => {
+    const pricingSec = $('#pricing') || $('#course-pricing');
+    if (!pricingSec) return;
+
+    const SESSION_STORAGE_KEY = 'speako_scholar_session_key';
+    let sessionKey = '';
+    try {
+      sessionKey = localStorage.getItem(SESSION_STORAGE_KEY) || '';
+      if (!sessionKey) {
+        sessionKey = 'sp_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem(SESSION_STORAGE_KEY, sessionKey);
+      }
+    } catch (_) {
+      sessionKey = 'sp_' + Math.random().toString(36).slice(2);
+    }
+
+    const spState = {
+      status: 'waiting_scroll', // waiting_scroll | held | locked | redeemed | expired | released | sold_out
+      remainingSec: 0,
+      quotaRemaining: 5,
+      quotaLimit: 5,
+      modalOpen: false,
+      claiming: false,
+    };
+
+    function fmtTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+    }
+
+    // Inject Banner container above entry-funnel-strip or price-grid-4
+    let bannerHost = $('#scholarPricingBanner');
+    if (!bannerHost) {
+      bannerHost = document.createElement('div');
+      bannerHost.id = 'scholarPricingBanner';
+      const anchorTarget = $('.entry-funnel-strip', pricingSec) || $('.price-grid-4', pricingSec);
+      if (anchorTarget && anchorTarget.parentElement) {
+        anchorTarget.parentElement.insertBefore(bannerHost, anchorTarget);
+      }
+    }
+
+    // Inject Modal, Backdrop, and Mini Pill
+    const backdrop = document.createElement('div');
+    backdrop.className = 'sp-backdrop';
+    backdrop.id = 'spBackdrop';
+
+    const modal = document.createElement('aside');
+    modal.className = 'sp-modal';
+    modal.id = 'spModal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-labelledby', 'spModalTitle');
+    modal.innerHTML = `
+      <div style="background:linear-gradient(135deg,#040e21 0%,#0b2a5b 62%,#096b68 100%);color:#fff;padding:20px 22px 18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <span style="display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;background:rgba(254,243,199,0.14);border:1px solid rgba(251,191,36,0.45);color:#fde68a;font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">
+            <span style="width:7px;height:7px;border-radius:50%;background:#fbbf24;"></span>
+            <span id="spModalQuotaTxt">WEEKLY SCHOLAR QUOTA · 5 OF 5 SPOTS LEFT</span>
+          </span>
+          <button type="button" id="spModalCloseBtn" aria-label="Minimize Scholar Pass" style="width:28px;height:28px;border-radius:50%;border:none;background:rgba(255,255,255,0.12);color:#fff;cursor:pointer;font-size:14px;">✕</button>
+        </div>
+        <h3 id="spModalTitle" style="margin:0;font-size:20px;font-weight:800;line-height:1.25;color:#fff;">
+          You’ve been allocated a Founding Learner Pass ($20 Value)
+        </h3>
+        <p style="margin:8px 0 0;font-size:13.5px;line-height:1.48;color:#e2e8f0;">
+          Instead of spending on ads, our teachers sponsor <strong>5 bonus 60-minute 1-on-1 lessons each week</strong> for new learners exploring courses today.
+        </p>
+      </div>
+      <div style="height:1px;background-image:linear-gradient(to right,rgba(11,42,91,0.18) 50%,transparent 50%);background-size:10px 1px;"></div>
+      <div style="padding:18px 22px 20px;background:#fff;">
+        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:15px;font-size:13.5px;color:#1e293b;">
+          <div style="display:flex;gap:10px;align-items:flex-start;">
+            <span class="sp-chk">+1</span>
+            <span><strong>+1 Bonus 60-Min Live Class ($20 value)</strong> added to any 8, 16, or 24-lesson package <em>(turns 8 classes into 9)</em>.</span>
+          </div>
+          <div style="display:flex;gap:10px;align-items:flex-start;">
+            <span class="sp-chk">✓</span>
+            <span><strong>Lockable via the $7 Trial:</strong> Book a $7 1-on-1 Trial <em>or</em> any package before <strong class="js-sp-cd">59:59</strong> to permanently save this bonus to your account.</span>
+          </div>
+        </div>
+        <div id="spModalHoldBox" style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:14px;background:#f8fafc;border:1px solid rgba(11,42,91,0.1);margin-bottom:15px;">
+          <div>
+            <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#0b2a5b;">Reserved for your session</div>
+            <div style="font-size:12px;color:#64748b;">Auto-releases to next learner at 00:00</div>
+          </div>
+          <div class="js-sp-cd" style="font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:#096b68;">59:59</div>
+        </div>
+        <button type="button" id="spApplyBtn" style="width:100%;padding:13px 18px;border-radius:999px;border:none;background:linear-gradient(135deg,#0fa6a3,#096b68);color:#fff;font-size:14.5px;font-weight:800;cursor:pointer;box-shadow:0 10px 24px -10px rgba(9,107,104,0.75);">
+          Apply Pass &amp; View Pricing →
+        </button>
+        <div style="text-align:center;margin-top:9px;">
+          <button type="button" id="spReleaseBtn" style="background:none;border:none;color:#64748b;font-size:12.5px;text-decoration:underline;cursor:pointer;">
+            Dismiss — release my spot to next learner
+          </button>
+        </div>
+      </div>
+    `;
+
+    const miniPill = document.createElement('button');
+    miniPill.type = 'button';
+    miniPill.className = 'sp-mini-pill';
+    miniPill.id = 'spMiniPill';
+    miniPill.innerHTML = `Scholar Pass (+1 Class) · <span class="js-sp-cd" style="color:#5eead4;font-variant-numeric:tabular-nums;">59:59</span>`;
+
+    document.body.appendChild(backdrop);
+    document.body.appendChild(modal);
+    document.body.appendChild(miniPill);
+
+    function renderPips() {
+      let h = '<span style="display:inline-flex;gap:4px;margin-left:6px;vertical-align:middle;">';
+      for (let i = 0; i < spState.quotaLimit; i++) {
+        const open = i < spState.quotaRemaining;
+        const color = spState.remainingSec <= 600 ? '#fbbf24' : '#5eead4';
+        h += `<span style="width:8px;height:8px;border-radius:2px;background:${open ? color : 'rgba(255,255,255,0.22)'};"></span>`;
+      }
+      return h + '</span>';
+    }
+
+    function syncPriceCards(active) {
+      $$('.price-card', pricingSec).forEach((card) => {
+        const isTrial = card.classList.contains('featured');
+        const chip = $('.lang-chip', card);
+        const h3 = $('h3', card);
+        const list = $('ul.check', card);
+        const cta = $('a.btn', card);
+
+        if (chip && !chip.dataset.origText) chip.dataset.origText = chip.textContent;
+        if (cta && !cta.dataset.origText) cta.dataset.origText = cta.textContent;
+
+        let pill = $('.sp-bonus-pill', card);
+        if (active) {
+          if (!pill && h3) {
+            pill = document.createElement('div');
+            pill.className = 'sp-bonus-pill';
+            h3.insertAdjacentElement('afterend', pill);
+          }
+          if (isTrial) {
+            if (pill) pill.textContent = '⚡ Locks Your +1 Bonus Class ($20 Value)';
+            if (list && !$('.js-sp-trial-bullet', list)) {
+              const li = document.createElement('li');
+              li.className = 'js-sp-trial-bullet';
+              li.innerHTML = '<strong style="color:#5eead4;">Locks +1 Bonus 60-Min Lesson ($20 value) to your account</strong>';
+              list.insertBefore(li, list.firstChild);
+            }
+          } else {
+            const origChip = chip ? chip.dataset.origText : '';
+            const match = origChip.match(/(\d+)\s+Lessons/i);
+            const base = match ? parseInt(match[1], 10) : 8;
+            if (chip) chip.textContent = origChip.replace(`${base} Lessons`, `${base + 1} Lessons (${base}+1)`);
+            if (pill) pill.textContent = `🎁 +1 Scholar Bonus (${base} → ${base + 1} Classes)`;
+            if (cta && cta.dataset.origText) {
+              cta.textContent = cta.dataset.origText.replace(`(${base})`, `(${base}+1 Bonus)`);
+            }
+          }
+          if (cta && cta.href && !cta.href.includes('scholar_pass=')) {
+            cta.href += (cta.href.includes('?') ? '&' : '?') + 'scholar_pass=1';
+          }
+        } else {
+          if (pill) pill.remove();
+          const tb = $('.js-sp-trial-bullet', card);
+          if (tb) tb.remove();
+          if (chip && chip.dataset.origText) chip.textContent = chip.dataset.origText;
+          if (cta && cta.dataset.origText && !isTrial) cta.textContent = cta.dataset.origText;
+        }
+      });
+    }
+
+    function renderBanner(active) {
+      if (!bannerHost) return;
+      const urgent = active && spState.remainingSec <= 600;
+      if (active) {
+        bannerHost.innerHTML = `
+          <div class="sp-banner ${urgent ? 'urgent' : ''}">
+            <div style="max-width:680px;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+                <span style="padding:3px 10px;border-radius:999px;background:rgba(94,234,212,0.18);border:1px solid rgba(94,234,212,0.38);color:${urgent ? '#fde68a' : '#5eead4'};font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;">
+                  ${urgent ? 'Final 10 Mins · Spot Reassigning Soon' : 'Founding Learner Pass Active'}
+                </span>
+                <span style="font-size:12.5px;font-weight:700;color:#fde68a;">
+                  ${spState.quotaRemaining} of ${spState.quotaLimit} weekly spots left ${renderPips()}
+                </span>
+              </div>
+              <div style="font-size:17px;font-weight:800;color:#fff;">
+                +1 Bonus 60-Min Live Lesson ($20 Value) Applied to Your Pricing Below
+              </div>
+              <div style="font-size:13px;color:rgba(226,232,240,0.92);margin-top:3px;">
+                Book a <strong>$7 Live 1-on-1 Trial</strong> or any <strong>8, 16, or 24-lesson package</strong> before <strong>00:00</strong> to permanently lock this bonus to your account.
+              </div>
+            </div>
+            <div style="padding:10px 16px;border-radius:14px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);text-align:right;">
+              <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.05em;color:#e2e8f0;font-weight:700;">Spot Releases In</div>
+              <div class="js-sp-cd" style="font-size:23px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;">${fmtTime(spState.remainingSec)}</div>
+            </div>
+          </div>
+        `;
+      } else if (spState.status === 'expired' || spState.status === 'released') {
+        bannerHost.innerHTML = `
+          <div class="sp-banner expired">
+            <div>
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#cbd5e1;color:#334155;font-size:11px;font-weight:800;text-transform:uppercase;margin-bottom:4px;">
+                ${spState.status === 'released' ? 'Spot Released to Next Learner' : 'Pass Expired at 00:00 — Reassigned'}
+              </span>
+              <div style="font-size:16px;font-weight:800;color:#1e293b;">
+                Your 60-minute Founding Learner Pass hold has ended
+              </div>
+              <div style="font-size:13px;color:#475569;margin-top:2px;">
+                Unclaimed bonus spots automatically return to the weekly learner pool so another student can claim them. Standard rates are shown below.
+              </div>
+            </div>
+            <div style="padding:10px 16px;border-radius:14px;background:#cbd5e1;text-align:right;">
+              <div style="font-size:10.5px;text-transform:uppercase;color:#475569;font-weight:700;">Session Hold</div>
+              <div style="font-size:22px;font-weight:800;color:#334155;font-variant-numeric:tabular-nums;">00:00</div>
+            </div>
+          </div>
+        `;
+      } else {
+        bannerHost.innerHTML = '';
+      }
+    }
+
+    function syncScholarUI() {
+      const active = spState.status === 'held' && spState.remainingSec > 0;
+      const quotaTxt = $('#spModalQuotaTxt');
+      if (quotaTxt) quotaTxt.textContent = `WEEKLY SCHOLAR QUOTA · ${spState.quotaRemaining} OF ${spState.quotaLimit} SPOTS LEFT`;
+
+      modal.classList.toggle('open', spState.modalOpen && active);
+      backdrop.classList.toggle('open', spState.modalOpen && active);
+      miniPill.style.display = !spState.modalOpen && active ? 'inline-flex' : 'none';
+
+      const holdBox = $('#spModalHoldBox');
+      if (holdBox) {
+        holdBox.style.background = spState.remainingSec <= 600 ? '#fffbeb' : '#f8fafc';
+        holdBox.style.borderColor = spState.remainingSec <= 600 ? 'rgba(217,119,6,0.4)' : 'rgba(11,42,91,0.1)';
+      }
+
+      $$('.js-sp-cd').forEach((el) => { el.textContent = fmtTime(spState.remainingSec); });
+      renderBanner(active);
+      syncPriceCards(active);
+    }
+
+    function applyServerPayload(data, openModalOnClaim = false) {
+      if (!data) return;
+      if (data.pool) {
+        spState.quotaRemaining = Number(data.pool.remaining ?? 5);
+        spState.quotaLimit = Number(data.pool.quota_limit ?? 5);
+      }
+      const p = data.pass;
+      if (p && p.status === 'held' && p.hold_expires_at) {
+        const diffSec = Math.floor((new Date(p.hold_expires_at).getTime() - Date.now()) / 1000);
+        if (diffSec > 0) {
+          spState.status = 'held';
+          spState.remainingSec = diffSec;
+          if (openModalOnClaim) spState.modalOpen = true;
+        } else {
+          spState.status = 'expired';
+          spState.remainingSec = 0;
+          spState.modalOpen = false;
+        }
+      } else if (p && (p.status === 'expired' || p.status === 'released')) {
+        spState.status = p.status;
+        spState.remainingSec = 0;
+        spState.modalOpen = false;
+      } else if (data.sold_out) {
+        spState.status = 'sold_out';
+        spState.remainingSec = 0;
+        spState.modalOpen = false;
+      }
+      syncScholarUI();
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch(`/api/scholar-pass/status?session_key=${encodeURIComponent(sessionKey)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        applyServerPayload(data, false);
+      } catch (_) {}
+    }
+
+    async function claimOnScroll() {
+      if (spState.claiming || spState.status !== 'waiting_scroll') return;
+      spState.claiming = true;
+      try {
+        const res = await fetch('/api/scholar-pass/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_key: sessionKey }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          applyServerPayload(data, true);
+        }
+      } catch (_) {
+      } finally {
+        spState.claiming = false;
+      }
+    }
+
+    backdrop.addEventListener('click', () => { spState.modalOpen = false; syncScholarUI(); });
+    $('#spModalCloseBtn')?.addEventListener('click', () => { spState.modalOpen = false; syncScholarUI(); });
+    miniPill.addEventListener('click', () => { spState.modalOpen = true; syncScholarUI(); });
+    $('#spApplyBtn')?.addEventListener('click', () => {
+      spState.modalOpen = false;
+      syncScholarUI();
+      pricingSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('#spReleaseBtn')?.addEventListener('click', async () => {
+      spState.modalOpen = false;
+      spState.status = 'released';
+      spState.remainingSec = 0;
+      syncScholarUI();
+      try {
+        const res = await fetch('/api/scholar-pass/release', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_key: sessionKey }),
+        });
+        if (res.ok) applyServerPayload(await res.json(), false);
+      } catch (_) {}
+      pricingSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    window.addEventListener('scroll', () => {
+      if (spState.status !== 'waiting_scroll') return;
+      const pricingTop = pricingSec.getBoundingClientRect().top;
+      if (window.scrollY > 220 || pricingTop < window.innerHeight * 0.85) {
+        claimOnScroll();
+      }
+    }, { passive: true });
+
+    setInterval(() => {
+      if (spState.status === 'held' && spState.remainingSec > 0) {
+        spState.remainingSec--;
+        if (spState.remainingSec <= 0) {
+          spState.status = 'expired';
+          spState.modalOpen = false;
+          spState.quotaRemaining = Math.min(spState.quotaLimit, spState.quotaRemaining + 1);
+          syncScholarUI();
+          return;
+        }
+        $$('.js-sp-cd').forEach((el) => { el.textContent = fmtTime(spState.remainingSec); });
+      }
+    }, 1000);
+
+    fetchStatus();
+  })();
 })();

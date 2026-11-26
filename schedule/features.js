@@ -63,6 +63,34 @@ window.SPEAKO_FEATURES = (function () {
     `;
   }
 
+  const trackedEvents = new Set();
+
+  async function trackActivitySilent(activityType, refId, reRender = false) {
+    if (!isOn("MINDMAP_5A") || !window.STATE || !STATE.user || STATE.user.role !== "student") return;
+    const key = `${activityType}:${refId || "daily"}`;
+    if (trackedEvents.has(key)) return;
+    trackedEvents.add(key);
+    try {
+      const prevStars = Number(STATE.gamification?.stars || 0);
+      const prevBadges = (STATE.gamification?.badges || []).length;
+      const res = await api("/api/activity", { activity_type: activityType, ref_id: refId || "daily" });
+      if (res && res.gamification) {
+        STATE.gamification = res.gamification;
+        const gainedStars = Number(res.gamification.stars || 0) - prevStars;
+        const newBadgeCount = (res.gamification.badges || []).length;
+        if (newBadgeCount > prevBadges) {
+          const newest = res.gamification.badges[0];
+          showToast(`🏅 Milestone Unlocked: ${newest ? newest.title : "New Badge"}! (+${gainedStars} ⭐)`);
+        } else if (gainedStars > 0) {
+          showToast(`+${gainedStars} ⭐ Stars & XP earned!`);
+        }
+        if (reRender) renderCurrentPortal(false);
+      }
+    } catch (_) {
+      trackedEvents.delete(key);
+    }
+  }
+
   async function logDailyPractice() {
     try {
       const res = await api("/api/activity", { activity_type: "practice", ref_id: "dashboard" });
@@ -74,22 +102,37 @@ window.SPEAKO_FEATURES = (function () {
     }
   }
 
-  async function toggleVaultWord(courseId, lessonNumber, phrase) {
+  async function toggleVaultWord(courseId, lessonNumber, phrase, btnEl) {
     if (!isOn("MINDMAP_5A")) return;
     const vault = (STATE.gamification && STATE.gamification.word_vault) || [];
     const existing = vault.find((w) => w.phrase === phrase && w.course_id === courseId);
     try {
       if (existing) {
         const res = await api("/api/vault/remove", { id: existing.id });
-        STATE.gamification.word_vault = res.word_vault;
+        if (STATE.gamification) STATE.gamification.word_vault = res.word_vault;
+        if (btnEl) {
+          btnEl.textContent = "☆";
+          btnEl.style.color = "";
+        }
         showToast("Removed from Word Vault");
       } else {
+        const prevBadges = (STATE.gamification?.badges || []).length;
         const res = await api("/api/vault/add", { course_id: courseId, lesson_number: lessonNumber, phrase });
-        STATE.gamification = res.gamification || STATE.gamification;
+        STATE.gamification = res.gamification || STATE.gamification || {};
         STATE.gamification.word_vault = res.word_vault;
-        showToast("Saved to Word Vault ★");
+        if (btnEl) {
+          btnEl.textContent = "★";
+          btnEl.style.color = "#D97706";
+        }
+        if ((STATE.gamification.badges || []).length > prevBadges) {
+          showToast("Saved to Word Vault ★ · 🏅 Word Collector Badge Unlocked!");
+        } else {
+          showToast("Saved to Word Vault ★");
+        }
       }
-      renderCurrentPortal(false);
+      const bd = document.getElementById("modal-backdrop");
+      const modalOpen = bd && bd.classList.contains("open");
+      if (!modalOpen) renderCurrentPortal(false);
     } catch (e) {
       showToast(e.message);
     }
@@ -101,36 +144,44 @@ window.SPEAKO_FEATURES = (function () {
     const q = (searchQuery || "").toLowerCase();
     const filtered = q ? vault.filter((w) => w.phrase.toLowerCase().includes(q) || (w.notes || "").toLowerCase().includes(q)) : vault;
 
+    const listHtml =
+      filtered.length === 0
+        ? `<div style="padding:24px;text-align:center;color:var(--muted);">No saved words match. Star (☆) any word in a lesson!</div>`
+        : `<div style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;">
+            ${filtered
+              .map(
+                (w) => `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;background:var(--bg);gap:10px;">
+                <div>
+                  <strong>${esc(w.phrase)}</strong>
+                  <div style="font-size:12px;color:var(--muted);">${esc(w.course_id)} · Lesson ${w.lesson_number}</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn btn-ghost btn-sm" data-phrase="${esc(w.phrase)}" data-course="${esc(w.course_id)}" onclick="SPEAKO_FEATURES.playPhraseAudio(this.dataset.phrase, this.dataset.course, this)" title="Listen to pronunciation">🔊</button>
+                  <button class="btn btn-ghost btn-sm" style="color:#DC2626;" data-id="${esc(w.id)}" onclick="SPEAKO_FEATURES.removeVaultItem(this.dataset.id)" title="Remove word">✕</button>
+                </div>
+              </div>
+            `
+              )
+              .join("")}
+          </div>`;
+
+    const existingList = document.getElementById("word-vault-results");
+    const bd = document.getElementById("modal-backdrop");
+    if (existingList && bd && bd.classList.contains("open") && document.activeElement?.id === "word-vault-search") {
+      existingList.innerHTML = listHtml;
+      return;
+    }
+
     openModal(`
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
           <span class="pill-tag">📚 My Word Vault</span>
-          <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕ Close</button>
+          <button class="btn btn-ghost btn-sm" onclick="closeModal();renderCurrentPortal(false)">✕ Close</button>
         </div>
         <h2 style="font-size:22px;">Saved Tricky Words (${vault.length})</h2>
-        <input class="input" style="margin:12px 0;" placeholder="Search saved words..." value="${esc(searchQuery)}" oninput="SPEAKO_FEATURES.openWordVaultModal(this.value)" />
-        ${
-          filtered.length === 0
-            ? `<div style="padding:24px;text-align:center;color:var(--muted);">No saved words match. Star any word in a lesson!</div>`
-            : `<div style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;">
-                ${filtered
-                  .map(
-                    (w) => `
-                  <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;background:var(--bg);gap:10px;">
-                    <div>
-                      <strong>${esc(w.phrase)}</strong>
-                      <div style="font-size:12px;color:var(--muted);">${esc(w.course_id)} · Lesson ${w.lesson_number}</div>
-                    </div>
-                    <div style="display:flex;gap:6px;">
-                      <button class="btn btn-ghost btn-sm" onclick="SPEAKO_FEATURES.playPhraseAudio('${esc(w.phrase)}')">🔊</button>
-                      <button class="btn btn-ghost btn-sm" style="color:#DC2626;" onclick="SPEAKO_FEATURES.removeVaultItem('${esc(w.id)}')">✕</button>
-                    </div>
-                  </div>
-                `
-                  )
-                  .join("")}
-              </div>`
-        }
+        <input id="word-vault-search" class="input" style="margin:12px 0;" placeholder="Search saved words..." value="${esc(searchQuery)}" oninput="SPEAKO_FEATURES.openWordVaultModal(this.value)" />
+        <div id="word-vault-results">${listHtml}</div>
       </div>
     `);
   }
@@ -139,23 +190,75 @@ window.SPEAKO_FEATURES = (function () {
     try {
       const res = await api("/api/vault/remove", { id });
       STATE.gamification.word_vault = res.word_vault;
-      openWordVaultModal();
+      openWordVaultModal(document.getElementById("word-vault-search")?.value || "");
     } catch (e) {
       showToast(e.message);
     }
   }
 
-  function playPhraseAudio(phrase) {
-    if (window.SpeakoTTS && typeof window.SpeakoTTS.play === "function") {
-      const ok = window.SpeakoTTS.play(phrase);
+  function extractSpeakablePhrase(phrase, courseId) {
+    const raw = String(phrase || "").trim();
+    const hasThai = /[\u0E00-\u0E7F]/.test(raw);
+    if (hasThai || courseId === "thai") {
+      if (window.SPEAKO_TTS && typeof window.SPEAKO_TTS.extract === "function") {
+        return window.SPEAKO_TTS.extract(raw);
+      }
+      const outside = raw.replace(/\([^)]*\)/g, " ");
+      const thaiOnly = outside.replace(/[^\u0E00-\u0E7F\s]/g, " ").replace(/\s+/g, " ").trim();
+      return thaiOnly || raw;
+    }
+    return raw.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim() || raw;
+  }
+
+  function playPhraseAudio(phrase, courseId = "", btnEl = null) {
+    const raw = String(phrase || "").trim();
+    if (!raw) return;
+    const isThai = /[\u0E00-\u0E7F]/.test(raw) || (courseId === "thai" && /[\u0E00-\u0E7F]/.test(raw));
+    const tts = window.SPEAKO_TTS || window.SpeakoTTS;
+
+    if (btnEl) btnEl.style.opacity = "0.6";
+    const restoreBtn = () => {
+      if (btnEl) btnEl.style.opacity = "1";
+    };
+
+    const refSlug = extractSpeakablePhrase(raw, courseId).slice(0, 32) || "audio";
+    trackActivitySilent("audio", `listen:${refSlug}`);
+
+    if (isThai && tts && typeof tts.play === "function") {
+      const ok = tts.play(raw, { onEnd: restoreBtn, onError: restoreBtn });
       if (ok) return;
     }
+
     if ("speechSynthesis" in window) {
-      const u = new SpeechSynthesisUtterance(phrase);
-      window.speechSynthesis.speak(u);
-    } else {
-      showToast("Audio playback unavailable on this device.");
+      try {
+        window.speechSynthesis.cancel();
+        const textToSpeak = extractSpeakablePhrase(raw, courseId).replace(/\s*\/\s*/g, ", ");
+        const u = new SpeechSynthesisUtterance(textToSpeak);
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        if (isThai) {
+          const thVoice = voices.find((v) => /^th([-_]|$)/i.test(v.lang));
+          if (!thVoice) {
+            restoreBtn();
+            showToast("Native Thai clip unavailable on this device.");
+            return;
+          }
+          u.voice = thVoice;
+          u.lang = thVoice.lang;
+        } else {
+          const enVoice = voices.find((v) => /^en([-_]|$)/i.test(v.lang));
+          if (enVoice) u.voice = enVoice;
+          u.lang = "en-US";
+        }
+        u.onend = restoreBtn;
+        u.onerror = restoreBtn;
+        window.speechSynthesis.speak(u);
+        return;
+      } catch (_) {
+        restoreBtn();
+      }
     }
+    restoreBtn();
+    showToast("Audio playback unavailable on this device.");
   }
 
   // ---------------- PHASE 5B: VOICE RECORDING, BEST SCORES, CUSTOM DECKS ----------------
@@ -197,8 +300,10 @@ window.SPEAKO_FEATURES = (function () {
               duration_ms: durationMs,
             });
             STATE.voice_recordings = res.voice_recordings;
-            // Simple duration-match score (target ~1500ms-2500ms)
-            const targetMs = Math.max(1000, phrase.length * 90);
+            if (res.gamification) STATE.gamification = res.gamification;
+            trackActivitySilent("practice", `record:${courseId}:${lessonNumber}`);
+            const speakableLen = Math.max(4, extractSpeakablePhrase(phrase, courseId).length);
+            const targetMs = Math.max(900, speakableLen * 110);
             const diff = Math.abs(durationMs - targetMs);
             const score = Math.max(40, Math.round(100 - (diff / targetMs) * 50));
             const sres = await api("/api/scores/save", { course_id: courseId, phrase, score });
@@ -424,6 +529,15 @@ window.SPEAKO_FEATURES = (function () {
     const f = flags();
     const killOn = Boolean(f.CAMPAIGNS_KILL_SWITCH !== false);
     const dryOn = Boolean(f.CAMPAIGNS_DRY_RUN !== false);
+    const pool = STATE.scholar_pool || {
+      week_key: "Current Week",
+      quota_limit: 5,
+      remaining: 5,
+      active_holds: 0,
+      locked_trials: 0,
+      redeemed_packages: 0,
+      expired_recycled: 0,
+    };
 
     main.innerHTML = `
       <div class="page-hero">
@@ -437,6 +551,44 @@ window.SPEAKO_FEATURES = (function () {
             ${killOn ? "Resume Scheduler (Flip Kill Switch OFF)" : "🛑 PAUSE EVERYTHING (Kill Switch ON)"}
           </button>
           <button class="btn btn-outline" onclick="SPEAKO_FEATURES.runCampaignDryRun()">▶ Run Scheduler Check</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px;border:1px solid rgba(15,166,163,0.3);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+          <div>
+            <span class="pill-tag">Live Website Scarcity Engine (${esc(pool.week_key)})</span>
+            <h3 style="margin:10px 0 4px;">Weekly Founding Learner / Scholar Pass Pool</h3>
+            <p style="font-size:13.5px;color:var(--muted);margin:0;">Syncs directly with <code>speakolanguages.com</code> via Cloudflare D1.</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span class="pill-tag" style="background:rgba(15,166,163,0.14);color:#096b68;font-weight:800;">${pool.remaining} of ${pool.quota_limit} Spots Left</span>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;">
+              Weekly Cap:
+              <select class="btn btn-outline btn-sm" onchange="SPEAKO_FEATURES.setScholarQuota(this.value)">
+                ${[3, 5, 8, 10, 15].map((n) => `<option value="${n}" ${Number(pool.quota_limit) === n ? "selected" : ""}>${n}</option>`).join("")}
+              </select>
+            </label>
+            <button class="btn btn-outline btn-sm" onclick="SPEAKO_FEATURES.resetScholarHolds()">Reset Unclaimed Holds</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:18px;">
+          <div style="padding:14px;border-radius:14px;background:#f8fafc;border:1px solid rgba(11,42,91,0.08);">
+            <div style="font-size:12px;color:var(--muted);font-weight:600;">Active 60m Holds</div>
+            <div style="font-size:24px;font-weight:800;color:var(--navy);margin-top:4px;">${pool.active_holds}</div>
+          </div>
+          <div style="padding:14px;border-radius:14px;background:#f8fafc;border:1px solid rgba(11,42,91,0.08);">
+            <div style="font-size:12px;color:var(--muted);font-weight:600;">Locked via $7 Trial</div>
+            <div style="font-size:24px;font-weight:800;color:#096b68;margin-top:4px;">${pool.locked_trials}</div>
+          </div>
+          <div style="padding:14px;border-radius:14px;background:#f8fafc;border:1px solid rgba(11,42,91,0.08);">
+            <div style="font-size:12px;color:var(--muted);font-weight:600;">Redeemed Packages</div>
+            <div style="font-size:24px;font-weight:800;color:var(--navy);margin-top:4px;">${pool.redeemed_packages}</div>
+          </div>
+          <div style="padding:14px;border-radius:14px;background:#f8fafc;border:1px solid rgba(11,42,91,0.08);">
+            <div style="font-size:12px;color:var(--muted);font-weight:600;">Expired &amp; Recycled</div>
+            <div style="font-size:24px;font-weight:800;color:var(--muted);margin-top:4px;">${pool.expired_recycled}</div>
+          </div>
         </div>
       </div>
 
@@ -555,8 +707,32 @@ window.SPEAKO_FEATURES = (function () {
     `);
   }
 
+  async function resetScholarHolds() {
+    try {
+      const res = await api("/api/admin/scholar-pass/reset-holds", {});
+      STATE.scholar_pool = res.pool;
+      showToast("Unclaimed 60-minute Scholar holds released back to pool.");
+      renderCurrentPortal(false);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function setScholarQuota(limit) {
+    try {
+      const res = await api("/api/admin/scholar-pass/set-quota", { quota_limit: Number(limit) || 5 });
+      STATE.scholar_pool = res.pool;
+      showToast(`Weekly Scholar Pass quota updated to ${res.pool?.quota_limit || limit}.`);
+      renderCurrentPortal(false);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
   return {
     isOn,
+    trackActivitySilent,
+    extractSpeakablePhrase,
     renderDashboardGamification,
     logDailyPractice,
     toggleVaultWord,
@@ -579,5 +755,7 @@ window.SPEAKO_FEATURES = (function () {
     runCampaignDryRun,
     setCampaignStatus,
     previewCampaign,
+    resetScholarHolds,
+    setScholarQuota,
   };
 })();

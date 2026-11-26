@@ -8,6 +8,20 @@
   var cache = Object.create(null);
   var currentAudio = null;
   var currentCleanup = null;
+  var ALIASES = {
+    "เช็คบิล": "เช็คบิลด้วย",
+    "พูดช้าๆ": "พูดช้าๆ หน่อย",
+    "อีกที": "พูดอีกครั้งได้ไหม",
+    "พูดช้าๆ ได้ไหม": "พูดช้าๆ หน่อย",
+    "ช่วยหน่อยได้ไหม": "ช่วยหน่อย",
+    "ช่วย": "ช่วยหน่อย",
+    "อยากได้": "ผมอยากได้",
+    "มาจาก": "ผมมาจาก",
+    "คุณ": "คุณชื่ออะไร",
+    "ร้อย": "หนึ่งร้อย",
+    "ขวา": "เลี้ยวขวา",
+    "ร้านขายยา": "ยา"
+  };
   function normalize(raw) {
     return String(raw || '')
       .replace(/<[^>]+>/g, '')
@@ -21,11 +35,52 @@
       .replace(/\s+/g, ' ')
       .trim();
   }
+  function extractSpeakableText(raw) {
+    var s = String(raw || '').trim();
+    if (/[\u0E00-\u0E7F]/.test(s)) {
+      var outside = s.replace(/\([^)]*\)/g, ' ');
+      var insideMatches = s.match(/\(([^)]*)\)/g) || [];
+      var inside = insideMatches.map(function (m) { return m.slice(1, -1); }).join(' ');
+      var src = /[\u0E00-\u0E7F]/.test(outside) ? outside : inside;
+      var cleaned = src.replace(/[^\u0E00-\u0E7F\s\/,–—]/g, ' ').replace(/\s+/g, ' ').trim();
+      return cleaned || s;
+    }
+    return s.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() || s;
+  }
+  function resolveKeyToId(k) {
+    var n = normalize(k);
+    if (!n) return null;
+    if (MAP[n]) return MAP[n];
+    if (ALIASES[n] && MAP[ALIASES[n]]) return MAP[ALIASES[n]];
+    if (MAP[n + 'ครับ']) return MAP[n + 'ครับ'];
+    var thaiOnly = n.replace(/[^\u0E00-\u0E7F\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (thaiOnly) {
+      if (MAP[thaiOnly]) return MAP[thaiOnly];
+      if (ALIASES[thaiOnly] && MAP[ALIASES[thaiOnly]]) return MAP[ALIASES[thaiOnly]];
+      if (MAP[thaiOnly + 'ครับ']) return MAP[thaiOnly + 'ครับ'];
+    }
+    return null;
+  }
+  function resolveUrls(raw) {
+    var directId = resolveKeyToId(raw);
+    if (directId) return [baseUrl + directId + '.mp3'];
+    var speakable = extractSpeakableText(raw);
+    var spId = resolveKeyToId(speakable);
+    if (spId) return [baseUrl + spId + '.mp3'];
+    var parts = speakable.split(/\s*(?:\/|,|–|—)\s*/).filter(Boolean);
+    var urls = [];
+    for (var i = 0; i < parts.length; i++) {
+      var pid = resolveKeyToId(parts[i]);
+      if (pid) {
+        var u = baseUrl + pid + '.mp3';
+        if (urls.indexOf(u) === -1) urls.push(u);
+      }
+    }
+    return urls;
+  }
   function resolveUrl(raw) {
-    var key = normalize(raw);
-    var id = MAP[key];
-    if (!id) return null;
-    return baseUrl + id + '.mp3';
+    var urls = resolveUrls(raw);
+    return urls.length ? urls[0] : null;
   }
   function getAudio(url) {
     if (!cache[url]) {
@@ -47,46 +102,77 @@
     }
   }
   function preload(raw) {
-    var url = resolveUrl(raw);
-    if (url) getAudio(url);
+    var urls = resolveUrls(raw);
+    for (var i = 0; i < urls.length; i++) getAudio(urls[i]);
   }
   function play(raw, opts) {
     opts = opts || {};
-    var url = resolveUrl(raw);
+    var urls = resolveUrls(raw);
     stop();
-    if (!url) {
+    if (!urls.length) {
       if (typeof opts.onError === 'function') opts.onError();
       return false;
     }
-    var audio = getAudio(url);
-    currentAudio = audio;
-    var done = false;
-    function finish(isErr) {
-      if (done) return;
-      done = true;
-      audio.onended = null;
-      audio.onerror = null;
-      if (currentAudio === audio) currentAudio = null;
+    var cancelled = false;
+    var idx = 0;
+    function finishAll(isErr) {
+      if (cancelled) return;
+      cancelled = true;
+      currentAudio = null;
       if (currentCleanup === cleanup) currentCleanup = null;
       if (isErr && typeof opts.onError === 'function') opts.onError();
       else if (typeof opts.onEnd === 'function') opts.onEnd();
     }
-    function cleanup() { finish(false); }
-    currentCleanup = cleanup;
-    try { audio.currentTime = 0; } catch (_) {}
-    audio.playbackRate = opts.rate || 1;
-    audio.onended = function () { finish(false); };
-    audio.onerror = function () { finish(true); };
-    if (typeof opts.onStart === 'function') opts.onStart();
-    var p = audio.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(function () { finish(true); });
+    function cleanup() {
+      cancelled = true;
+      if (currentAudio) {
+        currentAudio.onended = null;
+        currentAudio.onerror = null;
+      }
+      if (typeof opts.onEnd === 'function') opts.onEnd();
     }
+    currentCleanup = cleanup;
+    if (typeof opts.onStart === 'function') opts.onStart();
+    function playStep() {
+      if (cancelled) return;
+      if (idx >= urls.length) {
+        finishAll(false);
+        return;
+      }
+      var audio = getAudio(urls[idx++]);
+      currentAudio = audio;
+      try { audio.currentTime = 0; } catch (_) {}
+      audio.playbackRate = opts.rate || 1;
+      audio.onended = function () {
+        audio.onended = null;
+        audio.onerror = null;
+        playStep();
+      };
+      audio.onerror = function () {
+        audio.onended = null;
+        audio.onerror = null;
+        finishAll(true);
+      };
+      var p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function () { finishAll(true); });
+      }
+    }
+    playStep();
     return true;
   }
   document.addEventListener('pointerenter', function (e) {
     var el = e.target && e.target.closest && e.target.closest('[data-speak],[data-say]');
     if (el) preload(el.dataset.speak || el.dataset.say);
   }, true);
-  window.SPEAKO_TTS = { play: play, stop: stop, preload: preload, has: function (r) { return !!resolveUrl(r); }, ready: true };
+  var apiObj = {
+    play: play,
+    stop: stop,
+    preload: preload,
+    extract: extractSpeakableText,
+    has: function (r) { return resolveUrls(r).length > 0; },
+    ready: true
+  };
+  window.SPEAKO_TTS = apiObj;
+  window.SpeakoTTS = apiObj;
 })();

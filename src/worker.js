@@ -593,10 +593,454 @@ async function ensureSchema(db) {
     for (const [col, ddl] of txAdditions) {
       if (!txCols.has(col)) await db.prepare(`ALTER TABLE transactions ADD COLUMN ${col} ${ddl}`).run();
     }
+
+    await ensureMindmapSchema(db);
+    await ensureScholarPassSchema(db);
     _schemaEnsured = true;
   } catch (err) {
     console.error("ensureSchema error:", err);
   }
+}
+
+const DEFAULT_FEATURE_FLAGS = {
+  MINDMAP_5A: true,
+  MINDMAP_5B: true,
+  MINDMAP_5C: true,
+  MINDMAP_5D_SOCIAL: true,
+  CAMPAIGNS_SCHEDULER: false,
+  CAMPAIGNS_DRY_RUN: true,
+  CAMPAIGNS_KILL_SWITCH: true,
+  MARKETING_EMAIL_SENDING: false,
+};
+
+const MILESTONE_BADGES = [
+  { id: "first_lesson", title: "First Step", description: "Completed your first lesson or activity.", icon: "🌱", metric: "activities", threshold: 1 },
+  { id: "streak_5", title: "5-Day Flame", description: "Practiced 5 days in a row!", icon: "🔥", metric: "longest_streak", threshold: 5 },
+  { id: "stars_100", title: "100 Stars", description: "Collected 100 stars across lessons & practice.", icon: "⭐", metric: "total_stars", threshold: 100 },
+  { id: "vocab_10", title: "Word Collector", description: "Saved 10 tricky words to your Word Vault.", icon: "📚", metric: "vault_count", threshold: 10 },
+];
+
+const AVAILABLE_TOPICS = [
+  { id: "travel", label: "Travel & Directions" },
+  { id: "food", label: "Food & Ordering" },
+  { id: "work", label: "Work & Meetings" },
+  { id: "daily_life", label: "Daily Life" },
+  { id: "shopping", label: "Shopping & Bargaining" },
+  { id: "emergencies", label: "Health & Emergencies" },
+  { id: "culture", label: "Culture & Introductions" },
+];
+
+const MASCOT_ITEMS = {
+  outfits: [
+    { id: "default", label: "Classic Tee", icon: "👕" },
+    { id: "thai_silk", label: "Thai Silk", icon: "👘" },
+    { id: "graduate", label: "Scholar Robe", icon: "🎓" },
+    { id: "explorer", label: "Explorer Vest", icon: "🧭" },
+    { id: "chef", label: "Street Food Apron", icon: "🍜" },
+  ],
+  accessories: [
+    { id: "none", label: "None", icon: "✨" },
+    { id: "glasses", label: "Round Glasses", icon: "👓" },
+    { id: "headphones", label: "Studio Headphones", icon: "🎧" },
+    { id: "hat", label: "Sun Hat", icon: "👒" },
+    { id: "scarf", label: "Cozy Scarf", icon: "🧣" },
+  ],
+};
+
+async function ensureScholarPassSchema(db) {
+  const statements = [
+    `CREATE TABLE IF NOT EXISTS scholar_passes (
+      id TEXT PRIMARY KEY,
+      week_key TEXT NOT NULL,
+      session_key TEXT NOT NULL,
+      user_id TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'held',
+      bonus_lessons INTEGER NOT NULL DEFAULT 1,
+      hold_expires_at TEXT NOT NULL,
+      vault_expires_at TEXT DEFAULT '',
+      trial_booking_id TEXT DEFAULT '',
+      redeemed_tx_id TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_scholar_passes_week ON scholar_passes(week_key, status)`,
+    `CREATE INDEX IF NOT EXISTS idx_scholar_passes_session ON scholar_passes(session_key, week_key)`,
+    `CREATE INDEX IF NOT EXISTS idx_scholar_passes_user ON scholar_passes(user_id, status)`,
+    `CREATE TABLE IF NOT EXISTS scholar_pass_config (
+      week_key TEXT PRIMARY KEY,
+      quota_limit INTEGER NOT NULL DEFAULT 5,
+      updated_at TEXT NOT NULL
+    )`,
+  ];
+  for (const sql of statements) {
+    await db.prepare(sql).run();
+  }
+}
+
+function getIsoWeekKey(ms = Date.now()) {
+  const d = bangkokDate(ms);
+  const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((utc - yearStart) / 86400000 + 1) / 7);
+  return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+}
+
+async function expireStaleScholarHolds(db) {
+  const now = nowIso();
+  await db
+    .prepare("UPDATE scholar_passes SET status = 'expired', updated_at = ? WHERE status = 'held' AND hold_expires_at <= ?")
+    .bind(now, now)
+    .run();
+  await db
+    .prepare("UPDATE scholar_passes SET status = 'expired', updated_at = ? WHERE status = 'locked' AND vault_expires_at != '' AND vault_expires_at <= ?")
+    .bind(now, now)
+    .run();
+}
+
+async function getScholarPoolStats(db, weekKey = getIsoWeekKey()) {
+  await expireStaleScholarHolds(db);
+  const cfg = await db.prepare("SELECT quota_limit FROM scholar_pass_config WHERE week_key = ?").bind(weekKey).first();
+  const quotaLimit = Math.max(1, Number(cfg?.quota_limit || 5));
+  const rows = (await db.prepare("SELECT status, COUNT(*) AS cnt FROM scholar_passes WHERE week_key = ? GROUP BY status").bind(weekKey).all()).results || [];
+  const counts = { held: 0, locked: 0, redeemed: 0, expired: 0, released: 0 };
+  for (const r of rows) {
+    if (r.status in counts) counts[r.status] = Number(r.cnt || 0);
+  }
+  const used = counts.held + counts.locked + counts.redeemed;
+  const remaining = Math.max(0, quotaLimit - used);
+  return {
+    week_key: weekKey,
+    quota_limit: quotaLimit,
+    remaining,
+    used,
+    active_holds: counts.held,
+    locked_trials: counts.locked,
+    redeemed_packages: counts.redeemed,
+    expired_recycled: counts.expired + counts.released,
+  };
+}
+
+async function getViewerScholarPass(db, weekKey, sessionKey, userId = "") {
+  await expireStaleScholarHolds(db);
+  if (userId) {
+    const byUser = await db
+      .prepare("SELECT * FROM scholar_passes WHERE user_id = ? AND status IN ('locked', 'held') ORDER BY created_at DESC LIMIT 1")
+      .bind(userId)
+      .first();
+    if (byUser) return byUser;
+  }
+  if (sessionKey) {
+    const bySession = await db
+      .prepare("SELECT * FROM scholar_passes WHERE week_key = ? AND session_key = ? ORDER BY created_at DESC LIMIT 1")
+      .bind(weekKey, sessionKey)
+      .first();
+    if (bySession) return bySession;
+  }
+  return null;
+}
+
+async function lockScholarPassForTrial(db, userId, sessionKey, bookingId) {
+  const weekKey = getIsoWeekKey();
+  await expireStaleScholarHolds(db);
+  const ts = nowIso();
+  const vaultExpires = new Date(Date.now() + 7 * 86400 * 1000).toISOString();
+  let pass = null;
+  if (userId) {
+    pass = await db
+      .prepare("SELECT * FROM scholar_passes WHERE user_id = ? AND status = 'held' ORDER BY created_at DESC LIMIT 1")
+      .bind(userId)
+      .first();
+  }
+  if (!pass && sessionKey) {
+    pass = await db
+      .prepare("SELECT * FROM scholar_passes WHERE week_key = ? AND session_key = ? AND status = 'held' ORDER BY created_at DESC LIMIT 1")
+      .bind(weekKey, sessionKey)
+      .first();
+  }
+  if (!pass) return null;
+  await db
+    .prepare(
+      "UPDATE scholar_passes SET status = 'locked', user_id = ?, vault_expires_at = ?, trial_booking_id = ?, updated_at = ? WHERE id = ?"
+    )
+    .bind(userId, vaultExpires, bookingId || "", ts, pass.id)
+    .run();
+  return db.prepare("SELECT * FROM scholar_passes WHERE id = ?").bind(pass.id).first();
+}
+
+async function redeemScholarPassForPackage(db, userId, txId) {
+  await expireStaleScholarHolds(db);
+  const pass = await db
+    .prepare("SELECT * FROM scholar_passes WHERE user_id = ? AND status IN ('locked', 'held') ORDER BY CASE status WHEN 'locked' THEN 0 ELSE 1 END, created_at DESC LIMIT 1")
+    .bind(userId)
+    .first();
+  if (!pass) return null;
+  const ts = nowIso();
+  await db
+    .prepare("UPDATE scholar_passes SET status = 'redeemed', redeemed_tx_id = ?, updated_at = ? WHERE id = ?")
+    .bind(txId || "", ts, pass.id)
+    .run();
+  return pass;
+}
+
+async function ensureMindmapSchema(db) {
+  const statements = [
+    `CREATE TABLE IF NOT EXISTS feature_flags (key TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS word_vault (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, course_id TEXT NOT NULL, lesson_number INTEGER NOT NULL DEFAULT 1, phrase TEXT NOT NULL, notes TEXT DEFAULT '', created_at TEXT NOT NULL, UNIQUE(user_id, course_id, phrase))`,
+    `CREATE TABLE IF NOT EXISTS user_activity_days (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, activity_date TEXT NOT NULL, activity_type TEXT NOT NULL, ref_id TEXT DEFAULT '', created_at TEXT NOT NULL, UNIQUE(user_id, activity_date, activity_type, ref_id))`,
+    `CREATE TABLE IF NOT EXISTS user_streaks (user_id TEXT PRIMARY KEY, current_streak INTEGER NOT NULL DEFAULT 0, longest_streak INTEGER NOT NULL DEFAULT 0, last_active_date TEXT DEFAULT '', timezone TEXT DEFAULT 'Asia/Bangkok', updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS user_xp_events (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, event_key TEXT NOT NULL, event_type TEXT NOT NULL, stars INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0, description TEXT DEFAULT '', created_at TEXT NOT NULL, UNIQUE(user_id, event_key))`,
+    `CREATE TABLE IF NOT EXISTS user_badges (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, badge_id TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, icon TEXT DEFAULT '🏅', earned_at TEXT NOT NULL, UNIQUE(user_id, badge_id))`,
+    `CREATE TABLE IF NOT EXISTS voice_recordings (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, course_id TEXT NOT NULL DEFAULT 'thai', lesson_number INTEGER NOT NULL DEFAULT 1, phrase TEXT NOT NULL, mime_type TEXT NOT NULL DEFAULT 'audio/webm', audio_b64 TEXT NOT NULL, byte_size INTEGER NOT NULL DEFAULT 0, duration_ms INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS phrase_scores (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, course_id TEXT NOT NULL, phrase TEXT NOT NULL, best_score REAL NOT NULL DEFAULT 0, last_score REAL NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0, improved INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, UNIQUE(user_id, course_id, phrase))`,
+    `CREATE TABLE IF NOT EXISTS custom_decks (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, course_id TEXT NOT NULL DEFAULT 'thai', items_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS user_preferences (user_id TEXT PRIMARY KEY, mascot_outfit TEXT NOT NULL DEFAULT 'default', mascot_accessory TEXT NOT NULL DEFAULT 'none', mascot_mood TEXT NOT NULL DEFAULT 'happy', favorite_topics_json TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS social_profiles (user_id TEXT PRIMARY KEY, leaderboard_opt_out INTEGER NOT NULL DEFAULT 0, group_id TEXT NOT NULL DEFAULT 'global', updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS study_notes (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, author_name TEXT NOT NULL, group_id TEXT NOT NULL DEFAULT 'global', content TEXT NOT NULL, cheers_count INTEGER NOT NULL DEFAULT 0, is_hidden INTEGER NOT NULL DEFAULT 0, removed_by_teacher INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS note_cheers (id TEXT PRIMARY KEY, note_id TEXT NOT NULL, user_id TEXT NOT NULL, reaction TEXT NOT NULL DEFAULT '👏', created_at TEXT NOT NULL, UNIQUE(note_id, user_id))`,
+    `CREATE TABLE IF NOT EXISTS note_reports (id TEXT PRIMARY KEY, note_id TEXT NOT NULL, reporter_id TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, UNIQUE(note_id, reporter_id))`,
+    `CREATE TABLE IF NOT EXISTS peer_practice_sessions (id TEXT PRIMARY KEY, group_id TEXT NOT NULL DEFAULT 'global', creator_id TEXT NOT NULL, creator_name TEXT NOT NULL, partner_id TEXT DEFAULT '', partner_name TEXT DEFAULT '', topic TEXT NOT NULL DEFAULT 'Daily Conversation', mode TEXT NOT NULL DEFAULT 'text', messages_json TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  ];
+  for (const sql of statements) {
+    await db.prepare(sql).run();
+  }
+  const ts = nowIso();
+  for (const [k, v] of Object.entries(DEFAULT_FEATURE_FLAGS)) {
+    await db.prepare("INSERT OR IGNORE INTO feature_flags (key, enabled, updated_at) VALUES (?, ?, ?)").bind(k, v ? 1 : 0, ts).run();
+  }
+}
+
+async function getFeatureFlags(db) {
+  const out = { ...DEFAULT_FEATURE_FLAGS };
+  try {
+    const rows = (await db.prepare("SELECT key, enabled FROM feature_flags").all()).results || [];
+    for (const r of rows) out[r.key] = Boolean(r.enabled);
+  } catch (_) {}
+  return out;
+}
+
+function localDateForTz(tzName = "Asia/Bangkok", dateMs = Date.now()) {
+  const aliases = {
+    "Thailand (GMT+7)": "Asia/Bangkok",
+    "Bangkok (GMT+7)": "Asia/Bangkok",
+    ICT: "Asia/Bangkok",
+    GMT: "UTC",
+    UTC: "UTC",
+  };
+  const mapped = aliases[String(tzName || "").trim()] || String(tzName || "Asia/Bangkok").trim();
+  const offsetMatch = mapped.match(/^(?:GMT|UTC)([+-]\d{1,2})(?::?(\d{2}))?$/i);
+  if (offsetMatch) {
+    const hrs = parseInt(offsetMatch[1], 10);
+    const mins = parseInt(offsetMatch[2] || "0", 10) * (hrs < 0 ? -1 : 1);
+    const shifted = new Date(dateMs + (hrs * 60 + mins) * 60000);
+    return shifted.toISOString().slice(0, 10);
+  }
+  try {
+    const fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: mapped || "Asia/Bangkok",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    return fmt.format(new Date(dateMs));
+  } catch (_) {
+    return bangkokDate(dateMs).toISOString().slice(0, 10);
+  }
+}
+
+function prevDateStr(yyyyMmDd) {
+  const [y, m, d] = yyyyMmDd.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d) - 86400000);
+  return dt.toISOString().slice(0, 10);
+}
+
+async function checkAndAwardBadgesD1(db, userId) {
+  const totals = await db
+    .prepare("SELECT COALESCE(SUM(stars), 0) AS s, COALESCE(SUM(xp), 0) AS x, COUNT(*) AS c FROM user_xp_events WHERE user_id = ?")
+    .bind(userId)
+    .first();
+  const streak = await db.prepare("SELECT longest_streak FROM user_streaks WHERE user_id = ?").bind(userId).first();
+  const vault = await db.prepare("SELECT COUNT(*) AS c FROM word_vault WHERE user_id = ?").bind(userId).first();
+  const bks = await db.prepare("SELECT COUNT(*) AS c FROM bookings WHERE student_id = ? AND status = 'completed'").bind(userId).first().catch(() => ({ c: 0 }));
+  const metrics = {
+    activities: Number(totals?.c || 0) + Number(bks?.c || 0),
+    total_stars: Number(totals?.s || 0),
+    total_xp: Number(totals?.x || 0),
+    longest_streak: Number(streak?.longest_streak || 0),
+    vault_count: Number(vault?.c || 0),
+  };
+  const ts = nowIso();
+  for (const b of MILESTONE_BADGES) {
+    if ((metrics[b.metric] || 0) >= b.threshold) {
+      await db
+        .prepare("INSERT OR IGNORE INTO user_badges (id, user_id, badge_id, title, description, icon, earned_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(`bdg-${randomHex(6)}`, userId, b.id, b.title, b.description, b.icon, ts)
+        .run();
+    }
+  }
+}
+
+async function getWordVaultD1(db, userId, query = "") {
+  const q = String(query || "").trim();
+  if (q) {
+    const pat = `%${q}%`;
+    return (
+      (
+        await db
+          .prepare("SELECT * FROM word_vault WHERE user_id = ? AND (phrase LIKE ? OR notes LIKE ?) ORDER BY created_at DESC")
+          .bind(userId, pat, pat)
+          .all()
+      ).results || []
+    );
+  }
+  return ((await db.prepare("SELECT * FROM word_vault WHERE user_id = ? ORDER BY created_at DESC").bind(userId).all()).results || []);
+}
+
+async function getGamificationSummaryD1(db, userId, tzName = "Asia/Bangkok") {
+  await checkAndAwardBadgesD1(db, userId);
+  const streakRow = await db.prepare("SELECT * FROM user_streaks WHERE user_id = ?").bind(userId).first();
+  const today = localDateForTz(tzName);
+  const yesterday = prevDateStr(today);
+  let curS = Number(streakRow?.current_streak || 0);
+  const longS = Number(streakRow?.longest_streak || 0);
+  const last = streakRow?.last_active_date || "";
+  if (!streakRow || (last !== today && last !== yesterday)) curS = 0;
+
+  const totals = await db
+    .prepare("SELECT COALESCE(SUM(stars), 0) AS stars, COALESCE(SUM(xp), 0) AS xp FROM user_xp_events WHERE user_id = ?")
+    .bind(userId)
+    .first();
+  const badges = (await db.prepare("SELECT * FROM user_badges WHERE user_id = ? ORDER BY earned_at DESC").bind(userId).all()).results || [];
+  const wordVault = await getWordVaultD1(db, userId);
+  return {
+    streak: { current_streak: curS, longest_streak: longS, last_active_date: last, timezone: streakRow?.timezone || tzName || "Asia/Bangkok" },
+    stars: Number(totals?.stars || 0),
+    xp: Number(totals?.xp || 0),
+    badges,
+    available_badges: MILESTONE_BADGES.map(({ id, title, description, icon }) => ({ id, title, description, icon })),
+    word_vault: wordVault,
+  };
+}
+
+async function recordDailyActivityD1(db, userId, activityType, refId = "", tzName = "Asia/Bangkok") {
+  if (!["lesson", "practice", "audio"].includes(activityType)) {
+    throw new ApiError(400, "Invalid activity_type.");
+  }
+  const today = localDateForTz(tzName);
+  const yesterday = prevDateStr(today);
+  const ts = nowIso();
+
+  await db
+    .prepare("INSERT OR IGNORE INTO user_activity_days (id, user_id, activity_date, activity_type, ref_id, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(`act-${randomHex(6)}`, userId, today, activityType, String(refId || ""), ts)
+    .run();
+
+  const row = await db.prepare("SELECT * FROM user_streaks WHERE user_id = ?").bind(userId).first();
+  let curS = 1;
+  let longS = 1;
+  if (row) {
+    const last = row.last_active_date || "";
+    const prevCur = Number(row.current_streak || 0);
+    const prevLong = Number(row.longest_streak || 0);
+    if (last === today) curS = Math.max(1, prevCur);
+    else if (last === yesterday) curS = prevCur + 1;
+    else curS = 1;
+    longS = Math.max(prevLong, curS);
+  }
+  await db
+    .prepare("INSERT OR REPLACE INTO user_streaks (user_id, current_streak, longest_streak, last_active_date, timezone, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(userId, curS, longS, today, tzName || "Asia/Bangkok", ts)
+    .run();
+
+  const eventKey = `${activityType}:${today}:${refId || "daily"}`;
+  const stars = activityType === "lesson" ? 10 : 5;
+  const xp = activityType === "lesson" ? 25 : 10;
+  await db
+    .prepare("INSERT OR IGNORE INTO user_xp_events (id, user_id, event_key, event_type, stars, xp, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(`xp-${randomHex(6)}`, userId, eventKey, activityType, stars, xp, `Completed ${activityType} (${today})`, ts)
+    .run();
+
+  return await getGamificationSummaryD1(db, userId, tzName);
+}
+
+async function getUserPreferencesD1(db, userId) {
+  const row = await db.prepare("SELECT * FROM user_preferences WHERE user_id = ?").bind(userId).first();
+  if (!row) {
+    return {
+      user_id: userId,
+      mascot_outfit: "default",
+      mascot_accessory: "none",
+      mascot_mood: "happy",
+      favorite_topics: [],
+      catalog: MASCOT_ITEMS,
+      available_topics: AVAILABLE_TOPICS,
+    };
+  }
+  let topics = [];
+  try {
+    topics = JSON.parse(row.favorite_topics_json || "[]");
+  } catch (_) {}
+  return {
+    user_id: userId,
+    mascot_outfit: row.mascot_outfit || "default",
+    mascot_accessory: row.mascot_accessory || "none",
+    mascot_mood: row.mascot_mood || "happy",
+    favorite_topics: topics,
+    catalog: MASCOT_ITEMS,
+    available_topics: AVAILABLE_TOPICS,
+  };
+}
+
+async function getSocialProfileD1(db, userId) {
+  const row = await db.prepare("SELECT * FROM social_profiles WHERE user_id = ?").bind(userId).first();
+  if (!row) return { user_id: userId, leaderboard_opt_out: false, group_id: "global" };
+  return { user_id: userId, leaderboard_opt_out: Boolean(row.leaderboard_opt_out), group_id: row.group_id || "global" };
+}
+
+async function getLeaderboardD1(db, groupId = "global", period = "all") {
+  const gid = groupId || "global";
+  if (period === "weekly") {
+    const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+    return (
+      (
+        await db
+          .prepare(
+            `SELECT u.name AS name, COALESCE(SUM(x.xp), 0) AS xp
+             FROM users u
+             LEFT JOIN social_profiles sp ON sp.user_id = u.id
+             LEFT JOIN user_xp_events x ON x.user_id = u.id AND x.created_at >= ?
+             WHERE u.role = 'student' AND u.is_deleted = 0
+               AND COALESCE(sp.leaderboard_opt_out, 0) = 0
+               AND COALESCE(sp.group_id, 'global') = ?
+             GROUP BY u.id, u.name
+             ORDER BY xp DESC, u.name ASC
+             LIMIT 25`
+          )
+          .bind(weekAgo, gid)
+          .all()
+      ).results || []
+    );
+  }
+  return (
+    (
+      await db
+        .prepare(
+          `SELECT u.name AS name, COALESCE(SUM(x.xp), 0) AS xp
+           FROM users u
+           LEFT JOIN social_profiles sp ON sp.user_id = u.id
+           LEFT JOIN user_xp_events x ON x.user_id = u.id
+           WHERE u.role = 'student' AND u.is_deleted = 0
+             AND COALESCE(sp.leaderboard_opt_out, 0) = 0
+             AND COALESCE(sp.group_id, 'global') = ?
+           GROUP BY u.id, u.name
+           ORDER BY xp DESC, u.name ASC
+           LIMIT 25`
+        )
+        .bind(gid)
+        .all()
+    ).results || []
+  );
 }
 
 async function addAuditLog(db, { action, actorId = "", actorEmail = "", targetId = "", targetEmail = "", previousValue = "", newValue = "", metadata = {} }) {
@@ -1725,11 +2169,59 @@ async function handleApi(apiPath, method, request, env, ctx) {
     const tRows = (await db.prepare("SELECT * FROM teachers ORDER BY id = ? DESC, name").bind(LEAD_TEACHER_ID).all()).results || [];
     const teachers = tRows.map(pubTeacher);
     const busy = (await db.prepare("SELECT teacher_id, date_str, time_slot FROM bookings WHERE status != 'cancelled'").all()).results || [];
-    const out = { user: pubUser(me), teachers, busy };
+    const flags = await getFeatureFlags(db);
+    const out = { user: pubUser(me), teachers, busy, flags };
 
     if (me.role === "student") {
       out.bookings = (await db.prepare("SELECT * FROM bookings WHERE student_id = ? ORDER BY date_str, time_slot").bind(me.id).all()).results || [];
       out.transactions = (await db.prepare("SELECT * FROM transactions WHERE student_id = ? ORDER BY created_at DESC").bind(me.id).all()).results || [];
+      if (flags.MINDMAP_5A) {
+        out.gamification = await getGamificationSummaryD1(db, me.id, me.timezone);
+      }
+      if (flags.MINDMAP_5B) {
+        out.voice_recordings =
+          (await db.prepare("SELECT * FROM voice_recordings WHERE user_id = ? ORDER BY created_at DESC").bind(me.id).all()).results || [];
+        out.phrase_scores =
+          (await db.prepare("SELECT * FROM phrase_scores WHERE user_id = ? ORDER BY updated_at DESC").bind(me.id).all()).results || [];
+        const deckRows = (await db.prepare("SELECT * FROM custom_decks WHERE user_id = ? ORDER BY updated_at DESC").bind(me.id).all()).results || [];
+        out.custom_decks = deckRows.map((d) => {
+          let items = [];
+          try {
+            items = JSON.parse(d.items_json || "[]");
+          } catch (_) {}
+          return { ...d, items };
+        });
+      }
+      if (flags.MINDMAP_5C) {
+        out.preferences = await getUserPreferencesD1(db, me.id);
+      }
+      if (flags.MINDMAP_5D_SOCIAL) {
+        const sp = await getSocialProfileD1(db, me.id);
+        out.social_profile = sp;
+        out.leaderboard_weekly = await getLeaderboardD1(db, sp.group_id, "weekly");
+        out.leaderboard_all = await getLeaderboardD1(db, sp.group_id, "all");
+        out.study_notes =
+          (
+            await db
+              .prepare(
+                "SELECT id, user_id, author_name, group_id, content, cheers_count, created_at FROM study_notes WHERE group_id = ? AND is_hidden = 0 AND removed_by_teacher = 0 ORDER BY created_at DESC LIMIT 50"
+              )
+              .bind(sp.group_id || "global")
+              .all()
+          ).results || [];
+        const ppRows =
+          (await db.prepare("SELECT * FROM peer_practice_sessions WHERE group_id = ? ORDER BY updated_at DESC LIMIT 30").bind(sp.group_id || "global").all())
+            .results || [];
+        out.peer_practice = ppRows.map((r) => {
+          let messages = [];
+          try {
+            messages = JSON.parse(r.messages_json || "[]");
+          } catch (_) {}
+          return { ...r, messages };
+        });
+      }
+      out.scholar_pass = await getViewerScholarPass(db, getIsoWeekKey(), "", me.id);
+      out.scholar_pool = await getScholarPoolStats(db);
     } else if (me.role === "teacher") {
       const tid = me.teacher_id || LEAD_TEACHER_ID;
       const bks = (await db.prepare("SELECT * FROM bookings WHERE teacher_id = ? ORDER BY date_str, time_slot").bind(tid).all()).results || [];
@@ -1793,8 +2285,87 @@ async function handleApi(apiPath, method, request, env, ctx) {
       out.pending_posts_count = out.posts.filter((p) => p.status === "pending").length;
       out.notify_emails = NOTIFY_EMAILS;
       out.main_admin_id = MAIN_ADMIN_ID;
+      out.scholar_pool = await getScholarPoolStats(db);
     }
     return out;
+  }
+
+  if (method === "GET" && apiPath === "/api/scholar-pass/status") {
+    const reqUrl = new URL(request.url);
+    const sessionKey = String(reqUrl.searchParams.get("session_key") || "").trim().slice(0, 80);
+    const weekKey = getIsoWeekKey();
+    const pool = await getScholarPoolStats(db, weekKey);
+    const pass = await getViewerScholarPass(db, weekKey, sessionKey, me?.id || "");
+    return { pool, pass, server_now: nowIso() };
+  }
+
+  if (method === "POST" && apiPath === "/api/scholar-pass/claim") {
+    const sessionKey = String(data.session_key || "").trim().slice(0, 80);
+    if (!sessionKey) throw new ApiError(400, "Missing session_key.");
+    const weekKey = getIsoWeekKey();
+    const existing = await getViewerScholarPass(db, weekKey, sessionKey, me?.id || "");
+    if (existing && (existing.status === "held" || existing.status === "locked")) {
+      const pool = await getScholarPoolStats(db, weekKey);
+      return { pool, pass: existing, claimed: true, server_now: nowIso() };
+    }
+    const poolBefore = await getScholarPoolStats(db, weekKey);
+    if (poolBefore.remaining <= 0) {
+      return { pool: poolBefore, pass: null, claimed: false, sold_out: true, server_now: nowIso() };
+    }
+    const ts = nowIso();
+    const holdExpires = new Date(Date.now() + 3600 * 1000).toISOString();
+    const passId = `sp-${randomHex(6)}`;
+    await db
+      .prepare(
+        `INSERT INTO scholar_passes (id, week_key, session_key, user_id, status, bonus_lessons, hold_expires_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'held', 1, ?, ?, ?)`
+      )
+      .bind(passId, weekKey, sessionKey, me?.id || "", holdExpires, ts, ts)
+      .run();
+    const pass = await db.prepare("SELECT * FROM scholar_passes WHERE id = ?").bind(passId).first();
+    const pool = await getScholarPoolStats(db, weekKey);
+    return { pool, pass, claimed: true, server_now: ts };
+  }
+
+  if (method === "POST" && apiPath === "/api/scholar-pass/release") {
+    const sessionKey = String(data.session_key || "").trim().slice(0, 80);
+    const weekKey = getIsoWeekKey();
+    const ts = nowIso();
+    if (sessionKey) {
+      await db
+        .prepare("UPDATE scholar_passes SET status = 'released', updated_at = ? WHERE week_key = ? AND session_key = ? AND status = 'held'")
+        .bind(ts, weekKey, sessionKey)
+        .run();
+    }
+    const pool = await getScholarPoolStats(db, weekKey);
+    const pass = await getViewerScholarPass(db, weekKey, sessionKey, me?.id || "");
+    return { pool, pass, server_now: ts };
+  }
+
+  if (method === "POST" && apiPath === "/api/admin/scholar-pass/reset-holds") {
+    requireAuth(me, "admin");
+    const weekKey = getIsoWeekKey();
+    const ts = nowIso();
+    await db
+      .prepare("UPDATE scholar_passes SET status = 'released', updated_at = ? WHERE week_key = ? AND status = 'held'")
+      .bind(ts, weekKey)
+      .run();
+    return { ok: true, pool: await getScholarPoolStats(db, weekKey) };
+  }
+
+  if (method === "POST" && apiPath === "/api/admin/scholar-pass/set-quota") {
+    requireAuth(me, "admin");
+    const weekKey = getIsoWeekKey();
+    const quotaLimit = Math.max(1, Math.min(25, parseInt(data.quota_limit, 10) || 5));
+    const ts = nowIso();
+    await db
+      .prepare(
+        `INSERT INTO scholar_pass_config (week_key, quota_limit, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(week_key) DO UPDATE SET quota_limit = excluded.quota_limit, updated_at = excluded.updated_at`
+      )
+      .bind(weekKey, quotaLimit, ts)
+      .run();
+    return { ok: true, pool: await getScholarPoolStats(db, weekKey) };
   }
 
   if (method === "POST" && apiPath === "/api/purchase") {
@@ -1807,6 +2378,12 @@ async function handleApi(apiPath, method, request, env, ctx) {
     }
     const priceUsd = Number(pkg.price_usd ?? 0);
     const feeLabel = priceUsd === 0 ? "$0 USD (Free Trial)" : `$${priceUsd} USD`;
+    if (data.scholar_session_key) {
+      await db
+        .prepare("UPDATE scholar_passes SET user_id = ?, updated_at = ? WHERE week_key = ? AND session_key = ? AND user_id = '' AND status = 'held'")
+        .bind(me.id, nowIso(), getIsoWeekKey(), String(data.scholar_session_key).trim().slice(0, 80))
+        .run();
+    }
     const txId = await addPackageRequest(db, me, packageId, "Pending Admin Payment");
     const emailRes = await sendEmails(
       env,
@@ -1972,6 +2549,9 @@ async function handleApi(apiPath, method, request, env, ctx) {
       .run();
 
     const createdBk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bkId).first();
+    if (requestedPkg?.is_trial || data.scholar_session_key) {
+      await lockScholarPassForTrial(db, student.id, String(data.scholar_session_key || "").trim().slice(0, 80), bkId);
+    }
     const calRes = await syncGoogleCalendarBooking(env, db, createdBk, student, teacher);
     const bk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bkId).first();
     const meetLinkLabel = bk?.meeting_link || "Pending Google Calendar authorization (will be emailed shortly)";
@@ -2157,6 +2737,9 @@ async function handleApi(apiPath, method, request, env, ctx) {
         .prepare("UPDATE bookings SET status = 'completed', teacher_feedback = ?, updated_at = ? WHERE id = ?")
         .bind(fb, ts, bk.id)
         .run();
+      if (student && (await getFeatureFlags(db)).MINDMAP_5A) {
+        await recordDailyActivityD1(db, bk.student_id, "lesson", `booking:${bk.id}`, student.timezone || "Asia/Bangkok");
+      }
     } else if (action === "feedback") {
       await db
         .prepare("UPDATE bookings SET teacher_feedback = ?, updated_at = ? WHERE id = ?")
@@ -2211,6 +2794,9 @@ async function handleApi(apiPath, method, request, env, ctx) {
         )
         .bind(newDate, newTime, newCourse, COURSE_TITLES[newCourse], newLesson, newTitle, newStatus, newFeedback, ts, bk.id)
         .run();
+      if (newStatus === "completed" && bk.status !== "completed" && student && (await getFeatureFlags(db)).MINDMAP_5A) {
+        await recordDailyActivityD1(db, bk.student_id, "lesson", `booking:${bk.id}`, student.timezone || "Asia/Bangkok");
+      }
 
       const editedBk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bk.id).first();
       const scheduleChanged =
@@ -2333,7 +2919,15 @@ async function handleApi(apiPath, method, request, env, ctx) {
         .prepare("UPDATE transactions SET status = 'paid', payment_method = 'Approved by Admin', updated_at = ? WHERE id = ?")
         .bind(ts, tx.id)
         .run();
-      const lessonsToAdd = Number(tx.lessons_added || 0);
+      let lessonsToAdd = Number(tx.lessons_added || 0);
+      let scholarBonusApplied = false;
+      if (lessonsToAdd >= 8) {
+        const redeemed = await redeemScholarPassForPackage(db, tx.student_id, tx.id);
+        if (redeemed) {
+          lessonsToAdd += Number(redeemed.bonus_lessons || 1);
+          scholarBonusApplied = true;
+        }
+      }
       if (lessonsToAdd > 0) {
         const addSql =
           tx.course_type === "thai"
@@ -2345,7 +2939,7 @@ async function handleApi(apiPath, method, request, env, ctx) {
         await db.prepare("UPDATE users SET trial_used = 1, updated_at = ? WHERE id = ?").bind(ts, tx.student_id).run();
       }
       const u = await db.prepare("SELECT * FROM users WHERE id = ?").bind(tx.student_id).first();
-      return { ok: true, user: pubUser(u) };
+      return { ok: true, user: pubUser(u), scholar_bonus_applied: scholarBonusApplied, lessons_granted: lessonsToAdd };
     }
 
     const uid = String(data.user_id || "");
@@ -2372,12 +2966,17 @@ async function handleApi(apiPath, method, request, env, ctx) {
           .prepare("UPDATE transactions SET status = 'paid', payment_method = 'Approved by Admin', updated_at = ? WHERE id = ?")
           .bind(ts, pendingTx.id)
           .run();
-        if (Number(pkg.lessons || 0) > 0) {
+        let lessonsToAdd = Number(pkg.lessons || 0);
+        if (lessonsToAdd >= 8) {
+          const redeemed = await redeemScholarPassForPackage(db, uid, pendingTx.id);
+          if (redeemed) lessonsToAdd += Number(redeemed.bonus_lessons || 1);
+        }
+        if (lessonsToAdd > 0) {
           const addSql =
             pkg.course === "thai"
               ? "UPDATE users SET thai_credits = thai_credits + ?, updated_at = ? WHERE id = ?"
               : "UPDATE users SET english_credits = english_credits + ?, updated_at = ? WHERE id = ?";
-          await db.prepare(addSql).bind(pkg.lessons, ts, uid).run();
+          await db.prepare(addSql).bind(lessonsToAdd, ts, uid).run();
         }
         if (pkg.is_trial) {
           await db.prepare("UPDATE users SET trial_used = 1, updated_at = ? WHERE id = ?").bind(ts, uid).run();
@@ -2789,6 +3388,299 @@ async function handleApi(apiPath, method, request, env, ctx) {
       : null;
     const uMap = authorUser ? new Map([[authorUser.id, authorUser]]) : null;
     return { ok: true, post: pubPost(updated, uMap) };
+  }
+
+  // ---------------- MINDMAP PLAYER OBJECTIVES (PHASES 5A–5D) ----------------
+  if (apiPath === "/api/vault" || apiPath === "/api/vault/list") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5A) throw new ApiError(403, "Feature MINDMAP_5A is disabled.");
+    return { word_vault: await getWordVaultD1(db, me.id, data.q || "") };
+  }
+
+  if (method === "POST" && apiPath === "/api/vault/add") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5A) throw new ApiError(403, "Feature MINDMAP_5A is disabled.");
+    const phrase = String(data.phrase || "").trim();
+    if (!phrase) throw new ApiError(400, "Phrase is required.");
+    await db
+      .prepare("INSERT OR IGNORE INTO word_vault (id, user_id, course_id, lesson_number, phrase, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(`wv-${randomHex(6)}`, me.id, String(data.course_id || "thai"), Number(data.lesson_number || 1), phrase, String(data.notes || "").trim(), nowIso())
+      .run();
+    const gamification = await getGamificationSummaryD1(db, me.id, me.timezone);
+    return { word_vault: gamification.word_vault, gamification };
+  }
+
+  if (method === "POST" && apiPath === "/api/vault/remove") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5A) throw new ApiError(403, "Feature MINDMAP_5A is disabled.");
+    await db.prepare("DELETE FROM word_vault WHERE id = ? AND user_id = ?").bind(String(data.id || ""), me.id).run();
+    return { word_vault: await getWordVaultD1(db, me.id) };
+  }
+
+  if (method === "POST" && apiPath === "/api/activity") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5A) throw new ApiError(403, "Feature MINDMAP_5A is disabled.");
+    const gamification = await recordDailyActivityD1(db, me.id, String(data.activity_type || "practice"), String(data.ref_id || ""), me.timezone);
+    return { gamification };
+  }
+
+  if (apiPath === "/api/recordings" || apiPath === "/api/recordings/list") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5B) throw new ApiError(403, "Feature MINDMAP_5B is disabled.");
+    const rows = (await db.prepare("SELECT * FROM voice_recordings WHERE user_id = ? ORDER BY created_at DESC").bind(me.id).all()).results || [];
+    return { voice_recordings: rows };
+  }
+
+  if (method === "POST" && apiPath === "/api/recordings/save") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5B) throw new ApiError(403, "Feature MINDMAP_5B is disabled.");
+    const phrase = String(data.phrase || "").trim();
+    const audioB64 = String(data.audio_b64 || "");
+    if (!phrase || !audioB64) throw new ApiError(400, "Phrase and audio data are required.");
+    const byteSize = audioB64.length;
+    if (byteSize > 512 * 1024) throw new ApiError(400, "Recording exceeds maximum size limit (512 KB).");
+    const cntRow = await db.prepare("SELECT COUNT(*) AS c FROM voice_recordings WHERE user_id = ?").bind(me.id).first();
+    if (Number(cntRow?.c || 0) >= 30) throw new ApiError(400, "Recording limit reached (30). Please delete an older recording first.");
+    const courseId = String(data.course_id || "thai");
+    const lessonNum = Number(data.lesson_number || 1);
+    await db
+      .prepare(
+        "INSERT INTO voice_recordings (id, user_id, course_id, lesson_number, phrase, mime_type, audio_b64, byte_size, duration_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      )
+      .bind(`rec-${randomHex(6)}`, me.id, courseId, lessonNum, phrase, String(data.mime_type || "audio/webm"), audioB64, byteSize, Number(data.duration_ms || 0), nowIso())
+      .run();
+    const recs = (await db.prepare("SELECT * FROM voice_recordings WHERE user_id = ? ORDER BY created_at DESC").bind(me.id).all()).results || [];
+    const gamification = flags.MINDMAP_5A ? await recordDailyActivityD1(db, me.id, "practice", `voice:${courseId}:${lessonNum}`, me.timezone) : null;
+    return { voice_recordings: recs, gamification };
+  }
+
+  if (method === "POST" && apiPath === "/api/recordings/delete") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5B) throw new ApiError(403, "Feature MINDMAP_5B is disabled.");
+    await db.prepare("DELETE FROM voice_recordings WHERE id = ? AND user_id = ?").bind(String(data.id || ""), me.id).run();
+    const recs = (await db.prepare("SELECT * FROM voice_recordings WHERE user_id = ? ORDER BY created_at DESC").bind(me.id).all()).results || [];
+    return { voice_recordings: recs };
+  }
+
+  if (method === "POST" && apiPath === "/api/scores/save") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5B) throw new ApiError(403, "Feature MINDMAP_5B is disabled.");
+    const phrase = String(data.phrase || "").trim();
+    if (!phrase) throw new ApiError(400, "Phrase is required.");
+    const courseId = String(data.course_id || "thai");
+    const score = Math.max(0, Math.min(100, Number(data.score || 0)));
+    const existing = await db
+      .prepare("SELECT * FROM phrase_scores WHERE user_id = ? AND course_id = ? AND phrase = ?")
+      .bind(me.id, courseId, phrase)
+      .first();
+    const ts = nowIso();
+    let best = score;
+    let improved = true;
+    if (!existing) {
+      await db
+        .prepare("INSERT INTO phrase_scores (id, user_id, course_id, phrase, best_score, last_score, attempts, improved, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?)")
+        .bind(`scr-${randomHex(6)}`, me.id, courseId, phrase, score, score, ts)
+        .run();
+    } else {
+      const prevBest = Number(existing.best_score || 0);
+      improved = score > prevBest;
+      best = Math.max(prevBest, score);
+      await db
+        .prepare("UPDATE phrase_scores SET best_score = ?, last_score = ?, attempts = attempts + 1, improved = ?, updated_at = ? WHERE id = ?")
+        .bind(best, score, improved ? 1 : 0, ts, existing.id)
+        .run();
+    }
+    const phrase_scores = (await db.prepare("SELECT * FROM phrase_scores WHERE user_id = ? ORDER BY updated_at DESC").bind(me.id).all()).results || [];
+    return { score_result: { phrase, score, best_score: best, improved }, phrase_scores };
+  }
+
+  if (apiPath === "/api/decks" || apiPath === "/api/decks/list") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5B) throw new ApiError(403, "Feature MINDMAP_5B is disabled.");
+    const rows = (await db.prepare("SELECT * FROM custom_decks WHERE user_id = ? ORDER BY updated_at DESC").bind(me.id).all()).results || [];
+    return {
+      custom_decks: rows.map((d) => ({ ...d, items: JSON.parse(d.items_json || "[]") })),
+    };
+  }
+
+  if (method === "POST" && apiPath === "/api/decks/save") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5B) throw new ApiError(403, "Feature MINDMAP_5B is disabled.");
+    const title = String(data.title || "").trim();
+    if (!title) throw new ApiError(400, "Deck title is required.");
+    const items = Array.isArray(data.items) ? data.items.map((x) => String(x || "").trim()).filter(Boolean) : [];
+    const ts = nowIso();
+    const courseId = String(data.course_id || "thai");
+    if (data.deck_id) {
+      await db
+        .prepare("UPDATE custom_decks SET title = ?, course_id = ?, items_json = ?, updated_at = ? WHERE id = ? AND user_id = ?")
+        .bind(title, courseId, JSON.stringify(items), ts, String(data.deck_id), me.id)
+        .run();
+    } else {
+      await db
+        .prepare("INSERT INTO custom_decks (id, user_id, title, course_id, items_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(`dck-${randomHex(6)}`, me.id, title, courseId, JSON.stringify(items), ts, ts)
+        .run();
+    }
+    const rows = (await db.prepare("SELECT * FROM custom_decks WHERE user_id = ? ORDER BY updated_at DESC").bind(me.id).all()).results || [];
+    return { custom_decks: rows.map((d) => ({ ...d, items: JSON.parse(d.items_json || "[]") })) };
+  }
+
+  if (method === "POST" && apiPath === "/api/decks/delete") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5B) throw new ApiError(403, "Feature MINDMAP_5B is disabled.");
+    await db.prepare("DELETE FROM custom_decks WHERE id = ? AND user_id = ?").bind(String(data.id || ""), me.id).run();
+    const rows = (await db.prepare("SELECT * FROM custom_decks WHERE user_id = ? ORDER BY updated_at DESC").bind(me.id).all()).results || [];
+    return { custom_decks: rows.map((d) => ({ ...d, items: JSON.parse(d.items_json || "[]") })) };
+  }
+
+  if (apiPath === "/api/preferences") {
+    requireAuth(me);
+    return { preferences: await getUserPreferencesD1(db, me.id) };
+  }
+
+  if (method === "POST" && apiPath === "/api/preferences/save") {
+    requireAuth(me);
+    const flags = await getFeatureFlags(db);
+    if (!flags.MINDMAP_5C) throw new ApiError(403, "Feature MINDMAP_5C is disabled.");
+    const cur = await getUserPreferencesD1(db, me.id);
+    const outfit = data.mascot_outfit !== undefined ? String(data.mascot_outfit) : cur.mascot_outfit;
+    const acc = data.mascot_accessory !== undefined ? String(data.mascot_accessory) : cur.mascot_accessory;
+    const mood = data.mascot_mood !== undefined ? String(data.mascot_mood) : cur.mascot_mood;
+    const topics = Array.isArray(data.favorite_topics) ? data.favorite_topics : cur.favorite_topics;
+    const ts = nowIso();
+    await db
+      .prepare("INSERT OR REPLACE INTO user_preferences (user_id, mascot_outfit, mascot_accessory, mascot_mood, favorite_topics_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(me.id, outfit, acc, mood, JSON.stringify(topics), ts)
+      .run();
+    if (data.learning_goal !== undefined) {
+      await db.prepare("UPDATE users SET learning_goal = ?, updated_at = ? WHERE id = ?").bind(String(data.learning_goal || "").trim(), ts, me.id).run();
+    }
+    return { preferences: await getUserPreferencesD1(db, me.id) };
+  }
+
+  if (apiPath === "/api/social/leaderboard") {
+    requireAuth(me);
+    const sp = await getSocialProfileD1(db, me.id);
+    return {
+      weekly: await getLeaderboardD1(db, sp.group_id, "weekly"),
+      all_time: await getLeaderboardD1(db, sp.group_id, "all"),
+    };
+  }
+
+  if (method === "POST" && apiPath === "/api/social/profile") {
+    requireAuth(me);
+    const cur = await getSocialProfileD1(db, me.id);
+    const optOut = data.leaderboard_opt_out !== undefined ? Boolean(data.leaderboard_opt_out) : cur.leaderboard_opt_out;
+    const gid = String(data.group_id || cur.group_id || "global");
+    await db
+      .prepare("INSERT OR REPLACE INTO social_profiles (user_id, leaderboard_opt_out, group_id, updated_at) VALUES (?, ?, ?, ?)")
+      .bind(me.id, optOut ? 1 : 0, gid, nowIso())
+      .run();
+    return { social_profile: await getSocialProfileD1(db, me.id) };
+  }
+
+  if (method === "POST" && apiPath === "/api/social/notes/create") {
+    requireAuth(me);
+    const content = String(data.content || "").trim();
+    if (!content) throw new ApiError(400, "Note content cannot be empty.");
+    const sp = await getSocialProfileD1(db, me.id);
+    await db
+      .prepare("INSERT INTO study_notes (id, user_id, author_name, group_id, content, cheers_count, is_hidden, removed_by_teacher, created_at) VALUES (?, ?, ?, ?, ?, 0, 0, 0, ?)")
+      .bind(`nt-${randomHex(6)}`, me.id, me.name, sp.group_id || "global", content.slice(0, 400), nowIso())
+      .run();
+    const study_notes =
+      (
+        await db
+          .prepare("SELECT id, user_id, author_name, group_id, content, cheers_count, created_at FROM study_notes WHERE group_id = ? AND is_hidden = 0 AND removed_by_teacher = 0 ORDER BY created_at DESC LIMIT 50")
+          .bind(sp.group_id || "global")
+          .all()
+      ).results || [];
+    return { study_notes };
+  }
+
+  if (method === "POST" && apiPath === "/api/social/notes/cheer") {
+    requireAuth(me);
+    const noteId = String(data.note_id || "");
+    const res = await db
+      .prepare("INSERT OR IGNORE INTO note_cheers (id, note_id, user_id, reaction, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(`chr-${randomHex(6)}`, noteId, me.id, String(data.reaction || "👏"), nowIso())
+      .run();
+    if (res?.meta?.changes > 0) {
+      await db.prepare("UPDATE study_notes SET cheers_count = cheers_count + 1 WHERE id = ?").bind(noteId).run();
+    }
+    return { ok: true };
+  }
+
+  if (method === "POST" && apiPath === "/api/social/notes/moderate") {
+    requireAuth(me);
+    const noteId = String(data.note_id || "");
+    const action = String(data.action || "report");
+    if (action === "teacher_remove" && (me.role === "teacher" || me.role === "admin")) {
+      await db.prepare("UPDATE study_notes SET removed_by_teacher = 1 WHERE id = ?").bind(noteId).run();
+    } else if (action === "hide") {
+      await db.prepare("UPDATE study_notes SET is_hidden = 1 WHERE id = ? AND user_id = ?").bind(noteId, me.id).run();
+    } else {
+      await db
+        .prepare("INSERT OR IGNORE INTO note_reports (id, note_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?, ?)")
+        .bind(`rpt-${randomHex(6)}`, noteId, me.id, String(data.reason || "").trim(), nowIso())
+        .run();
+      const cnt = await db.prepare("SELECT COUNT(*) AS c FROM note_reports WHERE note_id = ?").bind(noteId).first();
+      if (Number(cnt?.c || 0) >= 2) {
+        await db.prepare("UPDATE study_notes SET is_hidden = 1 WHERE id = ?").bind(noteId).run();
+      }
+    }
+    return { ok: true };
+  }
+
+  if (method === "POST" && apiPath === "/api/social/practice/create") {
+    requireAuth(me);
+    const sp = await getSocialProfileD1(db, me.id);
+    const ts = nowIso();
+    const mode = data.mode === "audio" ? "audio" : "text";
+    await db
+      .prepare("INSERT INTO peer_practice_sessions (id, group_id, creator_id, creator_name, topic, mode, messages_json, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '[]', 'open', ?, ?)")
+      .bind(`pps-${randomHex(6)}`, sp.group_id || "global", me.id, me.name, String(data.topic || "Daily Conversation"), mode, ts, ts)
+      .run();
+    const rows = (await db.prepare("SELECT * FROM peer_practice_sessions WHERE group_id = ? ORDER BY updated_at DESC LIMIT 30").bind(sp.group_id || "global").all()).results || [];
+    return { peer_practice: rows.map((r) => ({ ...r, messages: JSON.parse(r.messages_json || "[]") })) };
+  }
+
+  if (method === "POST" && apiPath === "/api/social/practice/message") {
+    requireAuth(me);
+    const sid = String(data.session_id || "");
+    const row = await db.prepare("SELECT * FROM peer_practice_sessions WHERE id = ?").bind(sid).first();
+    if (!row) throw new ApiError(404, "Practice session not found.");
+    const msgs = JSON.parse(row.messages_json || "[]");
+    let partnerId = row.partner_id || "";
+    let partnerName = row.partner_name || "";
+    let status = row.status || "open";
+    if (row.creator_id !== me.id && !partnerId) {
+      partnerId = me.id;
+      partnerName = me.name;
+      status = "active";
+    }
+    const text = String(data.message || "").trim().slice(0, 300);
+    if (text) {
+      msgs.push({ sender_id: me.id, sender_name: me.name, text, at: nowIso() });
+    }
+    await db
+      .prepare("UPDATE peer_practice_sessions SET partner_id = ?, partner_name = ?, status = ?, messages_json = ?, updated_at = ? WHERE id = ?")
+      .bind(partnerId, partnerName, status, JSON.stringify(msgs), nowIso(), sid)
+      .run();
+    const rows = (await db.prepare("SELECT * FROM peer_practice_sessions WHERE group_id = ? ORDER BY updated_at DESC LIMIT 30").bind(row.group_id || "global").all()).results || [];
+    return { peer_practice: rows.map((r) => ({ ...r, messages: JSON.parse(r.messages_json || "[]") })) };
   }
 
   throw new ApiError(404, "Unknown API endpoint");
