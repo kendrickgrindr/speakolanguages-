@@ -2210,12 +2210,55 @@ body.speako-mascot-dragging *{
 .price-grid-3{
   display:grid;
   grid-template-columns:repeat(3,1fr);
-  gap:20px;
+  gap:18px;
   align-items:stretch;
-  margin-top:8px;
+  margin-top:4px;
 }
+.price-grid-3.tab-panel:not(.active){display:none}
+.price-grid-3.tab-panel.active{display:grid}
 @media (max-width:920px){
-  .price-grid-3{grid-template-columns:1fr;max-width:460px;margin-inline:auto}
+  .price-grid-3{grid-template-columns:1fr;max-width:440px;margin-inline:auto}
+}
+#pricing.section,
+#course-pricing.section{
+  padding:42px 0 52px;
+}
+#pricing .section-head,
+#course-pricing .section-head{
+  margin-bottom:20px;
+}
+#pricing .pricing-controls-row{
+  margin:0 auto 18px;
+}
+#pricing .price-card,
+#course-pricing .price-card{
+  padding:22px 20px;
+  border-radius:20px;
+}
+#pricing .price-card h3,
+#course-pricing .price-card h3{
+  font-size:18px;
+}
+#pricing .amt,
+#course-pricing .amt{
+  margin:8px 0 10px;
+}
+#pricing .amt b,
+#course-pricing .amt b{
+  font-size:38px;
+}
+#pricing .price-card .check,
+#course-pricing .price-card .check{
+  margin-bottom:14px;
+}
+#pricing .check li,
+#course-pricing .check li{
+  font-size:13.5px;
+  margin-bottom:6px;
+}
+.save-pill.is-warn{
+  background:rgba(244,63,94,.18);
+  color:#fda4af;
 }
 .goal-tag{
   display:inline-block;

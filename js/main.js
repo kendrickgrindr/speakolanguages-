@@ -1188,11 +1188,70 @@
     });
 
     const bonusOn = Boolean(window.__speakoScholarActive);
+    $$('.js-trial-or-single').forEach(card => {
+      const lang = card.dataset.lang || 'thai';
+      const tagEl = $('.js-card1-tag', card);
+      const titleEl = $('.js-card1-title', card);
+      const priceEl = $('.js-card1-price', card);
+      const unitEl = $('.js-price-unit', card);
+      const anchorEl = $('.js-card1-anchor', card);
+      const pillEl = $('.js-card1-pill', card);
+      const listEl = $('.js-card1-list', card);
+      const ctaEl = $('.js-card1-cta', card);
+      const starterPer = activeDuration === '30' ? (bonusOn ? '$9.33' : '$10.50') : (bonusOn ? '$16.56' : '$18.63');
+
+      if (isPerLesson) {
+        const singlePrice = activeDuration === '30' ? '$12' : '$20';
+        const singleAnchor = activeDuration === '30' ? '$14' : '$24';
+        if (tagEl) tagEl.textContent = 'Single Lesson · No Pack';
+        if (titleEl) titleEl.textContent = `Pay-As-You-Go (${activeDuration}m)`;
+        if (priceEl) priceEl.innerHTML = formatPriceHtml(singlePrice);
+        if (unitEl) unitEl.textContent = `/ single ${activeDuration}m class`;
+        if (anchorEl) { anchorEl.classList.remove('is-pending-anchor'); anchorEl.textContent = singleAnchor; }
+        if (pillEl) { pillEl.textContent = `More than 8-pack (${starterPer}/ea)`; pillEl.classList.add('is-warn'); }
+        if (listEl) {
+          listEl.innerHTML = `
+            <li>1 live 1-on-1 ${lang === 'english' ? 'English' : 'Thai'} session</li>
+            <li>Costs more than 8-pack (${starterPer}/ea)</li>
+            <li>Or start with $7 live trial</li>
+          `;
+        }
+        if (ctaEl) {
+          ctaEl.innerHTML = `Book Single (${singlePrice}) <i class="arr"></i>`;
+          ctaEl.href = `/schedule/?mode=signup&course=${lang}&pkg=${lang}-single-${activeDuration}&tab=credits`;
+        }
+      } else {
+        if (tagEl) tagEl.textContent = 'Test Your Fit';
+        if (titleEl) titleEl.textContent = '1-on-1 Live Trial';
+        if (priceEl) priceEl.innerHTML = formatPriceHtml('$7');
+        if (unitEl) unitEl.textContent = '30 min · live';
+        if (anchorEl) { anchorEl.classList.remove('is-pending-anchor'); anchorEl.textContent = '$10'; }
+        if (pillEl) { pillEl.textContent = '100% Credited Back'; pillEl.classList.remove('is-warn'); }
+        if (listEl) {
+          listEl.innerHTML = `
+            ${bonusOn ? '<li class="js-sp-trial-bullet"><strong style="color:#fde047;">Locks +1 Bonus Class ($20) for 7 days</strong></li>' : ''}
+            <li>Live 1-on-1 on Google Meet</li>
+            <li>Full $7 deducted from any package</li>
+            <li>3 free AI warm-up lessons ($0)</li>
+          `;
+        }
+        if (ctaEl) {
+          ctaEl.innerHTML = `Book $7 Trial <i class="arr"></i>`;
+          ctaEl.href = `/schedule/?mode=signup&course=${lang}&pkg=${lang}-trial&tab=book${bonusOn ? '&scholar_pass=1' : ''}`;
+        }
+      }
+    });
+
     $$('[data-total-60], [data-price-total]').forEach(b => {
+      if (b.classList.contains('js-card1-price')) return;
       const hasDur = b.hasAttribute('data-total-60');
-      const nextVal = hasDur
+      let nextVal = hasDur
         ? b.getAttribute(isPerLesson ? `data-per-${activeDuration}` : `data-total-${activeDuration}`)
         : b.getAttribute(isPerLesson ? 'data-price-per' : 'data-price-total');
+      if (hasDur && isPerLesson && bonusOn) {
+        const bonusPer = b.getAttribute(`data-bonus-per-${activeDuration}`);
+        if (bonusPer) nextVal = bonusPer;
+      }
       const card = b.closest('.price-card');
       const baseLessons = card && card.dataset.baseLessons ? parseInt(card.dataset.baseLessons, 10) : 0;
       const effLessons = baseLessons ? (bonusOn ? baseLessons + 1 : baseLessons) : 0;
@@ -1200,7 +1259,12 @@
       let nextUnit = '';
       if (unitEl) {
         if (effLessons) {
-          nextUnit = `${effLessons}×${activeDuration} min`;
+          if (isPerLesson) {
+            const tot = b.getAttribute(`data-total-${activeDuration}`) || '';
+            nextUnit = `/ lesson (${tot} for ${effLessons})`;
+          } else {
+            nextUnit = `${effLessons}×${activeDuration} min`;
+          }
         } else if (unitEl.hasAttribute('data-unit-60-total')) {
           nextUnit = unitEl.getAttribute(`data-unit-${activeDuration}-${isPerLesson ? 'per' : 'total'}`) || '';
         } else {
@@ -2235,7 +2299,7 @@
     const pricingSec = $('#pricing') || $('#course-pricing');
     if (!pricingSec) return;
 
-    const SESSION_STORAGE_KEY = 'speako_scholar_session_key';
+    const SESSION_STORAGE_KEY = 'speako_launch_promo_key_v2';
     let sessionKey = '';
     try {
       sessionKey = localStorage.getItem(SESSION_STORAGE_KEY) || '';
@@ -2292,8 +2356,8 @@
         <div class="sp-bolt-core" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>
         </div>
-        <div style="font-size:15px;font-weight:800;color:#fde68a;letter-spacing:.02em;">Unlocking Weekly VIP Spot...</div>
-        <div style="font-size:12px;color:#94a3b8;margin-top:4px;">Checking live teacher pool</div>
+        <div style="font-size:15px;font-weight:800;color:#fde68a;letter-spacing:.02em;">Unlocking Launching Promotion...</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:4px;">Checking live weekly spots</div>
         <div class="sp-charge-track"><div class="sp-charge-fill" id="spChargeFill"></div></div>
       </div>
 
@@ -2301,15 +2365,15 @@
         <div style="padding:18px 20px 14px;background:radial-gradient(circle at top right,rgba(251,191,36,.24),transparent 60%),#090d16;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
             <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(251,191,36,.18);border:1px solid rgba(251,191,36,.55);color:#fde047;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;">
-              ⚡ <span id="spModalQuotaTxt">5 OF 5 SPOTS LEFT</span>
+              🚀 LAUNCHING PROMOTION · <span id="spModalQuotaTxt">5 OF 5 SPOTS</span>
             </span>
-            <button type="button" id="spModalCloseBtn" aria-label="Minimize VIP Pass" style="width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;font-size:13px;">✕</button>
+            <button type="button" id="spModalCloseBtn" aria-label="Minimize Launching Promotion" style="width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;font-size:13px;">✕</button>
           </div>
-          <h3 id="spModalTitle" style="margin:0;font-size:23px;font-weight:800;line-height:1.18;color:#fff;letter-spacing:-.02em;">
+          <h3 id="spModalTitle" style="margin:0;font-size:22px;font-weight:800;line-height:1.18;color:#fff;letter-spacing:-.02em;">
             FREE +1 Live Class <span style="color:#fbbf24;">($20 Value)</span>
           </h3>
           <p style="margin:7px 0 0;font-size:13.5px;color:#cbd5e1;line-height:1.4;">
-            Lock it with a <strong style="color:#fff;">$7 Trial</strong> or any pack before the timer hits <strong style="color:#fbbf24;">00:00</strong>.
+            Launching promotion discount: lock <strong style="color:#fff;">+1 free class</strong> with a <strong style="color:#fff;">$7 Trial</strong> before <strong style="color:#fbbf24;">00:00</strong>.
           </p>
         </div>
 
@@ -2318,13 +2382,13 @@
         <div style="padding:16px 20px 18px;background:#111827;">
           <div id="spModalHoldBox" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:14px;background:rgba(251,191,36,.09);border:1px solid rgba(251,191,36,.35);margin-bottom:14px;">
             <div>
-              <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#fde68a;">Held for your session</div>
+              <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#fde68a;">Launching Promo Hold</div>
               <div style="font-size:11.5px;color:#94a3b8;">Auto-releases at 00:00</div>
             </div>
             <div class="js-sp-cd" style="font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;color:#fbbf24;">59:59</div>
           </div>
           <button type="button" id="spApplyBtn" style="width:100%;padding:13px 18px;border-radius:999px;border:none;background:linear-gradient(135deg,#fde047 0%,#f59e0b 100%);color:#090d16;font-size:14.5px;font-weight:800;cursor:pointer;box-shadow:0 10px 26px -6px rgba(251,191,36,.65);">
-            Claim +1 Free Class →
+            Claim Launching Bonus →
           </button>
           <div style="text-align:center;margin-top:9px;">
             <button type="button" id="spReleaseBtn" style="background:none;border:none;color:#94a3b8;font-size:12px;text-decoration:underline;cursor:pointer;">
@@ -2339,7 +2403,7 @@
     miniPill.type = 'button';
     miniPill.className = 'sp-mini-pill';
     miniPill.id = 'spMiniPill';
-    miniPill.innerHTML = `⚡ +1 Free Class · <span class="js-sp-cd" style="color:#fff;font-variant-numeric:tabular-nums;">59:59</span>`;
+    miniPill.innerHTML = `🚀 Launch Promo (+1 Free) · <span class="js-sp-cd" style="color:#fff;font-variant-numeric:tabular-nums;">59:59</span>`;
 
     document.body.appendChild(backdrop);
     document.body.appendChild(modal);
@@ -2451,7 +2515,7 @@
             <div style="max-width:640px;">
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
                 <span style="padding:3px 10px;border-radius:999px;background:rgba(251,191,36,.18);border:1px solid rgba(251,191,36,.5);color:#fde047;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;">
-                  ${urgent ? '⚡ Final 10 Mins' : '⚡ VIP Bonus Active'}
+                  ${urgent ? '⚡ Final 10 Mins' : '🚀 Launching Promotion Active'}
                 </span>
                 <span style="font-size:12.5px;font-weight:700;color:#fde68a;">
                   ${spState.quotaRemaining} of ${spState.quotaLimit} spots left ${renderPips()}
@@ -2461,7 +2525,7 @@
                 +1 Free 60-Min Live Class ($20 Value) Applied Below
               </div>
               <div style="font-size:13px;color:#cbd5e1;margin-top:2px;">
-                Lock it with the <strong>$7 Trial</strong> or any package before <strong>00:00</strong>.
+                Launching promotion discount — lock with the <strong>$7 Trial</strong> or any pack before <strong>00:00</strong>.
               </div>
             </div>
             <div style="padding:10px 16px;border-radius:14px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.42);text-align:right;">
@@ -2588,13 +2652,28 @@
       pricingSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
-    window.addEventListener('scroll', () => {
-      if (spState.status !== 'waiting_scroll') return;
-      const pricingTop = pricingSec.getBoundingClientRect().top;
-      if (window.scrollY > 220 || pricingTop < window.innerHeight * 0.85) {
-        claimOnScroll();
-      }
-    }, { passive: true });
+    // Pop up 5 seconds after user is at the pricing section!
+    let pricingStayTimer = null;
+    if ('IntersectionObserver' in window) {
+      const spObs = new IntersectionObserver((entries) => {
+        if (spState.status !== 'waiting_scroll') return;
+        const visible = entries.some(e => e.isIntersecting);
+        if (visible && !pricingStayTimer) {
+          pricingStayTimer = setTimeout(() => {
+            pricingStayTimer = null;
+            if (spState.status === 'waiting_scroll') claimOnScroll();
+          }, 5000);
+        } else if (!visible && pricingStayTimer) {
+          clearTimeout(pricingStayTimer);
+          pricingStayTimer = null;
+        }
+      }, { threshold: 0.15 });
+      spObs.observe(pricingSec);
+    } else {
+      setTimeout(() => {
+        if (spState.status === 'waiting_scroll') claimOnScroll();
+      }, 5000);
+    }
 
     setInterval(() => {
       if (spState.status === 'held' && spState.remainingSec > 0) {

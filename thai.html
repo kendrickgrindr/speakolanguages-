@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261126a">
+<link rel="stylesheet" href="css/style.css?v=20261126b">
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -217,18 +217,18 @@
       <p class="sub reveal">Start with a $7 live trial (100% credited back) or bundle 8 / 16 lessons.</p>
     </div>
     <div class="price-grid-3" data-stagger>
-      <article class="price-card featured reveal" data-tilt>
-        <span class="goal-tag dark">Test Your Fit</span>
-        <h3>1-on-1 Live Trial</h3>
-        <div class="amt"><b class="js-anim-price" data-full="$10" data-disc="$7" data-price-total="$7"><span class="cur">$</span>7</b><span class="js-price-unit" data-unit-total="30 min · live">30 min · live</span></div>
-        <div class="price-meta-row"><span class="price-anchor js-anim-anchor" data-full-label="Standard $10">$10</span><span class="save-pill">100% Credited Back</span></div>
-        <ul class="check"><li>Live 1-on-1 on Google Meet</li><li>Full $7 deducted from any package</li><li>3 free AI warm-up lessons ($0)</li></ul>
-        <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-trial&amp;tab=book">Book $7 Trial <i class="arr"></i></a>
+      <article class="price-card featured reveal js-trial-or-single" data-tilt data-lang="thai">
+        <span class="goal-tag dark js-card1-tag">Test Your Fit</span>
+        <h3 class="js-card1-title">1-on-1 Live Trial</h3>
+        <div class="amt"><b class="js-anim-price js-card1-price" data-full="$10" data-disc="$7" data-price-total="$7" data-single-60="$20" data-single-30="$12"><span class="cur">$</span>7</b><span class="js-price-unit" data-unit-total="30 min · live" data-unit-single-60="/ single 60m class" data-unit-single-30="/ single 30m class">30 min · live</span></div>
+        <div class="price-meta-row"><span class="price-anchor js-anim-anchor js-card1-anchor" data-full-label="$10" data-single-anchor-60="$24" data-single-anchor-30="$14">$10</span><span class="save-pill js-card1-pill">100% Credited Back</span></div>
+        <ul class="check js-card1-list"><li>Live 1-on-1 on Google Meet</li><li>Full $7 deducted from any package</li><li>3 free AI warm-up lessons ($0)</li></ul>
+        <a class="btn btn-primary js-card1-cta" data-magnetic href="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-trial&amp;tab=book">Book $7 Trial <i class="arr"></i></a>
       </article>
       <article class="price-card reveal border-draw" data-base-lessons="8" data-lang="Thai">
         <span class="goal-tag">Travel &amp; Basics · 1 Mo</span>
         <h3>Starter · <span class="js-pkg-count">8</span> Classes</h3>
-        <div class="amt"><b class="js-price-val js-anim-price" data-full-60="$179" data-disc-60="$149" data-full-30="$99" data-disc-30="$84" data-total-60="$149" data-total-30="$84"><span class="cur">$</span>149</b><span class="js-price-unit" data-unit-60-total="8×60 min" data-unit-30-total="8×30 min">8×60 min</span></div>
+        <div class="amt"><b class="js-price-val js-anim-price" data-full-60="$179" data-disc-60="$149" data-full-30="$99" data-disc-30="$84" data-total-60="$149" data-per-60="$18.63" data-total-30="$84" data-per-30="$10.50" data-bonus-per-60="$16.56" data-bonus-per-30="$9.33"><span class="cur">$</span>149</b><span class="js-price-unit" data-unit-60-total="8×60 min" data-unit-60-per="/ lesson ($149)" data-unit-30-total="8×30 min" data-unit-30-per="/ lesson ($84)">8×60 min</span></div>
         <div class="price-meta-row"><span class="price-anchor js-price-anchor js-anim-anchor" data-anchor-60="$179" data-anchor-30="$99">$179</span><span class="save-pill js-price-save" data-save-60="$18.63/class · Save $30" data-save-30="$10.50/class · Save $15" data-bonus-save-60="$16.56/class · Save $50" data-bonus-save-30="$9.33/class · Save $27">$18.63/class · Save $30</span></div>
         <ul class="check"><li class="js-lesson-bullet">8 live 1-on-1 Thai lessons</li><li>1 mo Speako AI ($8 value)</li><li>60-day flexible validity</li></ul>
         <a class="btn btn-outline" data-href-60="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-starter-60&amp;tab=credits" data-href-30="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-starter-30&amp;tab=credits" href="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-starter-60&amp;tab=credits">Choose Starter (8)</a>
@@ -236,7 +236,7 @@
       <article class="price-card sweet-spot reveal border-draw" data-base-lessons="16" data-lang="Thai">
         <span class="goal-tag teal">2×/Week Habit · 2 Mo</span>
         <h3>Standard · <span class="js-pkg-count">16</span> Classes</h3>
-        <div class="amt"><b class="js-price-val js-anim-price" data-full-60="$329" data-disc-60="$279" data-full-30="$185" data-disc-30="$155" data-total-60="$279" data-total-30="$155"><span class="cur">$</span>279</b><span class="js-price-unit" data-unit-60-total="16×60 min" data-unit-30-total="16×30 min">16×60 min</span></div>
+        <div class="amt"><b class="js-price-val js-anim-price" data-full-60="$329" data-disc-60="$279" data-full-30="$185" data-disc-30="$155" data-total-60="$279" data-per-60="$17.44" data-total-30="$155" data-per-30="$9.69" data-bonus-per-60="$16.41" data-bonus-per-30="$9.12"><span class="cur">$</span>279</b><span class="js-price-unit" data-unit-60-total="16×60 min" data-unit-60-per="/ lesson ($279)" data-unit-30-total="16×30 min" data-unit-30-per="/ lesson ($155)">16×60 min</span></div>
         <div class="price-meta-row"><span class="price-anchor js-price-anchor js-anim-anchor" data-anchor-60="$329" data-anchor-30="$185">$329</span><span class="save-pill js-price-save" data-save-60="$17.44/class · Save $50" data-save-30="$9.69/class · Save $30" data-bonus-save-60="$16.41/class · Save $70" data-bonus-save-30="$9.12/class · Save $42">$17.44/class · Save $50</span></div>
         <ul class="check"><li class="js-lesson-bullet">16 live 1-on-1 Thai lessons</li><li>2 mo Speako AI ($16 value)</li><li>90-day validity · Priority slots</li></ul>
         <a class="btn btn-primary" data-href-60="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-standard-60&amp;tab=credits" data-href-30="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-standard-30&amp;tab=credits" href="/schedule/?mode=signup&amp;course=thai&amp;pkg=thai-standard-60&amp;tab=credits">Choose Standard (16)</a>
@@ -309,6 +309,6 @@
   <button class="fab-main" type="button" aria-expanded="false" aria-controls="fabMenu" aria-label="Chat with Speako Languages"><svg class="i-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.6c-.5.4-1.300.1-1.300-.6V16h-.0A2.500 2.500 0 0 1 4 13.500z" fill="#fff"/></svg><svg class="i-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>Chat with us</span></button>
 </div>
 
-<script src="js/main.js?v=20261126a"></script>
+<script src="js/main.js?v=20261126b"></script>
 </body>
 </html>
