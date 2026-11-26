@@ -2320,6 +2320,7 @@
       claiming: false,
       hasBoomed: false,
       popupTriggeredThisVisit: false,
+      bannerUnlocked: false,
     };
 
     function fmtTime(sec) {
@@ -2562,6 +2563,7 @@
 
     function syncScholarUI() {
       const active = spState.status === 'held' && spState.remainingSec > 0;
+      const notifiedActive = active && spState.bannerUnlocked;
       const quotaTxt = $('#spModalQuotaTxt');
       if (quotaTxt) quotaTxt.textContent = `${spState.quotaRemaining} OF ${spState.quotaLimit} SPOTS LEFT THIS WEEK`;
 
@@ -2569,12 +2571,12 @@
       const wasOpen = modal.classList.contains('open');
       modal.classList.toggle('open', shouldOpen);
       backdrop.classList.toggle('open', shouldOpen);
-      miniPill.style.display = !spState.modalOpen && active ? 'inline-flex' : 'none';
+      miniPill.style.display = !spState.modalOpen && notifiedActive ? 'inline-flex' : 'none';
       if (shouldOpen && !wasOpen) playBoomReveal();
 
       $$('.js-sp-cd').forEach((el) => { el.textContent = fmtTime(spState.remainingSec); });
-      renderBanner(active);
-      syncPriceCards(active);
+      renderBanner(notifiedActive);
+      syncPriceCards(notifiedActive);
     }
 
     function applyServerPayload(data, openModalOnClaim = false) {
@@ -2635,14 +2637,19 @@
       }
     }
 
-    backdrop.addEventListener('click', () => { spState.modalOpen = false; syncScholarUI(); });
-    $('#spModalCloseBtn')?.addEventListener('click', () => { spState.modalOpen = false; syncScholarUI(); });
-    miniPill.addEventListener('click', () => { spState.modalOpen = true; syncScholarUI(); });
-    $('#spApplyBtn')?.addEventListener('click', () => {
+    function acknowledgeVoucherModal(scrollToPricing = false) {
       spState.modalOpen = false;
+      spState.bannerUnlocked = true;
       syncScholarUI();
-      pricingSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+      if (scrollToPricing) {
+        pricingSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    backdrop.addEventListener('click', () => acknowledgeVoucherModal(false));
+    $('#spModalCloseBtn')?.addEventListener('click', () => acknowledgeVoucherModal(false));
+    miniPill.addEventListener('click', () => { spState.modalOpen = true; syncScholarUI(); });
+    $('#spApplyBtn')?.addEventListener('click', () => acknowledgeVoucherModal(true));
     $('#spReleaseBtn')?.addEventListener('click', async () => {
       spState.modalOpen = false;
       spState.status = 'released';

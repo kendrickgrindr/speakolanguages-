@@ -2455,6 +2455,10 @@ body.speako-mascot-dragging *{
   border-color:rgba(251,191,36,.5);
 }
 /* High-Contrast Gold + Black Banner */
+@keyframes spBannerPop{
+  0%{opacity:0;transform:translateY(-10px) scale(.97)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
 .sp-banner{
   display:flex;
   align-items:center;
@@ -2468,6 +2472,7 @@ body.speako-mascot-dragging *{
   color:#fff;
   border:1.5px solid rgba(251,191,36,.55);
   box-shadow:0 18px 38px -16px rgba(9,13,22,.55);
+  animation:spBannerPop 340ms cubic-bezier(.22,1,.36,1);
 }
 .sp-banner.urgent{
   background:linear-gradient(135deg,#2a0909 0%,#7f1d1d 65%,#b45309 100%);
