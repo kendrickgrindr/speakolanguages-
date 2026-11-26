@@ -2376,7 +2376,7 @@
                 FREE +1 Live Class
               </h3>
               <p style="margin:0;font-size:13px;color:#cbd5e1;line-height:1.42;">
-                Lock with a <strong style="color:#fff;">$7 Trial</strong> or any 8/16-lesson pack before <strong style="color:#fbbf24;">00:00</strong>.
+                Book a <strong style="color:#fff;">$7 trial</strong> or any pack before <strong style="color:#fbbf24;">00:00</strong> to keep it free.
               </p>
             </div>
             <div>
@@ -2400,7 +2400,6 @@
             <div style="text-align:center;">
               <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#78350f;">Expires in</div>
               <div class="sp-stub-timer js-sp-cd">59:59</div>
-              <div class="sp-stub-serial">SPEAKO-VIP-26</div>
             </div>
           </div>
         </div>
@@ -2531,9 +2530,6 @@
               </div>
               <div style="font-size:17px;font-weight:800;color:#fff;">
                 +1 Free 60-Min Live Class ($20 Value) Applied Below
-              </div>
-              <div style="font-size:13px;color:#cbd5e1;margin-top:2px;">
-                Launching promotion discount — lock with the <strong>$7 Trial</strong> or any pack before <strong>00:00</strong>.
               </div>
             </div>
             <div style="padding:10px 16px;border-radius:14px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.42);text-align:right;">

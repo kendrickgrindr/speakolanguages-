@@ -26,12 +26,12 @@ def check_static_pricing_and_assets():
             errors.append(f"{rel}: contains legacy THB currency symbol/text")
         if ".skip-link" not in content and 'class="skip-link"' not in content:
             errors.append(f"{rel}: missing accessibility .skip-link")
-        if "Get Started" not in content and "Book your first class" not in content:
+        if "/schedule/?mode=signup" not in content:
             errors.append(f"{rel}: missing portal booking CTA")
 
     index_html = (ROOT / "index.html").read_text(encoding="utf-8")
-    if "Book your first class" not in index_html:
-        errors.append("index.html: missing hero primary CTA 'Book your first class'")
+    if "Book Now" not in index_html:
+        errors.append("index.html: missing hero primary CTA 'Book Now'")
     for forbidden_fake in ["@sarah.travels", "Daniel K.", "@alex_bkk", "4.9★", "500+"]:
         if forbidden_fake in index_html:
             errors.append(f"index.html: contains prohibited fabricated claim {forbidden_fake!r}")

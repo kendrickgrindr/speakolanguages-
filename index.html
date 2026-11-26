@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261126e">
+<link rel="stylesheet" href="css/style.css?v=20261126f">
 </head>
 <body>
 <a class="skip-link" href="#top">Skip to main content</a>
@@ -24,19 +24,18 @@
     </a>
     <ul class="nav-links" id="navLinks">
       <li><a href="#pricing">Pricing</a></li>
-      <li><a href="#courses">Courses</a></li>
       <li><a href="#about">About</a></li>
       <li><a href="#faq">FAQ</a></li>
       <li><a href="#contact">Contact</a></li>
       <li><a href="/post/">Journal</a></li>
       <li class="nav-cta-mobile">
         <a class="btn btn-ghost" href="/schedule/?mode=signin" data-portal-link>Sign In</a>
-        <a class="btn btn-primary" href="/schedule/?mode=signup&amp;tab=book">Get Started <i class="arr"></i></a>
+        <a class="btn btn-primary" href="/schedule/?mode=signup&amp;tab=book">Start <i class="arr"></i></a>
       </li>
     </ul>
     <div class="nav-actions">
       <a class="btn btn-ghost btn-sm" href="/schedule/?mode=signin" data-portal-link>Sign In</a>
-      <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup&amp;tab=book">Get Started <i class="arr"></i></a>
+      <a class="btn btn-primary btn-sm" data-magnetic href="/schedule/?mode=signup&amp;tab=book">Start <i class="arr"></i></a>
     </div>
     <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
     <span class="nav-progress" id="navProgress" aria-hidden="true"></span>
@@ -62,12 +61,9 @@
     </svg>
   </div>
   <div class="container hero-inner">
-    <div class="pill-badge reveal" data-tooltip="Live tutor timezone: Bangkok (UTC+7)">
-      <span class="dot"></span> Live 1-on-1 Thai &amp; English &middot; <span id="bkkClock" class="bkk-live">Bangkok</span>
-    </div>
     <h1 class="split-title" data-blur-split>
       <span class="line"><span>Freeze when speaking Thai or English?</span></span>
-      <span class="line accent"><span><span class="hero-accent-wrap">Speak today for $7.<svg class="hero-underline" viewBox="0 0 320 20" preserveAspectRatio="none" aria-hidden="true">
+      <span class="line accent"><span><span class="hero-accent-wrap">Just talk. First class is $7.<svg class="hero-underline" viewBox="0 0 320 20" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="heroArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#0b2a5b" stop-opacity="0.78"/>
@@ -86,93 +82,11 @@
         <path class="hu-shimmer" d="M 3 11 C 88 4.2, 232 4.2, 317 10"/>
       </svg></span></span></span>
     </h1>
-    <p class="lead reveal" style="--d:.16s">Private 30 or 60-min 1-on-1 coaching on Google Meet. Book a $7 live trial (100% credited back) + get 3 free AI practice sessions.</p>
     <div class="hero-actions reveal" style="--d:.24s">
-      <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup&amp;tab=book">Book your first class <i class="arr"></i></a>
+      <a class="btn btn-primary" data-magnetic href="/schedule/?mode=signup&amp;tab=book">Book Now <i class="arr"></i></a>
       <a class="btn btn-ghost" data-magnetic href="#pricing">See 3 simple plans</a>
     </div>
-    <div class="zero-commit-pill reveal" style="--d:.3s"><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> $7 trial credited back in full · Instant Google Calendar &amp; Meet link · 3 free AI lessons ($0)</div>
-  </div>
-</section>
-
-<!-- ============ 15-SECOND INSTANT WIN: INTERACTIVE THAI SAMPLER ============ -->
-<section class="sampler-section" id="sampler">
-  <div class="container">
-    <div class="glass-card sampler-card clip-reveal">
-      <div class="sampler-head">
-        <div>
-          <span class="tag" style="margin-bottom:6px">Instant 15-Second Win</span>
-          <h2>Tap to hear <span class="accent">real spoken Thai.</span></h2>
-        </div>
-        <div class="sampler-controls">
-          <div class="micro-toggle-wrap" data-tooltip="Switch polite particle between male (khráp) and female (khâ/khá) speaker">
-            <span class="micro-toggle-lbl is-on" data-polite-lbl="male">ครับ · khráp</span>
-            <button type="button" class="micro-switch" id="politeToggle" role="switch" aria-checked="false" aria-label="Toggle female polite particle khâ">
-              <span class="micro-switch-thumb"></span>
-            </button>
-            <span class="micro-toggle-lbl" data-polite-lbl="female">ค่ะ · khâ</span>
-          </div>
-          <a class="btn btn-ghost btn-sm" href="/schedule/?mode=signup">3 Free AI Lessons →</a>
-        </div>
-      </div>
-      <div class="phrase-grid" data-stagger>
-        <article class="phrase-card border-draw" data-th-m="สวัสดีครับ" data-th-f="สวัสดีค่ะ" data-rom-m="“sà-wàt-dii khráp”" data-rom-f="“sà-wàt-dii khâ”">
-          <span class="phrase-ctx">Greeting</span>
-          <div class="phrase-th">สวัสดีครับ / ค่ะ</div>
-          <div class="phrase-rom">“sà-wàt-dii khráp / khâ”</div>
-          <p class="phrase-en">Hello (polite).</p>
-          <div class="phrase-audio-btns">
-            <button type="button" class="btn btn-primary btn-xs" data-say="สวัสดีครับ" data-rate="1"><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"/></svg> Listen</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-say="สวัสดีครับ" data-rate="0.7"><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> 0.7x</button>
-          </div>
-        </article>
-        <article class="phrase-card border-draw" data-th-m="ขอเมนูหน่อยครับ" data-th-f="ขอเมนูหน่อยค่ะ" data-rom-m="“khǒr mee-nuu nòi khráp”" data-rom-f="“khǒr mee-nuu nòi khâ”">
-          <span class="phrase-ctx">Restaurant</span>
-          <div class="phrase-th">ขอเมนูหน่อยครับ / ค่ะ</div>
-          <div class="phrase-rom">“khǒr mee-nuu nòi khráp / khâ”</div>
-          <p class="phrase-en">Menu, please.</p>
-          <div class="phrase-audio-btns">
-            <button type="button" class="btn btn-primary btn-xs" data-say="ขอเมนูหน่อยครับ" data-rate="1"><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"/></svg> Listen</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-say="ขอเมนูหน่อยครับ" data-rate="0.7"><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> 0.7x</button>
-          </div>
-        </article>
-        <article class="phrase-card border-draw" data-th-m="เท่าไหร่ครับ" data-th-f="เท่าไหร่คะ" data-rom-m="“thâo-rài khráp”" data-rom-f="“thâo-rài khá”">
-          <span class="phrase-ctx">Shopping</span>
-          <div class="phrase-th">เท่าไหร่ครับ / คะ</div>
-          <div class="phrase-rom">“thâo-rài khráp / khá”</div>
-          <p class="phrase-en">How much is it?</p>
-          <div class="phrase-audio-btns">
-            <button type="button" class="btn btn-primary btn-xs" data-say="เท่าไหร่ครับ" data-rate="1"><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"/></svg> Listen</button>
-            <button type="button" class="btn btn-ghost btn-xs" data-say="เท่าไหร่ครับ" data-rate="0.7"><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> 0.7x</button>
-          </div>
-        </article>
-      </div>
-      <div class="tone-lab" id="toneLab">
-        <div>
-          <div class="tone-lab-head">
-            <span class="tag" style="margin:0">5-Tone Lab</span>
-            <span style="font-size:13px;color:var(--muted);font-weight:600">Tap a tone to hear it</span>
-          </div>
-          <div class="tone-pills">
-            <button type="button" class="tone-pill active" data-tone="mid">Mid · คา</button>
-            <button type="button" class="tone-pill" data-tone="low">Low · ข่า</button>
-            <button type="button" class="tone-pill" data-tone="falling">Falling · ค่า</button>
-            <button type="button" class="tone-pill" data-tone="high">High · ค้า</button>
-            <button type="button" class="tone-pill" data-tone="rising">Rising · ขา</button>
-          </div>
-        </div>
-        <div class="tone-wave-box" aria-live="polite">
-          <svg class="tone-svg" viewBox="0 0 96 36" aria-hidden="true">
-            <line x1="4" y1="19" x2="92" y2="19" stroke="rgba(255,255,255,.16)" stroke-dasharray="3 3"/>
-            <path id="toneSvgGhost" class="tone-ghost" d="M 6 19 Q 46 19 86 19"/>
-            <path id="toneSvgPath" d="M 6 19 Q 46 19 86 19"/>
-            <circle id="toneSvgPulse" class="tone-pulse" cx="86" cy="19" r="4"/>
-            <circle id="toneSvgDot" cx="86" cy="19" r="4"/>
-          </svg>
-          <div class="tone-meta"><b id="toneTitle">Mid Tone · คา (khaa)</b><span id="toneSub">Steady level pitch</span></div>
-        </div>
-      </div>
-    </div>
+    <div class="zero-commit-pill reveal" style="--d:.3s"><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> $7 trial credited back · 3 free AI lessons ($0)</div>
   </div>
 </section>
 
@@ -180,9 +94,7 @@
 <section class="section" id="pricing">
   <div class="container">
     <div class="section-head center">
-      <span class="tag reveal">3 Simple Plans · Thai &amp; English</span>
       <h2 class="reveal">Pick your pace. <span class="accent">Start speaking.</span></h2>
-      <p class="sub reveal">Start with a <span class="cur-inline">$</span>7 live trial (100% credited back) or save more when you bundle.</p>
     </div>
 
     <div class="pricing-controls-row reveal">
@@ -405,14 +317,9 @@
     </div>
     <div class="about-copy reveal-right">
       <span class="tag reveal">Your Coach</span>
-      <h2 class="reveal">Learn with a local friend, <span class="accent">not a textbook.</span></h2>
-      <p class="sub reveal" style="margin-top:12px;font-size:16px">I’m Kendrick in Bangkok. Every session focuses on real phrases you can walk outside and use today—explained clearly in English or Thai.</p>
+      <h2 class="reveal">No boring textbooks. <span class="accent">Just real talk.</span></h2>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px" class="reveal">
-        <a href="/schedule/?mode=signup&amp;tab=book" class="btn btn-primary" data-magnetic>Book $7 Trial <i class="arr"></i></a>
-        <button type="button" class="btn btn-ghost btn-sm" id="introPreviewBtn"><svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"/></svg> Hear Bilingual Style</button>
-      </div>
-      <div class="nudge-box" id="introPreviewBox" hidden style="margin-top:14px">
-        <b>EN + TH Style:</b> “Hi! I’m Kendrick. I explain Thai tones in simple English—like <em>สวัสดีครับ (sà-wàt-dii khráp)</em>—so you speak comfortably with zero pressure.”
+        <a href="/schedule/?mode=signup&amp;tab=book" class="btn btn-primary" data-magnetic>Book Trial <i class="arr"></i></a>
       </div>
 
       <div id="courses" class="compact-courses-hub reveal" style="margin-top:26px;">
@@ -522,8 +429,8 @@
   <div class="container cta-inner">
     <h2 class="reveal">Unlock your first live class for $7 today.</h2>
     <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-      <a class="btn btn-light reveal" data-magnetic href="/schedule/?mode=signup&amp;tab=book">Book your first class <i class="arr"></i></a>
-      <a class="btn btn-primary reveal" data-magnetic href="#pricing" style="--d:.1s">View 3 Plans <i class="arr"></i></a>
+      <a class="btn btn-light reveal" data-magnetic href="/schedule/?mode=signup&amp;tab=book">Let's Book <i class="arr"></i></a>
+      <a class="btn btn-primary reveal" data-magnetic href="#pricing" style="--d:.1s">Plans <i class="arr"></i></a>
     </div>
   </div>
 </section>
@@ -573,6 +480,6 @@
   <button class="fab-main" type="button" aria-expanded="false" aria-controls="fabMenu" aria-label="Chat with Speako Languages"><svg class="i-chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16a2.5 2.5 0 0 1-1.5-2.5z" fill="#fff"/></svg><svg class="i-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><span>Chat with us</span></button>
 </div>
 
-<script src="js/main.js?v=20261126e"></script>
+<script src="js/main.js?v=20261126f"></script>
 </body>
 </html>
