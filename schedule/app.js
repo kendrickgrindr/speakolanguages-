@@ -617,9 +617,11 @@ function updateTopNavbar() {
 }
 
 function switchTab(tabName) {
-  if (typeof flushTeacherAvailabilitySave === "function") flushTeacherAvailabilitySave();
   const wasEditingTeacher = Boolean(STATE.adminEditingTeacherId);
   STATE.adminEditingTeacherId = "";
+  _availDraft = null;
+  _availDraftTeacherId = "";
+  _availDirty = false;
   if (STATE.tab === tabName && !wasEditingTeacher) return;
   STATE.tab = tabName;
   document.querySelectorAll(".seg-btn").forEach((btn) => {
@@ -2557,25 +2559,63 @@ async function submitAssignedBooking(e) {
   }
 }
 
-// ---------------- TEACHER: AVAILABILITY HOURS (INSTANT + DRAG-PAINT + DEBOUNCED SAVE) ----------------
-let _availSaveTimer = 0;
-let _availSaveInFlight = false;
-let _availSavePending = null; // { teacherId, avail }
-let _availDragState = null;   // { mode: 'weekly'|'date', teacherId, targetOn: boolean, dateStr?: string, dow?: string }
+// ---------------- TEACHER: AVAILABILITY HOURS (CHOOSE TIMES FIRST, THEN CLICK SAVE) ----------------
+let _availDraft = null;          // working copy of availability until teacher clicks Save
+let _availDraftTeacherId = "";
+let _availDirty = false;
+let _availSaving = false;
+let _availDragState = null;      // { mode: 'weekly'|'date', teacherId, targetOn: boolean, dateStr?: string, dow?: string }
 
-function setAvailSaveBadge(state, text) {
-  const el = document.getElementById("avail-save-status");
-  if (!el) return;
-  el.className = `pill-tag ${state === "saving" ? "amber" : state === "error" ? "red" : ""}`;
-  el.textContent = text;
+function getActiveAvailTeacher(teacherId = "") {
+  const targetId =
+    teacherId ||
+    (STATE.portal === "admin" && STATE.adminEditingTeacherId ? STATE.adminEditingTeacherId : "") ||
+    STATE.my_teacher?.id ||
+    STATE.teachers[0]?.id ||
+    "";
+  return STATE.teachers.find((t) => t.id === targetId) || STATE.my_teacher || STATE.teachers[0] || null;
 }
 
-function renderAvailStudentPreviewHtml(teacher) {
+function getWorkingAvailability(teacher) {
+  if (!teacher) return {};
+  if (!_availDraft || _availDraftTeacherId !== teacher.id) {
+    _availDraft = JSON.parse(JSON.stringify(teacher.availability || {}));
+    _availDraftTeacherId = teacher.id;
+    _availDirty = false;
+  }
+  return _availDraft;
+}
+
+function updateAvailSaveControls() {
+  const badge = document.getElementById("avail-save-status");
+  if (badge) {
+    if (_availSaving) {
+      badge.className = "pill-tag amber";
+      badge.textContent = "Saving…";
+    } else if (_availDirty) {
+      badge.className = "pill-tag amber";
+      badge.textContent = "Unsaved changes";
+    } else {
+      badge.className = "pill-tag";
+      badge.textContent = "Saved & Live ✓";
+    }
+  }
+  document.querySelectorAll(".avail-save-btn").forEach((btn) => {
+    btn.disabled = _availSaving || !_availDirty;
+    btn.textContent = _availSaving ? "Saving…" : _availDirty ? "Save Availability" : "Saved ✓";
+  });
+  document.querySelectorAll(".avail-discard-btn").forEach((btn) => {
+    btn.style.display = _availDirty && !_availSaving ? "inline-flex" : "none";
+  });
+}
+
+function renderAvailStudentPreviewHtml(teacher, availOverride = null) {
+  const previewTeacher = availOverride ? { ...teacher, availability: availOverride } : teacher;
   const previewDays = getUpcomingDays(7, 0);
   const previewNowKey = getBangkokNowKey();
   const previewHourSet = new Set();
   for (const d of previewDays) {
-    for (const hr of getTeacherSlotsForDate(teacher, d.dateStr, d.dow)) previewHourSet.add(hr);
+    for (const hr of getTeacherSlotsForDate(previewTeacher, d.dateStr, d.dow)) previewHourSet.add(hr);
     for (const b of STATE.busy) {
       if (b.teacher_id === teacher.id && b.date_str === d.dateStr && b.time_slot) previewHourSet.add(b.time_slot);
     }
@@ -2597,7 +2637,7 @@ function renderAvailStudentPreviewHtml(teacher) {
                 const isBooked = STATE.busy.some(
                   (b) => b.teacher_id === teacher.id && b.date_str === d.dateStr && b.time_slot === hr
                 );
-                const isEnabled = getTeacherSlotsForDate(teacher, d.dateStr, d.dow).includes(hr);
+                const isEnabled = getTeacherSlotsForDate(previewTeacher, d.dateStr, d.dow).includes(hr);
                 const isFuture = `${d.dateStr}T${hr}` > previewNowKey;
                 if (isBooked) {
                   return `<div class="tt-cell"><span class="tt-chip-booked" style="cursor:default;">Booked</span></div>`;
@@ -2617,7 +2657,8 @@ function renderAvailStudentPreviewHtml(teacher) {
 }
 
 function syncAvailabilityDomInPlace(teacher) {
-  const avail = teacher.availability || {};
+  const avail = getWorkingAvailability(teacher);
+  const draftTeacher = { ...teacher, availability: avail };
   const totalWeeklyHours = DAYS_SHORT.reduce((sum, d) => sum + (avail[d] || []).length, 0);
   const totalEl = document.getElementById("avail-total-hours");
   if (totalEl) totalEl.textContent = `${totalWeeklyHours} weekly hrs open · Bangkok GMT+7`;
@@ -2631,7 +2672,6 @@ function syncAvailabilityDomInPlace(teacher) {
     });
   }
 
-  // Update date-strip counts & selected date chips in place
   const dateOverrides = avail._dates && typeof avail._dates === "object" ? avail._dates : {};
   const upcoming14 = getUpcomingDays(14, 0);
   const selDateObj = upcoming14.find((d) => d.dateStr === STATE.teacherAvailSelectedDate) || upcoming14[0];
@@ -2639,7 +2679,7 @@ function syncAvailabilityDomInPlace(teacher) {
     const pill = document.querySelector(`.day-pill[data-avail-date="${d.dateStr}"]`);
     if (!pill) return;
     const isCustom = Object.prototype.hasOwnProperty.call(dateOverrides, d.dateStr);
-    const openCount = getOpenSlotsForDate(teacher, d.dateStr, d.dow).length;
+    const openCount = getOpenSlotsForDate(draftTeacher, d.dateStr, d.dow).length;
     pill.classList.toggle("no-slots", openCount === 0);
     const dowEl = pill.querySelector(".dow");
     if (dowEl) dowEl.textContent = `${d.dow}${isCustom ? " ★" : ""}`;
@@ -2648,7 +2688,7 @@ function syncAvailabilityDomInPlace(teacher) {
   });
 
   if (selDateObj) {
-    const selSlots = getTeacherSlotsForDate(teacher, selDateObj.dateStr, selDateObj.dow);
+    const selSlots = getTeacherSlotsForDate(draftTeacher, selDateObj.dateStr, selDateObj.dow);
     const hasCustom = Object.prototype.hasOwnProperty.call(dateOverrides, selDateObj.dateStr);
     const badgeEl = document.getElementById("avail-date-override-badge");
     if (badgeEl) {
@@ -2663,75 +2703,68 @@ function syncAvailabilityDomInPlace(teacher) {
   }
 
   const previewHost = document.getElementById("avail-student-preview");
-  if (previewHost) previewHost.innerHTML = renderAvailStudentPreviewHtml(teacher);
+  if (previewHost) previewHost.innerHTML = renderAvailStudentPreviewHtml(teacher, avail);
+  updateAvailSaveControls();
 }
 
-async function flushTeacherAvailabilitySave() {
-  if (_availSaveTimer) {
-    clearTimeout(_availSaveTimer);
-    _availSaveTimer = 0;
-  }
-  if (_availSaveInFlight || !_availSavePending) return;
-  const { teacherId, avail } = _availSavePending;
-  _availSavePending = null;
-  _availSaveInFlight = true;
-  setAvailSaveBadge("saving", "Saving…");
+function markAvailDraftDirty(teacher) {
+  _availDirty = true;
+  syncAvailabilityDomInPlace(teacher);
+}
+
+async function saveTeacherAvailabilityDraft(teacherId = "") {
+  const teacher = getActiveAvailTeacher(teacherId);
+  if (!teacher || !_availDraft || _availSaving) return;
+  _availSaving = true;
+  updateAvailSaveControls();
   try {
-    const res = await api("/api/teacher/availability", { teacher_id: teacherId, availability: avail });
-    const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
-    if (res && res.availability && teacher && !_availSavePending) {
-      teacher.availability = res.availability;
-      if (STATE.my_teacher && STATE.my_teacher.id === teacherId) {
-        STATE.my_teacher.availability = res.availability;
-      }
+    const payloadAvail = JSON.parse(JSON.stringify(_availDraft));
+    const res = await api("/api/teacher/availability", { teacher_id: teacher.id, availability: payloadAvail });
+    const savedAvail = res?.availability || payloadAvail;
+    teacher.availability = savedAvail;
+    if (STATE.my_teacher && STATE.my_teacher.id === teacher.id) {
+      STATE.my_teacher.availability = savedAvail;
     }
-    setAvailSaveBadge("saved", "Saved ✓");
+    _availDraft = JSON.parse(JSON.stringify(savedAvail));
+    _availDraftTeacherId = teacher.id;
+    _availDirty = false;
+    showToast("Availability saved! Students can now book these times.");
   } catch (err) {
-    setAvailSaveBadge("error", "Save failed");
     showToast(err.message || "Could not save availability.");
   } finally {
-    _availSaveInFlight = false;
-    if (_availSavePending) {
-      flushTeacherAvailabilitySave();
-    }
+    _availSaving = false;
+    syncAvailabilityDomInPlace(teacher);
   }
 }
 
-function queueTeacherAvailabilitySave(teacherId, avail) {
-  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+function discardTeacherAvailabilityDraft(teacherId = "") {
+  const teacher = getActiveAvailTeacher(teacherId);
   if (!teacher) return;
-  teacher.availability = avail;
-  if (STATE.my_teacher && STATE.my_teacher.id === teacherId) {
-    STATE.my_teacher.availability = avail;
-  }
+  _availDraft = JSON.parse(JSON.stringify(teacher.availability || {}));
+  _availDraftTeacherId = teacher.id;
+  _availDirty = false;
   syncAvailabilityDomInPlace(teacher);
-  _availSavePending = { teacherId, avail: JSON.parse(JSON.stringify(avail)) };
-  setAvailSaveBadge("saving", "Saving…");
-  if (_availSaveTimer) clearTimeout(_availSaveTimer);
-  _availSaveTimer = setTimeout(() => {
-    _availSaveTimer = 0;
-    flushTeacherAvailabilitySave();
-  }, 380);
+  showToast("Unsaved changes discarded.");
 }
 
 function applyWeeklyChipToggle(teacherId, day, hour, forceOn = null) {
-  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+  const teacher = getActiveAvailTeacher(teacherId);
   if (!teacher) return false;
-  const avail = JSON.parse(JSON.stringify(teacher.availability || {}));
+  const avail = getWorkingAvailability(teacher);
   const list = new Set(avail[day] || []);
   const nextOn = forceOn === null ? !list.has(hour) : Boolean(forceOn);
   if (nextOn === list.has(hour)) return nextOn;
   if (nextOn) list.add(hour);
   else list.delete(hour);
   avail[day] = Array.from(list).sort();
-  queueTeacherAvailabilitySave(teacherId, avail);
+  markAvailDraftDirty(teacher);
   return nextOn;
 }
 
 function applyDateChipToggle(teacherId, dateStr, dow, hour, forceOn = null) {
-  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+  const teacher = getActiveAvailTeacher(teacherId);
   if (!teacher) return false;
-  const avail = JSON.parse(JSON.stringify(teacher.availability || {}));
+  const avail = getWorkingAvailability(teacher);
   if (!avail._dates || typeof avail._dates !== "object") avail._dates = {};
   const baseList = Object.prototype.hasOwnProperty.call(avail._dates, dateStr)
     ? avail._dates[dateStr]
@@ -2742,7 +2775,7 @@ function applyDateChipToggle(teacherId, dateStr, dow, hour, forceOn = null) {
   if (nextOn) set.add(hour);
   else set.delete(hour);
   avail._dates[dateStr] = Array.from(set).sort();
-  queueTeacherAvailabilitySave(teacherId, avail);
+  markAvailDraftDirty(teacher);
   return nextOn;
 }
 
@@ -2787,14 +2820,10 @@ if (!window._speakoAvailPointerUpBound) {
 }
 
 function renderTeacherAvailability(main) {
-  const teacher =
-    (STATE.portal === "admin" && STATE.adminEditingTeacherId
-      ? STATE.teachers.find((t) => t.id === STATE.adminEditingTeacherId)
-      : null) ||
-    STATE.my_teacher ||
-    STATE.teachers[0];
+  const teacher = getActiveAvailTeacher();
   if (!teacher) return;
-  const avail = teacher.availability || {};
+  const avail = getWorkingAvailability(teacher);
+  const draftTeacher = { ...teacher, availability: avail };
   const dateOverrides = avail._dates && typeof avail._dates === "object" ? avail._dates : {};
   const upcoming14 = getUpcomingDays(14, 0);
   if (!STATE.teacherAvailSelectedDate || !upcoming14.some((d) => d.dateStr === STATE.teacherAvailSelectedDate)) {
@@ -2802,7 +2831,7 @@ function renderTeacherAvailability(main) {
   }
   const selDateObj = upcoming14.find((d) => d.dateStr === STATE.teacherAvailSelectedDate) || upcoming14[0];
   const hasDateOverride = Object.prototype.hasOwnProperty.call(dateOverrides, selDateObj.dateStr);
-  const selDateSlots = getTeacherSlotsForDate(teacher, selDateObj.dateStr, selDateObj.dow);
+  const selDateSlots = getTeacherSlotsForDate(draftTeacher, selDateObj.dateStr, selDateObj.dow);
   const totalWeeklyHours = DAYS_SHORT.reduce((sum, d) => sum + (avail[d] || []).length, 0);
 
   main.innerHTML = `
@@ -2811,25 +2840,36 @@ function renderTeacherAvailability(main) {
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           ${
             STATE.portal === "admin"
-              ? `<button class="btn btn-ghost btn-sm" onclick="flushTeacherAvailabilitySave();STATE.adminEditingTeacherId='';renderCurrentPortal(false)">← Back to Teachers</button>`
+              ? `<button class="btn btn-ghost btn-sm" onclick="_availDraft=null;_availDirty=false;STATE.adminEditingTeacherId='';renderCurrentPortal(false)">← Back to Teachers</button>`
               : ""
           }
           <span class="pill-tag">Teaching Availability · ${esc(teacher.name)}</span>
           <span id="avail-total-hours" class="pill-tag gray">${totalWeeklyHours} weekly hrs open · Bangkok GMT+7</span>
-          <span id="avail-save-status" class="pill-tag">Saved ✓</span>
+          <span id="avail-save-status" class="pill-tag ${_availDirty ? "amber" : ""}">${_availDirty ? "Unsaved changes" : "Saved & Live ✓"}</span>
         </div>
         <h1 style="margin-top:8px;">My Availability Schedule</h1>
-        <p>Click or drag across hours to toggle instantly — changes auto-save and update what students can book.</p>
+        <p>Select your available times first, then click <strong>Save Availability</strong> to publish them for students to book.</p>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="applyTeacherWeeklyPreset('${esc(teacher.id)}','weekdays_9_17')">Weekdays 09–17</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="applyTeacherWeeklyPreset('${esc(teacher.id)}','copy_mon')">Copy Mon → Tue–Fri</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="applyTeacherWeeklyPreset('${esc(teacher.id)}','clear_all')">Clear All</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn btn-ghost btn-sm avail-discard-btn" style="display:${_availDirty ? "inline-flex" : "none"};" onclick="discardTeacherAvailabilityDraft('${esc(teacher.id)}')">Discard</button>
+        <button type="button" class="btn btn-primary avail-save-btn" ${_availDirty ? "" : "disabled"} onclick="saveTeacherAvailabilityDraft('${esc(teacher.id)}')">${_availDirty ? "Save Availability" : "Saved ✓"}</button>
       </div>
     </div>
 
     <!-- 1. Weekly Recurring Schedule -->
     <div class="card anim-up" style="margin-bottom:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+        <div>
+          <h3 style="font-size:18px;">Weekly Teaching Hours (GMT+7)</h3>
+          <p style="font-size:13px;color:var(--muted);margin-top:2px;">Click or drag across hours to select instantly.</p>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="applyTeacherWeeklyPreset('${esc(teacher.id)}','weekdays_9_17')">Weekdays 09–17</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="applyTeacherWeeklyPreset('${esc(teacher.id)}','copy_mon')">Copy Mon → Tue–Fri</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="applyTeacherWeeklyPreset('${esc(teacher.id)}','clear_all')">Clear All</button>
+        </div>
+      </div>
+
       <div style="display:flex;flex-direction:column;gap:16px;">
         ${DAYS_SHORT.map((day) => {
           const daySlots = avail[day] || [];
@@ -2858,14 +2898,19 @@ function renderTeacherAvailability(main) {
           `;
         }).join("")}
       </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line);flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost avail-discard-btn" style="display:${_availDirty ? "inline-flex" : "none"};" onclick="discardTeacherAvailabilityDraft('${esc(teacher.id)}')">Discard Changes</button>
+        <button type="button" class="btn btn-primary avail-save-btn" ${_availDirty ? "" : "disabled"} onclick="saveTeacherAvailabilityDraft('${esc(teacher.id)}')">${_availDirty ? "Save Availability" : "Saved ✓"}</button>
+      </div>
     </div>
 
     <!-- 2. Specific Date Overrides (Next 14 Days) -->
     <div class="card anim-up" style="margin-bottom:24px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
         <div>
-          <h3 style="font-size:19px;">Specific Date Exceptions (Next 14 Days)</h3>
-          <p style="font-size:13px;color:var(--muted);margin-top:2px;">Pick any date to open extra hours or block off a specific day without changing your weekly schedule.</p>
+          <h3 style="font-size:18px;">Specific Date Exceptions (Next 14 Days)</h3>
+          <p style="font-size:13px;color:var(--muted);margin-top:2px;">Optional: pick any date to open extra hours or block off a single day, then click <strong>Save Availability</strong>.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-ghost btn-sm" onclick="setTeacherDateOverridePreset('${esc(teacher.id)}','${esc(selDateObj.dateStr)}','day_off')">Mark ${esc(selDateObj.monthShort)} ${selDateObj.dom} Off</button>
@@ -2881,7 +2926,7 @@ function renderTeacherAvailability(main) {
         ${upcoming14
           .map((d) => {
             const isCustom = Object.prototype.hasOwnProperty.call(dateOverrides, d.dateStr);
-            const openCount = getOpenSlotsForDate(teacher, d.dateStr, d.dow).length;
+            const openCount = getOpenSlotsForDate(draftTeacher, d.dateStr, d.dow).length;
             return `
               <button type="button" class="day-pill ${d.dateStr === selDateObj.dateStr ? "selected" : ""} ${openCount === 0 ? "no-slots" : ""}" data-avail-date="${d.dateStr}" onclick="STATE.teacherAvailSelectedDate='${d.dateStr}';renderTeacherAvailability(document.getElementById('app-main'))">
                 <div class="dow">${esc(d.dow)}${isCustom ? " ★" : ""}</div>
@@ -2920,8 +2965,8 @@ function renderTeacherAvailability(main) {
     <div class="anim-up">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
         <div>
-          <h3 style="font-size:19px;">Live Student Booking Preview (Next 7 Days)</h3>
-          <p style="font-size:13px;color:var(--muted);">This is exactly what students currently see as bookable time slots with ${esc(teacher.name)}.</p>
+          <h3 style="font-size:18px;">Student Booking Preview (Next 7 Days)</h3>
+          <p style="font-size:13px;color:var(--muted);">Once you click <strong>Save Availability</strong>, students will see these exact open slots with ${esc(teacher.name)}.</p>
         </div>
         <div style="display:flex;gap:12px;font-size:12.5px;align-items:center;flex-wrap:wrap;">
           <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--teal);margin-right:5px;"></span>Bookable by Students</span>
@@ -2929,7 +2974,7 @@ function renderTeacherAvailability(main) {
         </div>
       </div>
       <div id="avail-student-preview">
-        ${renderAvailStudentPreviewHtml(teacher)}
+        ${renderAvailStudentPreviewHtml(teacher, avail)}
       </div>
     </div>
   `;
@@ -2940,9 +2985,9 @@ function toggleTeacherHour(teacherId, day, hour) {
 }
 
 function setTeacherDayPreset(teacherId, day, preset) {
-  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+  const teacher = getActiveAvailTeacher(teacherId);
   if (!teacher) return;
-  const avail = JSON.parse(JSON.stringify(teacher.availability || {}));
+  const avail = getWorkingAvailability(teacher);
   const cur = new Set(avail[day] || []);
   const presets = {
     morning: ["09:00", "10:00", "11:00"],
@@ -2961,25 +3006,24 @@ function setTeacherDayPreset(teacherId, day, preset) {
     }
     avail[day] = Array.from(cur).sort();
   }
-  queueTeacherAvailabilitySave(teacherId, avail);
+  markAvailDraftDirty(teacher);
 }
 
 function applyTeacherWeeklyPreset(teacherId, preset) {
-  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+  const teacher = getActiveAvailTeacher(teacherId);
   if (!teacher) return;
-  const avail = JSON.parse(JSON.stringify(teacher.availability || {}));
+  const avail = getWorkingAvailability(teacher);
   if (preset === "weekdays_9_17") {
     const std = ["09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
     for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri"]) avail[d] = [...std];
-    queueTeacherAvailabilitySave(teacherId, avail);
+    markAvailDraftDirty(teacher);
   } else if (preset === "copy_mon") {
     const mon = [...(avail.Mon || [])];
     for (const d of ["Tue", "Wed", "Thu", "Fri"]) avail[d] = [...mon];
-    queueTeacherAvailabilitySave(teacherId, avail);
+    markAvailDraftDirty(teacher);
   } else if (preset === "clear_all") {
-    if (!confirm("Clear all weekly recurring hours?")) return;
     for (const d of DAYS_SHORT) avail[d] = [];
-    queueTeacherAvailabilitySave(teacherId, avail);
+    markAvailDraftDirty(teacher);
   }
 }
 
@@ -2988,16 +3032,16 @@ function toggleTeacherDateHour(teacherId, dateStr, dow, hour) {
 }
 
 function setTeacherDateOverridePreset(teacherId, dateStr, mode) {
-  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+  const teacher = getActiveAvailTeacher(teacherId);
   if (!teacher) return;
-  const avail = JSON.parse(JSON.stringify(teacher.availability || {}));
+  const avail = getWorkingAvailability(teacher);
   if (!avail._dates || typeof avail._dates !== "object") avail._dates = {};
   if (mode === "day_off") {
     avail._dates[dateStr] = [];
-    queueTeacherAvailabilitySave(teacherId, avail);
+    markAvailDraftDirty(teacher);
   } else if (mode === "reset") {
     delete avail._dates[dateStr];
-    queueTeacherAvailabilitySave(teacherId, avail);
+    _availDirty = true;
     renderTeacherAvailability(document.getElementById("app-main"));
   }
 }
