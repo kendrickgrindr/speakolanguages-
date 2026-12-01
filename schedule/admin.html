@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261201c" />
+  <link rel="stylesheet" href="styles.css?v=20261201e" />
 </head>
 <body data-portal="admin">
 
@@ -32,8 +32,8 @@
         <button class="seg-btn" data-tab="alerts" onclick="switchTab('alerts')">Alerts <span id="admin-unread-badge"></span></button>
       </nav>
 
-      <div style="display:flex;align-items:center;gap:8px;">
-        <a href="/post/" class="btn btn-ghost btn-sm">✍️ Journal</a>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+        <a href="/post/" class="btn btn-ghost btn-sm" style="white-space:nowrap;">✍️ Blog</a>
         <button class="account-pill" onclick="openAccountSettingsModal()" title="Account Settings &amp; Profile Photo">
           <div class="avatar-circle" id="nav-avatar" style="background:#B91C1C;">KA</div>
           <span class="account-pill-text" id="nav-user-name">Kendrick</span>
