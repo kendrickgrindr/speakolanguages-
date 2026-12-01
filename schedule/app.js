@@ -74,6 +74,7 @@ const STATE = {
 
   // Booking wizard state (Student)
   bookTeacherId: "teacher-piya",
+  scheduleTeacherId: "",
   bookCourseId: "thai",
   bookDurationMin: 60,
   bookLessonNum: 1,
@@ -82,6 +83,16 @@ const STATE = {
   bookSelectedTime: "10:00",
   bookSelectedPackageId: "",
   bookNotes: "",
+
+  // Teacher availability editor state
+  teacherAvailSelectedDate: "",
+  adminEditingTeacherId: "",
+
+  // Invite onboarding state
+  inviteToken: "",
+  inviteData: null,
+  inviteError: "",
+  invitations: [],
 
   // Curriculum & Pricing filter
   curriculumCourse: "thai",
@@ -212,26 +223,71 @@ function asArray(val) {
   return [];
 }
 
+function getBangkokNowKey() {
+  const bkk = new Date(Date.now() + 7 * 3600 * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${bkk.getUTCFullYear()}-${pad(bkk.getUTCMonth() + 1)}-${pad(bkk.getUTCDate())}T${pad(bkk.getUTCHours())}:${pad(bkk.getUTCMinutes())}`;
+}
+
 function getUpcomingDays(count = 7, startOffset = 0) {
   const out = [];
-  const base = new Date();
+  const bkkNow = new Date(Date.now() + 7 * 3600 * 1000);
+  const baseUtc = Date.UTC(bkkNow.getUTCFullYear(), bkkNow.getUTCMonth(), bkkNow.getUTCDate());
+  const dows = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   for (let i = 0; i < count; i++) {
-    const d = new Date(base);
-    d.setDate(base.getDate() + startOffset + i);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    const dow = d.toLocaleDateString("en-US", { weekday: "short" });
-    const monthShort = d.toLocaleDateString("en-US", { month: "short" });
+    const d = new Date(baseUtc + (startOffset + i) * 86400 * 1000);
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(d.getUTCDate()).padStart(2, "0");
+    const dow = dows[d.getUTCDay()];
+    const monthShort = months[d.getUTCMonth()];
+    const dom = d.getUTCDate();
     out.push({
       dateStr: `${yyyy}-${mm}-${dd}`,
       dow,
-      dom: d.getDate(),
+      dom,
       monthShort,
-      fullLabel: `${dow}, ${monthShort} ${d.getDate()}`,
+      fullLabel: `${dow}, ${monthShort} ${dom}`,
     });
   }
   return out;
+}
+
+function getTeacherSlotsForDate(teacher, dateStr, dow) {
+  const avail = teacher?.availability || {};
+  const overrides = avail._dates && typeof avail._dates === "object" && !Array.isArray(avail._dates) ? avail._dates : null;
+  if (overrides && Object.prototype.hasOwnProperty.call(overrides, dateStr) && Array.isArray(overrides[dateStr])) {
+    return overrides[dateStr];
+  }
+  return Array.isArray(avail[dow]) ? avail[dow] : [];
+}
+
+function getOpenSlotsForDate(teacher, dateStr, dow, excludeBookingId = "") {
+  const rawSlots = getTeacherSlotsForDate(teacher, dateStr, dow);
+  const nowKey = getBangkokNowKey();
+  return [...new Set(rawSlots)]
+    .filter((slot) => `${dateStr}T${slot}` > nowKey)
+    .filter(
+      (slot) =>
+        !STATE.busy.some(
+          (b) =>
+            b.teacher_id === teacher?.id &&
+            b.date_str === dateStr &&
+            b.time_slot === slot &&
+            (!excludeBookingId || b.id !== excludeBookingId)
+        )
+    )
+    .sort();
+}
+
+function formatSlotEndTime(slot, durationMin = 60) {
+  const [hh, mm] = String(slot || "00:00").split(":").map(Number);
+  if (isNaN(hh) || isNaN(mm)) return slot;
+  const total = hh * 60 + mm + Number(durationMin || 60);
+  const eh = String(Math.floor(total / 60) % 24).padStart(2, "0");
+  const em = String(total % 60).padStart(2, "0");
+  return `${slot}–${eh}:${em}`;
 }
 
 function parseDateBadge(dateStr) {
@@ -273,20 +329,20 @@ async function api(path, body = null) {
   if (tok) {
     STATE.token = tok;
     headers["Authorization"] = `Bearer ${tok}`;
+    let cachedUser = STATE.user;
+    if (!cachedUser) {
+      try {
+        cachedUser = JSON.parse(localStorage.getItem("speako_user_cache") || "null");
+      } catch (_) {}
+    }
+    const userHdr = encodeUserHeader(cachedUser);
+    if (userHdr) {
+      headers["X-Speako-User"] = userHdr;
+    }
   }
   const vault = localStorage.getItem("speako_vault_v3") || "";
   if (vault) {
     headers["X-Speako-Vault"] = vault;
-  }
-  let cachedUser = STATE.user;
-  if (!cachedUser) {
-    try {
-      cachedUser = JSON.parse(localStorage.getItem("speako_user_cache") || "null");
-    } catch (_) {}
-  }
-  const userHdr = encodeUserHeader(cachedUser);
-  if (userHdr) {
-    headers["X-Speako-User"] = userHdr;
   }
   const opts = { method: body ? "POST" : "GET", headers };
   if (body) {
@@ -394,6 +450,24 @@ async function initPortal() {
   STATE.bookSelectedDate = days[1]?.dateStr || days[0].dateStr;
 
   if (STATE.portal === "login") {
+    const qInvite = (params.get("invite") || "").trim();
+    if (qInvite) {
+      STATE.inviteToken = qInvite;
+      STATE.inviteData = null;
+      STATE.inviteError = "";
+      try {
+        const res = await api(`/api/invite/info?token=${encodeURIComponent(qInvite)}`);
+        STATE.inviteData = res.invitation || null;
+        if (STATE.inviteData && STATE.inviteData.status !== "pending") {
+          STATE.inviteError = `This invitation has already been ${STATE.inviteData.status}.`;
+        }
+      } catch (err) {
+        STATE.inviteError = err.message || "Invitation link is invalid or expired.";
+      }
+      renderLoginGateway();
+      return;
+    }
+
     if (STATE.token) {
       try {
         const { user } = await api("/api/me");
@@ -440,7 +514,7 @@ async function initPortal() {
   const allowedTabs = {
     student: ["schedule", "book", "lessons", "credits"],
     teacher: ["schedule", "availability", "students", "slides"],
-    admin: ["accounts", "schedules", "teachers", "invoices", "journal", "alerts"],
+    admin: ["accounts", "schedules", "teachers", "invoices", "campaigns", "journal", "alerts"],
   };
   STATE.tab =
     qTab && (allowedTabs[STATE.portal] || []).includes(qTab)
@@ -483,10 +557,14 @@ async function refreshState() {
   STATE.campaign_logs = data.campaign_logs || [];
   STATE.scholar_pass = data.scholar_pass || null;
   STATE.scholar_pool = data.scholar_pool || null;
+  STATE.invitations = data.invitations || [];
   if (data.notify_emails) STATE.notify_emails = data.notify_emails;
   if (data.main_admin_id) STATE.main_admin_id = data.main_admin_id;
   if (STATE.teachers.length && !STATE.teachers.some((t) => t.id === STATE.bookTeacherId)) {
     STATE.bookTeacherId = STATE.teachers[0].id;
+  }
+  if (STATE.teachers.length && !STATE.teachers.some((t) => t.id === STATE.scheduleTeacherId)) {
+    STATE.scheduleTeacherId = STATE.teachers[0].id;
   }
   try {
     if (data.user) localStorage.setItem("speako_user_cache", JSON.stringify(data.user));
@@ -539,7 +617,10 @@ function updateTopNavbar() {
 }
 
 function switchTab(tabName) {
-  if (STATE.tab === tabName) return;
+  if (typeof flushTeacherAvailabilitySave === "function") flushTeacherAvailabilitySave();
+  const wasEditingTeacher = Boolean(STATE.adminEditingTeacherId);
+  STATE.adminEditingTeacherId = "";
+  if (STATE.tab === tabName && !wasEditingTeacher) return;
   STATE.tab = tabName;
   document.querySelectorAll(".seg-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.tab === tabName);
@@ -592,6 +673,68 @@ function renderLoginGateway() {
   if (!main) return;
   main.classList.toggle("no-reanim", _hasRenderedLogin);
   _hasRenderedLogin = true;
+
+  if (STATE.inviteToken) {
+    const inv = STATE.inviteData;
+    const roleLabel = inv?.role === "admin" ? "Admin" : "Teacher";
+    const isValid = Boolean(inv && inv.status === "pending" && !STATE.inviteError);
+    main.innerHTML = `
+      <div style="max-width:460px;width:100%;margin:0 auto;" class="anim-up">
+        <div style="text-align:center;margin-bottom:20px;">
+          ${mascotImg(isValid ? "excited" : "confused", "mascot-login-hero", "Speako Invitation")}
+          <div style="display:inline-flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <img src="Speako logo.png" alt="Speako" style="width:28px;height:28px;object-fit:contain;" />
+            <h1 style="font-size:clamp(24px,5vw,30px);margin:0;">Team Invitation</h1>
+          </div>
+          <p style="font-size:14.5px;color:var(--muted);margin-top:6px;">
+            ${isValid ? `You've been invited to join Speako as a <strong>${esc(roleLabel)}</strong>.` : "Invitation link issue"}
+          </p>
+        </div>
+
+        <div class="card" style="padding:26px 22px;">
+          ${
+            !isValid
+              ? `
+            <div style="text-align:center;padding:8px 0;">
+              <span class="pill-tag red" style="margin-bottom:12px;">Invitation Unavailable</span>
+              <p style="font-size:14.5px;color:var(--muted);margin-bottom:18px;">${esc(STATE.inviteError || "This invitation link is invalid or has expired.")}</p>
+              <a href="index.html" class="btn btn-primary" style="width:100%;">Go to Sign In</a>
+            </div>
+          `
+              : `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:var(--bg);margin-bottom:16px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:12px;color:var(--muted);font-weight:600;">Invited Email</div>
+                <div style="font-size:14px;font-weight:700;">${esc(inv.email)}</div>
+              </div>
+              <span class="role-portal-badge ${esc(inv.role)}">${esc(roleLabel)}</span>
+            </div>
+
+            <div id="google-signin-slot" class="google-signin-slot">
+              <div class="google-signin-loading">Loading Google Sign-In…</div>
+            </div>
+
+            <div class="auth-divider"><span>or set your password</span></div>
+
+            <form onsubmit="handleAcceptInvite(event)" style="display:flex;flex-direction:column;gap:14px;">
+              <div>
+                <label style="font-size:12.5px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px;">Your Full Name</label>
+                <input id="invite-name" type="text" class="input-clean" value="${esc(inv.name || "")}" placeholder="e.g. Kru Fai" autocomplete="name" required />
+              </div>
+              <div>
+                <label style="font-size:12.5px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px;">Create Password (min 6 characters)</label>
+                <input id="invite-password" type="password" class="input-clean" placeholder="At least 6 characters" autocomplete="new-password" required minlength="6" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:4px;">Accept &amp; Open ${esc(roleLabel)} Portal</button>
+            </form>
+          `
+          }
+        </div>
+      </div>
+    `;
+    if (isValid) mountGoogleSignInButton();
+    return;
+  }
 
   main.innerHTML = `
     <div style="max-width:440px;width:100%;margin:0 auto;" class="anim-up">
@@ -679,14 +822,14 @@ function mountGoogleSignInButton(attempt = 0) {
       });
       _gsiInitialized = true;
     }
-    const slotWidth = Math.min(380, Math.max(240, Math.floor((slot.getBoundingClientRect().width || 360) - 8)));
+    const slotWidth = Math.min(348, Math.max(220, Math.floor((slot.clientWidth || 348) - 8)));
     slot.innerHTML = "";
     window.google.accounts.id.renderButton(slot, {
       type: "standard",
       theme: "outline",
       size: "large",
       shape: "pill",
-      text: STATE.authMode === "signup" ? "signup_with" : "continue_with",
+      text: STATE.inviteToken || STATE.authMode === "signup" ? "signup_with" : "continue_with",
       logo_alignment: "left",
       locale: "en",
       width: slotWidth,
@@ -709,16 +852,36 @@ async function handleGoogleCredentialResponse(resp) {
   const qpCourse = new URLSearchParams(window.location.search).get("course");
   const course = qpCourse && qpCourse.toLowerCase() === "english" ? "english" : "thai";
   try {
-    const res = await api("/api/auth/google", { credential: resp.credential });
+    const payload = { credential: resp.credential };
+    if (STATE.inviteToken) payload.invite_token = STATE.inviteToken;
+    const res = await api("/api/auth/google", payload);
     localStorage.setItem("speako_token", res.token);
     STATE.token = res.token;
-    if (res.is_new) {
+    if (res.is_new && !res.invite_accepted) {
       window.location.href = `student.html?tab=book&course=${course}`;
     } else {
       window.location.href = PORTAL_PAGES[res.user?.role] || "student.html";
     }
   } catch (err) {
     showToast(err.message || "Could not sign in with Google.");
+  }
+}
+
+async function handleAcceptInvite(e) {
+  e.preventDefault();
+  const name = document.getElementById("invite-name")?.value.trim();
+  const password = document.getElementById("invite-password")?.value;
+  try {
+    const res = await api("/api/invite/accept", {
+      token: STATE.inviteToken,
+      name,
+      password,
+    });
+    localStorage.setItem("speako_token", res.token);
+    STATE.token = res.token;
+    window.location.href = PORTAL_PAGES[res.user?.role] || "teacher.html";
+  } catch (err) {
+    showToast(err.message || "Could not accept invitation.");
   }
 }
 
@@ -778,7 +941,7 @@ function renderStudentSchedule(main) {
   const upcoming = STATE.bookings.filter((b) => b.status === "confirmed");
   const past = STATE.bookings.filter((b) => b.status !== "confirmed");
   const nextClass = upcoming[0] || null;
-  const teacher = STATE.teachers[0] || {
+  const teacher = STATE.teachers.find((t) => t.id === STATE.scheduleTeacherId) || STATE.teachers[0] || {
     id: "teacher-piya",
     name: "Kendrick",
     title: "Founder & Lead Thai / English Teacher",
@@ -1024,6 +1187,13 @@ function renderStudentSchedule(main) {
           <p style="font-size:13.5px;color:var(--muted);">Click any teal <strong>+ Open</strong> slot to book your private 1-on-1 lesson at that time.</p>
         </div>
         <div style="display:flex;gap:12px;font-size:12.5px;align-items:center;flex-wrap:wrap;">
+          ${
+            STATE.teachers.length > 1
+              ? `<select class="input-clean" style="width:auto;min-height:36px;padding:6px 12px;font-size:13px;" onchange="STATE.scheduleTeacherId=this.value;renderCurrentPortal(false)">
+                  ${STATE.teachers.map((t) => `<option value="${esc(t.id)}" ${t.id === teacher.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}
+                </select>`
+              : ""
+          }
           <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--navy);margin-right:5px;"></span>My Booked Class</span>
           <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--teal);margin-right:5px;"></span>Open Slot</span>
         </div>
@@ -1102,8 +1272,21 @@ function togglePrepChecklist(idx) {
 
 function renderStudentWeeklyTimetable(teacher) {
   const days = getUpcomingDays(7, 0);
-  const avail = teacher.availability || {};
-  const hours = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "19:00", "20:00"];
+  const nowKey = getBangkokNowKey();
+  const hourSet = new Set();
+  for (const d of days) {
+    for (const hr of getTeacherSlotsForDate(teacher, d.dateStr, d.dow)) {
+      hourSet.add(hr);
+    }
+    for (const bk of STATE.bookings) {
+      if (bk.date_str === d.dateStr && bk.status === "confirmed" && bk.time_slot) {
+        hourSet.add(bk.time_slot);
+      }
+    }
+  }
+  const hours = hourSet.size > 0
+    ? Array.from(hourSet).sort()
+    : ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "19:00", "20:00"];
 
   let html = `<div class="timetable-wrap"><div class="tt-grid">`;
   html += `<div class="tt-cell tt-head">UTC+7</div>`;
@@ -1120,12 +1303,13 @@ function renderStudentWeeklyTimetable(teacher) {
       const slotUnavailable = STATE.busy.some(
         (b) => b.teacher_id === teacher.id && b.date_str === d.dateStr && b.time_slot === hr
       );
-      const teacherOpen = (avail[d.dow] || []).includes(hr);
+      const teacherOpen = getTeacherSlotsForDate(teacher, d.dateStr, d.dow).includes(hr);
+      const isFuture = `${d.dateStr}T${hr}` > nowKey;
 
       if (myBk) {
         html += `<div class="tt-cell"><div class="tt-chip-booked" onclick="openStudentLessonDetail('${esc(myBk.course_id)}', ${myBk.lesson_number})" title="Lesson ${myBk.lesson_number}: ${esc(myBk.lesson_title)}">My Class · L${myBk.lesson_number}</div></div>`;
-      } else if (teacherOpen && !slotUnavailable) {
-        html += `<div class="tt-cell"><button class="tt-chip-open" onclick="jumpToBookSlot('${d.dateStr}','${hr}')">+ Open</button></div>`;
+      } else if (teacherOpen && !slotUnavailable && isFuture) {
+        html += `<div class="tt-cell"><button class="tt-chip-open" onclick="jumpToBookSlot('${d.dateStr}','${hr}','${esc(teacher.id)}')">+ Open</button></div>`;
       } else {
         // Strictly private: never expose other students' bookings
         html += `<div class="tt-cell"><span style="color:var(--line-strong);">—</span></div>`;
@@ -1136,7 +1320,8 @@ function renderStudentWeeklyTimetable(teacher) {
   return html;
 }
 
-function jumpToBookSlot(dateStr, timeSlot) {
+function jumpToBookSlot(dateStr, timeSlot, teacherId = "") {
+  if (teacherId) STATE.bookTeacherId = teacherId;
   STATE.bookSelectedDate = dateStr;
   STATE.bookSelectedTime = timeSlot;
   switchTab("book");
@@ -1191,10 +1376,7 @@ function openStudentRescheduleModal(bookingId) {
   const teacher = STATE.teachers.find((t) => t.id === bk.teacher_id) || STATE.teachers[0] || { availability: {} };
   const days = getUpcomingDays(14, 0);
   const availDays = days.map((d) => {
-    const rawSlots = (teacher?.availability || {})[d.dow] || [];
-    const open = rawSlots.filter(
-      (slot) => !STATE.busy.some((x) => x.teacher_id === bk.teacher_id && x.date_str === d.dateStr && x.time_slot === slot && x.id !== bk.id)
-    );
+    const open = getOpenSlotsForDate(teacher, d.dateStr, d.dow, bk.id);
     return { ...d, open };
   });
   const firstDay = availDays.find((d) => d.dateStr === bk.date_str && d.open.length) || availDays.find((d) => d.open.length) || availDays[0];
@@ -1273,21 +1455,20 @@ function renderStudentBooking(main) {
   };
   const course = getCourse(STATE.bookCourseId);
   const lessons = course?.lessons || [];
-  const days = getUpcomingDays(7, STATE.bookDateOffset);
+  const days = getUpcomingDays(7, STATE.bookDateOffset).map((d) => ({
+    ...d,
+    openSlots: getOpenSlotsForDate(teacher, d.dateStr, d.dow),
+  }));
   if (!days.some((d) => d.dateStr === STATE.bookSelectedDate)) {
-    STATE.bookSelectedDate = days[0].dateStr;
+    const firstWithOpen = days.find((d) => d.openSlots.length > 0);
+    STATE.bookSelectedDate = (firstWithOpen || days[0]).dateStr;
   }
   const selectedDayObj = days.find((d) => d.dateStr === STATE.bookSelectedDate) || days[0];
-  const rawSlots = (teacher?.availability || {})[selectedDayObj.dow] || [];
-  // Filter to only open slots so other students' bookings are never exposed
-  const openSlots = rawSlots.filter(
-    (slot) =>
-      !STATE.busy.some(
-        (b) => b.teacher_id === teacher.id && b.date_str === STATE.bookSelectedDate && b.time_slot === slot
-      )
-  );
+  const openSlots = selectedDayObj.openSlots || [];
   if (openSlots.length && !openSlots.includes(STATE.bookSelectedTime)) {
     STATE.bookSelectedTime = openSlots[0];
+  } else if (!openSlots.length) {
+    STATE.bookSelectedTime = "";
   }
 
   const creditsForCourse =
@@ -1407,10 +1588,11 @@ function renderStudentBooking(main) {
             ${days
               .map(
                 (d) => `
-              <button type="button" class="day-pill ${d.dateStr === STATE.bookSelectedDate ? "selected" : ""}" onclick="STATE.bookSelectedDate='${d.dateStr}';renderCurrentPortal(false)">
+              <button type="button" class="day-pill ${d.dateStr === STATE.bookSelectedDate ? "selected" : ""} ${d.openSlots.length === 0 ? "no-slots" : ""}" onclick="STATE.bookSelectedDate='${d.dateStr}';renderCurrentPortal(false)">
                 <div class="dow">${esc(d.dow)}</div>
                 <div class="dom">${d.dom}</div>
                 <div class="dow" style="font-size:10px;">${esc(d.monthShort)}</div>
+                <div class="day-slot-count">${d.openSlots.length > 0 ? `${d.openSlots.length} open` : "Off"}</div>
               </button>
             `
               )
@@ -1421,11 +1603,11 @@ function renderStudentBooking(main) {
         <!-- 4. Select Teacher Available Time Slot -->
         <div>
           <label style="font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);display:block;margin-bottom:10px;">
-            4. Available Time Slots (${esc(selectedDayObj.fullLabel)} · GMT+7)
+            4. Available Time Slots (${esc(selectedDayObj.fullLabel)} · ${openSlots.length} open · Bangkok GMT+7)
           </label>
           ${
             openSlots.length === 0
-              ? `<div style="padding:18px;border-radius:14px;background:var(--bg);color:var(--muted);font-size:14px;">No open slots left on ${esc(selectedDayObj.fullLabel)}. Please select another day above.</div>`
+              ? `<div style="padding:18px;border-radius:14px;background:var(--bg);color:var(--muted);font-size:14px;">No open slots left on ${esc(selectedDayObj.fullLabel)}. Please select another highlighted day above.</div>`
               : `
             <div class="time-grid">
               ${openSlots
@@ -1433,7 +1615,8 @@ function renderStudentBooking(main) {
                   const isSelected = STATE.bookSelectedTime === slot;
                   return `
                   <button type="button" class="time-pill ${isSelected ? "selected" : ""}" data-slot="${slot}" onclick="selectBookingTimeSlot('${slot}')">
-                    ${slot}
+                    <div>${slot}</div>
+                    <div style="font-size:11px;font-weight:500;opacity:0.75;margin-top:2px;">${esc(formatSlotEndTime(slot, STATE.bookDurationMin || 60))}</div>
                   </button>
                 `;
                 })
@@ -2374,35 +2557,301 @@ async function submitAssignedBooking(e) {
   }
 }
 
-// ---------------- TEACHER: AVAILABILITY HOURS ----------------
+// ---------------- TEACHER: AVAILABILITY HOURS (INSTANT + DRAG-PAINT + DEBOUNCED SAVE) ----------------
+let _availSaveTimer = 0;
+let _availSaveInFlight = false;
+let _availSavePending = null; // { teacherId, avail }
+let _availDragState = null;   // { mode: 'weekly'|'date', teacherId, targetOn: boolean, dateStr?: string, dow?: string }
+
+function setAvailSaveBadge(state, text) {
+  const el = document.getElementById("avail-save-status");
+  if (!el) return;
+  el.className = `pill-tag ${state === "saving" ? "amber" : state === "error" ? "red" : ""}`;
+  el.textContent = text;
+}
+
+function renderAvailStudentPreviewHtml(teacher) {
+  const previewDays = getUpcomingDays(7, 0);
+  const previewNowKey = getBangkokNowKey();
+  const previewHourSet = new Set();
+  for (const d of previewDays) {
+    for (const hr of getTeacherSlotsForDate(teacher, d.dateStr, d.dow)) previewHourSet.add(hr);
+    for (const b of STATE.busy) {
+      if (b.teacher_id === teacher.id && b.date_str === d.dateStr && b.time_slot) previewHourSet.add(b.time_slot);
+    }
+  }
+  const previewHours = previewHourSet.size ? Array.from(previewHourSet).sort() : ["09:00", "10:00", "14:00", "15:00", "19:00"];
+  return `
+    <div class="timetable-wrap">
+      <div class="tt-grid">
+        <div class="tt-cell tt-head">UTC+7</div>
+        ${previewDays
+          .map((d) => `<div class="tt-cell tt-head"><span>${esc(d.dow)}</span><strong>${esc(d.monthShort)} ${d.dom}</strong></div>`)
+          .join("")}
+        ${previewHours
+          .map(
+            (hr) => `
+            <div class="tt-cell" style="font-weight:600;color:var(--muted);background:#FAFAFC;">${hr}</div>
+            ${previewDays
+              .map((d) => {
+                const isBooked = STATE.busy.some(
+                  (b) => b.teacher_id === teacher.id && b.date_str === d.dateStr && b.time_slot === hr
+                );
+                const isEnabled = getTeacherSlotsForDate(teacher, d.dateStr, d.dow).includes(hr);
+                const isFuture = `${d.dateStr}T${hr}` > previewNowKey;
+                if (isBooked) {
+                  return `<div class="tt-cell"><span class="tt-chip-booked" style="cursor:default;">Booked</span></div>`;
+                }
+                if (isEnabled && isFuture) {
+                  return `<div class="tt-cell"><span class="tt-chip-open" style="cursor:default;display:inline-flex;align-items:center;justify-content:center;">Open</span></div>`;
+                }
+                return `<div class="tt-cell"><span style="color:var(--line-strong);">—</span></div>`;
+              })
+              .join("")}
+          `
+          )
+          .join("")}
+      </div>
+    </div>
+  `;
+}
+
+function syncAvailabilityDomInPlace(teacher) {
+  const avail = teacher.availability || {};
+  const totalWeeklyHours = DAYS_SHORT.reduce((sum, d) => sum + (avail[d] || []).length, 0);
+  const totalEl = document.getElementById("avail-total-hours");
+  if (totalEl) totalEl.textContent = `${totalWeeklyHours} weekly hrs open · Bangkok GMT+7`;
+
+  for (const day of DAYS_SHORT) {
+    const daySlots = avail[day] || [];
+    const cntEl = document.getElementById(`avail-day-count-${day}`);
+    if (cntEl) cntEl.textContent = `${daySlots.length} hrs open`;
+    document.querySelectorAll(`.avail-hour-chip[data-mode="weekly"][data-day="${day}"]`).forEach((btn) => {
+      btn.classList.toggle("on", daySlots.includes(btn.dataset.hour));
+    });
+  }
+
+  // Update date-strip counts & selected date chips in place
+  const dateOverrides = avail._dates && typeof avail._dates === "object" ? avail._dates : {};
+  const upcoming14 = getUpcomingDays(14, 0);
+  const selDateObj = upcoming14.find((d) => d.dateStr === STATE.teacherAvailSelectedDate) || upcoming14[0];
+  upcoming14.forEach((d) => {
+    const pill = document.querySelector(`.day-pill[data-avail-date="${d.dateStr}"]`);
+    if (!pill) return;
+    const isCustom = Object.prototype.hasOwnProperty.call(dateOverrides, d.dateStr);
+    const openCount = getOpenSlotsForDate(teacher, d.dateStr, d.dow).length;
+    pill.classList.toggle("no-slots", openCount === 0);
+    const dowEl = pill.querySelector(".dow");
+    if (dowEl) dowEl.textContent = `${d.dow}${isCustom ? " ★" : ""}`;
+    const cntEl = pill.querySelector(".day-slot-count");
+    if (cntEl) cntEl.textContent = openCount > 0 ? `${openCount} open` : "Off";
+  });
+
+  if (selDateObj) {
+    const selSlots = getTeacherSlotsForDate(teacher, selDateObj.dateStr, selDateObj.dow);
+    const hasCustom = Object.prototype.hasOwnProperty.call(dateOverrides, selDateObj.dateStr);
+    const badgeEl = document.getElementById("avail-date-override-badge");
+    if (badgeEl) {
+      badgeEl.className = `pill-tag ${hasCustom ? "amber" : "gray"}`;
+      badgeEl.textContent = hasCustom ? "Custom Date Override" : `Using ${selDateObj.dow} Weekly Default`;
+    }
+    const selCntEl = document.getElementById("avail-date-count");
+    if (selCntEl) selCntEl.textContent = `${selSlots.length} hrs enabled for this date`;
+    document.querySelectorAll(`.avail-hour-chip[data-mode="date"]`).forEach((btn) => {
+      btn.classList.toggle("on", selSlots.includes(btn.dataset.hour));
+    });
+  }
+
+  const previewHost = document.getElementById("avail-student-preview");
+  if (previewHost) previewHost.innerHTML = renderAvailStudentPreviewHtml(teacher);
+}
+
+async function flushTeacherAvailabilitySave() {
+  if (_availSaveTimer) {
+    clearTimeout(_availSaveTimer);
+    _availSaveTimer = 0;
+  }
+  if (_availSaveInFlight || !_availSavePending) return;
+  const { teacherId, avail } = _availSavePending;
+  _availSavePending = null;
+  _availSaveInFlight = true;
+  setAvailSaveBadge("saving", "Saving…");
+  try {
+    const res = await api("/api/teacher/availability", { teacher_id: teacherId, availability: avail });
+    const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+    if (res && res.availability && teacher && !_availSavePending) {
+      teacher.availability = res.availability;
+      if (STATE.my_teacher && STATE.my_teacher.id === teacherId) {
+        STATE.my_teacher.availability = res.availability;
+      }
+    }
+    setAvailSaveBadge("saved", "Saved ✓");
+  } catch (err) {
+    setAvailSaveBadge("error", "Save failed");
+    showToast(err.message || "Could not save availability.");
+  } finally {
+    _availSaveInFlight = false;
+    if (_availSavePending) {
+      flushTeacherAvailabilitySave();
+    }
+  }
+}
+
+function queueTeacherAvailabilitySave(teacherId, avail) {
+  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+  if (!teacher) return;
+  teacher.availability = avail;
+  if (STATE.my_teacher && STATE.my_teacher.id === teacherId) {
+    STATE.my_teacher.availability = avail;
+  }
+  syncAvailabilityDomInPlace(teacher);
+  _availSavePending = { teacherId, avail: JSON.parse(JSON.stringify(avail)) };
+  setAvailSaveBadge("saving", "Saving…");
+  if (_availSaveTimer) clearTimeout(_availSaveTimer);
+  _availSaveTimer = setTimeout(() => {
+    _availSaveTimer = 0;
+    flushTeacherAvailabilitySave();
+  }, 380);
+}
+
+function applyWeeklyChipToggle(teacherId, day, hour, forceOn = null) {
+  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+  if (!teacher) return false;
+  const avail = JSON.parse(JSON.stringify(teacher.availability || {}));
+  const list = new Set(avail[day] || []);
+  const nextOn = forceOn === null ? !list.has(hour) : Boolean(forceOn);
+  if (nextOn === list.has(hour)) return nextOn;
+  if (nextOn) list.add(hour);
+  else list.delete(hour);
+  avail[day] = Array.from(list).sort();
+  queueTeacherAvailabilitySave(teacherId, avail);
+  return nextOn;
+}
+
+function applyDateChipToggle(teacherId, dateStr, dow, hour, forceOn = null) {
+  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+  if (!teacher) return false;
+  const avail = JSON.parse(JSON.stringify(teacher.availability || {}));
+  if (!avail._dates || typeof avail._dates !== "object") avail._dates = {};
+  const baseList = Object.prototype.hasOwnProperty.call(avail._dates, dateStr)
+    ? avail._dates[dateStr]
+    : avail[dow] || [];
+  const set = new Set(baseList);
+  const nextOn = forceOn === null ? !set.has(hour) : Boolean(forceOn);
+  if (nextOn === set.has(hour) && Object.prototype.hasOwnProperty.call(avail._dates, dateStr)) return nextOn;
+  if (nextOn) set.add(hour);
+  else set.delete(hour);
+  avail._dates[dateStr] = Array.from(set).sort();
+  queueTeacherAvailabilitySave(teacherId, avail);
+  return nextOn;
+}
+
+function onAvailChipPointerDown(e, btn) {
+  if (e.button !== undefined && e.button !== 0) return;
+  e.preventDefault();
+  const mode = btn.dataset.mode;
+  const teacherId = btn.dataset.teacher;
+  const hour = btn.dataset.hour;
+  if (mode === "weekly") {
+    const day = btn.dataset.day;
+    const nextOn = applyWeeklyChipToggle(teacherId, day, hour, null);
+    _availDragState = { mode: "weekly", teacherId, targetOn: nextOn };
+  } else if (mode === "date") {
+    const dateStr = btn.dataset.date;
+    const dow = btn.dataset.dow;
+    const nextOn = applyDateChipToggle(teacherId, dateStr, dow, hour, null);
+    _availDragState = { mode: "date", teacherId, dateStr, dow, targetOn: nextOn };
+  }
+}
+
+function onAvailChipPointerEnter(btn) {
+  if (!_availDragState) return;
+  const mode = btn.dataset.mode;
+  if (mode !== _availDragState.mode) return;
+  const hour = btn.dataset.hour;
+  if (mode === "weekly") {
+    applyWeeklyChipToggle(_availDragState.teacherId, btn.dataset.day, hour, _availDragState.targetOn);
+  } else if (mode === "date" && btn.dataset.date === _availDragState.dateStr) {
+    applyDateChipToggle(_availDragState.teacherId, _availDragState.dateStr, _availDragState.dow, hour, _availDragState.targetOn);
+  }
+}
+
+if (!window._speakoAvailPointerUpBound) {
+  window._speakoAvailPointerUpBound = true;
+  window.addEventListener("pointerup", () => {
+    _availDragState = null;
+  });
+  window.addEventListener("pointercancel", () => {
+    _availDragState = null;
+  });
+}
+
 function renderTeacherAvailability(main) {
-  const teacher = STATE.my_teacher || STATE.teachers[0];
+  const teacher =
+    (STATE.portal === "admin" && STATE.adminEditingTeacherId
+      ? STATE.teachers.find((t) => t.id === STATE.adminEditingTeacherId)
+      : null) ||
+    STATE.my_teacher ||
+    STATE.teachers[0];
   if (!teacher) return;
   const avail = teacher.availability || {};
+  const dateOverrides = avail._dates && typeof avail._dates === "object" ? avail._dates : {};
+  const upcoming14 = getUpcomingDays(14, 0);
+  if (!STATE.teacherAvailSelectedDate || !upcoming14.some((d) => d.dateStr === STATE.teacherAvailSelectedDate)) {
+    STATE.teacherAvailSelectedDate = upcoming14[0].dateStr;
+  }
+  const selDateObj = upcoming14.find((d) => d.dateStr === STATE.teacherAvailSelectedDate) || upcoming14[0];
+  const hasDateOverride = Object.prototype.hasOwnProperty.call(dateOverrides, selDateObj.dateStr);
+  const selDateSlots = getTeacherSlotsForDate(teacher, selDateObj.dateStr, selDateObj.dow);
+  const totalWeeklyHours = DAYS_SHORT.reduce((sum, d) => sum + (avail[d] || []).length, 0);
 
   main.innerHTML = `
     <div class="page-hero">
       <div>
-        <span class="pill-tag">Weekly Teaching Hours</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          ${
+            STATE.portal === "admin"
+              ? `<button class="btn btn-ghost btn-sm" onclick="flushTeacherAvailabilitySave();STATE.adminEditingTeacherId='';renderCurrentPortal(false)">← Back to Teachers</button>`
+              : ""
+          }
+          <span class="pill-tag">Teaching Availability · ${esc(teacher.name)}</span>
+          <span id="avail-total-hours" class="pill-tag gray">${totalWeeklyHours} weekly hrs open · Bangkok GMT+7</span>
+          <span id="avail-save-status" class="pill-tag">Saved ✓</span>
+        </div>
         <h1 style="margin-top:8px;">My Availability Schedule</h1>
-        <p>Click any hour below to toggle when students can book 1-on-1 classes with you.</p>
+        <p>Click or drag across hours to toggle instantly — changes auto-save and update what students can book.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="applyTeacherWeeklyPreset('${esc(teacher.id)}','weekdays_9_17')">Weekdays 09–17</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="applyTeacherWeeklyPreset('${esc(teacher.id)}','copy_mon')">Copy Mon → Tue–Fri</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="applyTeacherWeeklyPreset('${esc(teacher.id)}','clear_all')">Clear All</button>
       </div>
     </div>
 
-    <div class="card anim-up">
-      <div style="display:flex;flex-direction:column;gap:18px;">
+    <!-- 1. Weekly Recurring Schedule -->
+    <div class="card anim-up" style="margin-bottom:24px;">
+      <div style="display:flex;flex-direction:column;gap:16px;">
         ${DAYS_SHORT.map((day) => {
           const daySlots = avail[day] || [];
           return `
-            <div style="display:grid;grid-template-columns:90px 1fr;gap:14px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line);">
-              <div>
-                <strong style="font-size:15px;">${day}</strong>
-                <div style="font-size:12px;color:var(--muted);">${daySlots.length} hrs open</div>
+            <div class="avail-day-row">
+              <div class="avail-day-meta">
+                <div>
+                  <strong style="font-size:15px;">${day}</strong>
+                  <div id="avail-day-count-${day}" style="font-size:12px;color:var(--muted);">${daySlots.length} hrs open</div>
+                </div>
+                <div class="avail-day-presets">
+                  <button type="button" class="avail-mini-btn" onclick="setTeacherDayPreset('${esc(teacher.id)}','${day}','morning')">AM</button>
+                  <button type="button" class="avail-mini-btn" onclick="setTeacherDayPreset('${esc(teacher.id)}','${day}','afternoon')">PM</button>
+                  <button type="button" class="avail-mini-btn" onclick="setTeacherDayPreset('${esc(teacher.id)}','${day}','evening')">Eve</button>
+                  <button type="button" class="avail-mini-btn" onclick="setTeacherDayPreset('${esc(teacher.id)}','${day}','all')">All</button>
+                  <button type="button" class="avail-mini-btn danger" onclick="setTeacherDayPreset('${esc(teacher.id)}','${day}','clear')">Off</button>
+                </div>
               </div>
-              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <div class="avail-hours-wrap">
                 ${ALL_HOURS.map((hr) => {
                   const isOn = daySlots.includes(hr);
-                  return `<button type="button" class="avail-hour-chip ${isOn ? "on" : ""}" onclick="toggleTeacherHour('${esc(teacher.id)}','${day}','${hr}')">${hr}</button>`;
+                  return `<button type="button" class="avail-hour-chip ${isOn ? "on" : ""}" data-mode="weekly" data-teacher="${esc(teacher.id)}" data-day="${day}" data-hour="${hr}" onpointerdown="onAvailChipPointerDown(event, this)" onpointerenter="onAvailChipPointerEnter(this)" onclick="if(event.detail===0)toggleTeacherHour('${esc(teacher.id)}','${day}','${hr}')">${hr}</button>`;
                 }).join("")}
               </div>
             </div>
@@ -2410,25 +2859,146 @@ function renderTeacherAvailability(main) {
         }).join("")}
       </div>
     </div>
+
+    <!-- 2. Specific Date Overrides (Next 14 Days) -->
+    <div class="card anim-up" style="margin-bottom:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+        <div>
+          <h3 style="font-size:19px;">Specific Date Exceptions (Next 14 Days)</h3>
+          <p style="font-size:13px;color:var(--muted);margin-top:2px;">Pick any date to open extra hours or block off a specific day without changing your weekly schedule.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="setTeacherDateOverridePreset('${esc(teacher.id)}','${esc(selDateObj.dateStr)}','day_off')">Mark ${esc(selDateObj.monthShort)} ${selDateObj.dom} Off</button>
+          ${
+            hasDateOverride
+              ? `<button type="button" class="btn btn-ghost btn-sm" onclick="setTeacherDateOverridePreset('${esc(teacher.id)}','${esc(selDateObj.dateStr)}','reset')">Reset to Weekly Default</button>`
+              : ""
+          }
+        </div>
+      </div>
+
+      <div class="date-strip" style="margin-bottom:16px;grid-template-columns:repeat(7,1fr);">
+        ${upcoming14
+          .map((d) => {
+            const isCustom = Object.prototype.hasOwnProperty.call(dateOverrides, d.dateStr);
+            const openCount = getOpenSlotsForDate(teacher, d.dateStr, d.dow).length;
+            return `
+              <button type="button" class="day-pill ${d.dateStr === selDateObj.dateStr ? "selected" : ""} ${openCount === 0 ? "no-slots" : ""}" data-avail-date="${d.dateStr}" onclick="STATE.teacherAvailSelectedDate='${d.dateStr}';renderTeacherAvailability(document.getElementById('app-main'))">
+                <div class="dow">${esc(d.dow)}${isCustom ? " ★" : ""}</div>
+                <div class="dom">${d.dom}</div>
+                <div class="dow" style="font-size:10px;">${esc(d.monthShort)}</div>
+                <div class="day-slot-count">${openCount > 0 ? `${openCount} open` : "Off"}</div>
+              </button>
+            `;
+          })
+          .join("")}
+      </div>
+
+      <div style="padding:16px;border-radius:16px;background:var(--bg);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <div>
+            <strong>${esc(selDateObj.fullLabel)}</strong>
+            <span id="avail-date-override-badge" class="pill-tag ${hasDateOverride ? "amber" : "gray"}" style="margin-left:8px;">
+              ${hasDateOverride ? "Custom Date Override" : `Using ${esc(selDateObj.dow)} Weekly Default`}
+            </span>
+          </div>
+          <span id="avail-date-count" style="font-size:12.5px;color:var(--muted);">${selDateSlots.length} hrs enabled for this date</span>
+        </div>
+        <div class="avail-hours-wrap">
+          ${ALL_HOURS.map((hr) => {
+            const isOn = selDateSlots.includes(hr);
+            const isBooked = STATE.busy.some(
+              (b) => b.teacher_id === teacher.id && b.date_str === selDateObj.dateStr && b.time_slot === hr
+            );
+            return `<button type="button" class="avail-hour-chip ${isOn ? "on" : ""} ${isBooked ? "booked" : ""}" data-mode="date" data-teacher="${esc(teacher.id)}" data-date="${esc(selDateObj.dateStr)}" data-dow="${esc(selDateObj.dow)}" data-hour="${hr}" onpointerdown="onAvailChipPointerDown(event, this)" onpointerenter="onAvailChipPointerEnter(this)" onclick="if(event.detail===0)toggleTeacherDateHour('${esc(teacher.id)}','${esc(selDateObj.dateStr)}','${esc(selDateObj.dow)}','${hr}')" title="${isBooked ? "Already booked by a student" : "Toggle this hour for " + selDateObj.fullLabel}">${hr}${isBooked ? " · Booked" : ""}</button>`;
+          }).join("")}
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Live Student Preview (Next 7 Days) -->
+    <div class="anim-up">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+        <div>
+          <h3 style="font-size:19px;">Live Student Booking Preview (Next 7 Days)</h3>
+          <p style="font-size:13px;color:var(--muted);">This is exactly what students currently see as bookable time slots with ${esc(teacher.name)}.</p>
+        </div>
+        <div style="display:flex;gap:12px;font-size:12.5px;align-items:center;flex-wrap:wrap;">
+          <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--teal);margin-right:5px;"></span>Bookable by Students</span>
+          <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--navy);margin-right:5px;"></span>Booked</span>
+        </div>
+      </div>
+      <div id="avail-student-preview">
+        ${renderAvailStudentPreviewHtml(teacher)}
+      </div>
+    </div>
   `;
 }
 
-async function toggleTeacherHour(teacherId, day, hour) {
+function toggleTeacherHour(teacherId, day, hour) {
+  applyWeeklyChipToggle(teacherId, day, hour, null);
+}
+
+function setTeacherDayPreset(teacherId, day, preset) {
   const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
   if (!teacher) return;
   const avail = JSON.parse(JSON.stringify(teacher.availability || {}));
-  const list = new Set(avail[day] || []);
-  if (list.has(hour)) list.delete(hour);
-  else list.add(hour);
-  avail[day] = Array.from(list).sort();
+  const cur = new Set(avail[day] || []);
+  const presets = {
+    morning: ["09:00", "10:00", "11:00"],
+    afternoon: ["13:00", "14:00", "15:00", "16:00", "17:00"],
+    evening: ["18:00", "19:00", "20:00", "21:00"],
+  };
+  if (preset === "clear") {
+    avail[day] = [];
+  } else if (preset === "all") {
+    avail[day] = [...ALL_HOURS];
+  } else if (presets[preset]) {
+    const allPresent = presets[preset].every((h) => cur.has(h));
+    for (const h of presets[preset]) {
+      if (allPresent) cur.delete(h);
+      else cur.add(h);
+    }
+    avail[day] = Array.from(cur).sort();
+  }
+  queueTeacherAvailabilitySave(teacherId, avail);
+}
 
-  try {
-    await api("/api/teacher/availability", { teacher_id: teacherId, availability: avail });
-    await refreshState();
-    renderCurrentPortal(false);
-    showToast(`Updated ${day} ${hour} availability.`);
-  } catch (err) {
-    showToast(err.message);
+function applyTeacherWeeklyPreset(teacherId, preset) {
+  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+  if (!teacher) return;
+  const avail = JSON.parse(JSON.stringify(teacher.availability || {}));
+  if (preset === "weekdays_9_17") {
+    const std = ["09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+    for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri"]) avail[d] = [...std];
+    queueTeacherAvailabilitySave(teacherId, avail);
+  } else if (preset === "copy_mon") {
+    const mon = [...(avail.Mon || [])];
+    for (const d of ["Tue", "Wed", "Thu", "Fri"]) avail[d] = [...mon];
+    queueTeacherAvailabilitySave(teacherId, avail);
+  } else if (preset === "clear_all") {
+    if (!confirm("Clear all weekly recurring hours?")) return;
+    for (const d of DAYS_SHORT) avail[d] = [];
+    queueTeacherAvailabilitySave(teacherId, avail);
+  }
+}
+
+function toggleTeacherDateHour(teacherId, dateStr, dow, hour) {
+  applyDateChipToggle(teacherId, dateStr, dow, hour, null);
+}
+
+function setTeacherDateOverridePreset(teacherId, dateStr, mode) {
+  const teacher = STATE.teachers.find((t) => t.id === teacherId) || STATE.my_teacher;
+  if (!teacher) return;
+  const avail = JSON.parse(JSON.stringify(teacher.availability || {}));
+  if (!avail._dates || typeof avail._dates !== "object") avail._dates = {};
+  if (mode === "day_off") {
+    avail._dates[dateStr] = [];
+    queueTeacherAvailabilitySave(teacherId, avail);
+  } else if (mode === "reset") {
+    delete avail._dates[dateStr];
+    queueTeacherAvailabilitySave(teacherId, avail);
+    renderTeacherAvailability(document.getElementById("app-main"));
   }
 }
 
@@ -2543,6 +3113,7 @@ function renderAdminAccounts(main) {
         <button class="btn btn-ghost" onclick="STATE.adminShowTrash=!STATE.adminShowTrash;renderCurrentPortal(false)">
           Trash (${trashedUsers.length})
         </button>
+        <button class="btn btn-outline" onclick="openAdminInviteModal('teacher')">✉️ Invite Teacher / Admin</button>
         <button class="btn btn-primary" onclick="openAdminCreateUserModal()">+ Account</button>
       </div>
     </div>
@@ -2639,6 +3210,53 @@ function renderAdminAccounts(main) {
         `;
         })
         .join("")}
+    </div>
+
+    <!-- Pending & Recent Team Invitations -->
+    <div class="anim-up" style="margin-bottom:36px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+        <h3 style="font-size:20px;">Team Invitations (${(STATE.invitations || []).filter((i) => i.status === "pending").length} pending)</h3>
+        <button class="btn btn-primary btn-sm" onclick="openAdminInviteModal('teacher')">+ Send Invite</button>
+      </div>
+      ${
+        (STATE.invitations || []).length === 0
+          ? `<div class="card" style="padding:24px;color:var(--muted);font-size:14px;">No invitations sent yet. Click <strong>Send Invite</strong> to invite someone as a Teacher or Admin.</div>`
+          : `
+        <div class="list-group">
+          ${(STATE.invitations || [])
+            .slice(0, 25)
+            .map((inv) => {
+              const inviteUrl = `${window.location.origin}/schedule/?invite=${inv.token}`;
+              const statusClass = inv.status === "pending" ? "amber" : inv.status === "accepted" ? "" : "gray";
+              return `
+              <div class="list-row" style="flex-wrap:wrap;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>${esc(inv.name || inv.email)}</strong>
+                    <span class="role-portal-badge ${esc(inv.role)}">${esc(inv.role)}</span>
+                    <span class="pill-tag ${statusClass}">${esc(inv.status)}</span>
+                  </div>
+                  <div style="font-size:13px;color:var(--muted);margin-top:3px;">
+                    ${esc(inv.email)} ${inv.title ? `· ${esc(inv.title)}` : ""} · Invited by ${esc(inv.invited_by_email || "admin")}
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  ${
+                    inv.status === "pending"
+                      ? `
+                    <button class="btn btn-outline btn-sm" onclick="copyInviteLink('${esc(inviteUrl)}')">Copy Invite Link</button>
+                    <button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="adminRevokeInvite('${esc(inv.id)}')">Revoke</button>
+                  `
+                      : ""
+                  }
+                </div>
+              </div>
+            `;
+            })
+            .join("")}
+        </div>
+      `
+      }
     </div>
 
     <!-- Deleted Accounts Trash & Recovery -->
@@ -2974,6 +3592,115 @@ async function submitAdminCreateUser(e) {
   }
 }
 
+function openAdminInviteModal(defaultRole = "teacher") {
+  openModal(`
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <span class="pill-tag">Team Invitation</span>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕ Close</button>
+      </div>
+      <h2 style="font-size:24px;">Invite Teacher or Admin</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-top:4px;margin-bottom:16px;">
+        Generate a secure 7-day invitation link and email it to invite someone to join as a Teacher or Admin.
+      </p>
+      <form onsubmit="submitAdminInvite(event)" style="display:flex;flex-direction:column;gap:13px;">
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px;">Invitee Email Address</label>
+          <input id="inv-email" type="email" class="input-clean" required placeholder="teacher@example.com" />
+        </div>
+        <div class="grid-2">
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px;">Role to Grant</label>
+            <select id="inv-role" class="input-clean" onchange="document.getElementById('inv-title-wrap').style.display=this.value==='teacher'?'block':'none'">
+              <option value="teacher" ${defaultRole === "teacher" ? "selected" : ""}>Teacher</option>
+              <option value="admin" ${defaultRole === "admin" ? "selected" : ""}>Admin</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px;">Name (Optional)</label>
+            <input id="inv-name" type="text" class="input-clean" placeholder="e.g. Kru Fai" />
+          </div>
+        </div>
+        <div id="inv-title-wrap" style="display:${defaultRole === "admin" ? "none" : "block"};">
+          <label style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:5px;">Teacher Title / Specialty</label>
+          <input id="inv-title" type="text" class="input-clean" value="Thai & English Tutor" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+          <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Send &amp; Generate Invite Link</button>
+        </div>
+      </form>
+    </div>
+  `);
+}
+
+async function submitAdminInvite(e) {
+  e.preventDefault();
+  const email = document.getElementById("inv-email")?.value.trim();
+  const role = document.getElementById("inv-role")?.value || "teacher";
+  const name = document.getElementById("inv-name")?.value.trim() || "";
+  const title = role === "teacher" ? document.getElementById("inv-title")?.value.trim() || "Thai & English Tutor" : "";
+  try {
+    const res = await api("/api/admin/invite/create", { email, role, name, title });
+    dispatchEmailFallback(res);
+    await refreshState();
+    renderCurrentPortal(false);
+    const inviteUrl = res.invite_url || `${window.location.origin}/schedule/?invite=${res.invitation?.token || ""}`;
+    const roleLabel = role === "admin" ? "Admin" : "Teacher";
+    openModal(`
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <span class="pill-tag">Invitation Ready</span>
+          <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕ Close</button>
+        </div>
+        <h2 style="font-size:22px;">${esc(roleLabel)} Invite Created</h2>
+        <p style="font-size:13.5px;color:var(--muted);margin-top:6px;">
+          ${res.email_sent ? `We sent an email invite to <strong>${esc(email)}</strong>.` : `Share this private invite link with <strong>${esc(email)}</strong> directly (valid for 7 days):`}
+        </p>
+        <div style="margin:16px 0;padding:12px 14px;border-radius:14px;background:var(--bg);word-break:break-all;font-family:monospace;font-size:12.5px;">
+          ${esc(inviteUrl)}
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost" onclick="closeModal()">Done</button>
+          <button type="button" class="btn btn-primary" onclick="copyInviteLink('${esc(inviteUrl)}')">Copy Invite Link</button>
+        </div>
+      </div>
+    `);
+  } catch (err) {
+    showToast(err.message || "Could not create invitation.");
+  }
+}
+
+async function copyInviteLink(url) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    showToast("Invite link copied to clipboard!");
+  } catch (_) {
+    showToast("Copy failed — select the link manually.");
+  }
+}
+
+async function adminRevokeInvite(invitationId) {
+  if (!confirm("Revoke this pending invitation link?")) return;
+  try {
+    await api("/api/admin/invite/revoke", { invitation_id: invitationId });
+    await refreshState();
+    renderCurrentPortal(false);
+    showToast("Invitation revoked.");
+  } catch (err) {
+    showToast(err.message || "Could not revoke invitation.");
+  }
+}
+
 // ---------------- ADMIN: ALL STUDENT SCHEDULES ----------------
 function renderAdminSchedules(main) {
   const gs = STATE.gcal_status || {};
@@ -3070,7 +3797,10 @@ function renderAdminTeachers(main) {
         <h1 style="margin-top:8px;">Teachers &amp; Availability (${STATE.teachers.length})</h1>
         <p>Kendrick is your active lead teacher. You can add additional teachers anytime.</p>
       </div>
-      <button class="btn btn-primary" onclick="openAddTeacherModal()">+ Add New Teacher</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-outline" onclick="openAdminInviteModal('teacher')">✉️ Invite Teacher</button>
+        <button class="btn btn-primary" onclick="openAddTeacherModal()">+ Add New Teacher</button>
+      </div>
     </div>
 
     <div class="grid-2 anim-up">
@@ -3170,6 +3900,7 @@ function openAdminTeacherAvailModal(teacherId) {
   closeModal();
   const main = document.getElementById("app-main");
   STATE.my_teacher = t;
+  STATE.adminEditingTeacherId = t.id;
   renderTeacherAvailability(main);
 }
 

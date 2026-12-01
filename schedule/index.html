@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261123b" />
+  <link rel="stylesheet" href="styles.css?v=20261201a" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body data-portal="login">
@@ -19,16 +19,20 @@
         <img src="Speako logo.png" alt="Speako" />
         <span class="brand-wordmark">Speako</span>
       </a>
-      <div style="display:flex;align-items:center;gap:12px;">
+      <div class="login-nav-actions">
         <span class="pill-tag"><span class="live-dot"></span> Live 1-on-1 Thai &amp; English</span>
-        <a href="/post/" class="btn btn-ghost btn-sm">Journal &amp; News</a>
+        <a href="/post/" class="btn btn-ghost btn-sm">Journal</a>
         <a href="https://speakolanguages.com/" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Official Site ↗</a>
       </div>
     </div>
   </header>
 
   <!-- Main Gateway Container -->
-  <main id="app-main" class="login-shell"></main>
+  <main id="app-main" class="login-shell">
+    <div class="card" style="max-width:440px;width:100%;margin:0 auto;padding:32px 24px;text-align:center;color:var(--muted);font-size:14px;">
+      Loading Speako Portal…
+    </div>
+  </main>
 
   <!-- Apple Sheet Modal -->
   <div id="modal-backdrop" class="modal-backdrop" onclick="if(event.target===this) closeModal()">
@@ -38,7 +42,7 @@
   <!-- Toast Container -->
   <div id="toast-container"></div>
 
-  <script src="data.js?v=20261123c"></script>
-  <script src="app.js?v=20261123c"></script>
+  <script src="data.js?v=20261201a"></script>
+  <script src="app.js?v=20261201a"></script>
 </body>
 </html>

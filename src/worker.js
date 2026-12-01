@@ -1699,6 +1699,103 @@ function parseSlotInfo(dateStr, timeSlot) {
   };
 }
 
+function getTeacherSlotsForDate(availObj, dateStr, weekday) {
+  const avail = availObj && typeof availObj === "object" ? availObj : {};
+  const overrides = avail._dates && typeof avail._dates === "object" && !Array.isArray(avail._dates) ? avail._dates : null;
+  if (overrides && Object.prototype.hasOwnProperty.call(overrides, dateStr) && Array.isArray(overrides[dateStr])) {
+    return overrides[dateStr];
+  }
+  return Array.isArray(avail[weekday]) ? avail[weekday] : [];
+}
+
+async function ensureInvitationsTable(db) {
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS invitations (
+        id TEXT PRIMARY KEY,
+        token TEXT UNIQUE NOT NULL,
+        email TEXT NOT NULL,
+        name TEXT DEFAULT '',
+        role TEXT NOT NULL,
+        title TEXT DEFAULT '',
+        invited_by_id TEXT NOT NULL,
+        invited_by_email TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        expires_at TEXT NOT NULL,
+        accepted_at TEXT DEFAULT '',
+        created_at TEXT NOT NULL
+      )`
+    )
+    .run();
+}
+
+async function acceptInvitationForUser(db, invite, userName, passwordHash = "", picture = "") {
+  const ts = nowIso();
+  const email = String(invite.email || "").trim().toLowerCase();
+  const role = invite.role === "admin" ? "admin" : "teacher";
+  const defaultPerm = role === "admin" ? "auto" : "ai_auto";
+  const finalName = String(userName || invite.name || email.split("@")[0]).trim() || "Speako Member";
+  const existing = await db.prepare("SELECT * FROM users WHERE lower(email) = ?").bind(email).first();
+
+  let uid = "";
+  let teacherId = "";
+  if (existing) {
+    uid = existing.id;
+    teacherId = existing.teacher_id || "";
+    if (role === "teacher" && !teacherId) {
+      teacherId = await createTeacherProfile(db, finalName, invite.title || "Thai & English Tutor");
+    }
+    const nextPw = passwordHash || existing.password_hash;
+    const nextPic = picture && !existing.avatar_url ? picture : existing.avatar_url || "";
+    await db
+      .prepare(
+        `UPDATE users
+         SET name = ?, role = ?, teacher_id = ?, post_permission = ?, password_hash = ?, avatar_url = ?, is_deleted = 0, deleted_at = '', updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(finalName, role, teacherId, defaultPerm, nextPw, nextPic, ts, uid)
+      .run();
+  } else {
+    uid = `${role}-${randomHex(4)}`;
+    if (role === "teacher") {
+      teacherId = await createTeacherProfile(db, finalName, invite.title || "Thai & English Tutor");
+    }
+    const pwHash = passwordHash || (await hashPw(randomHex(24)));
+    await db
+      .prepare(
+        `INSERT INTO users (id, name, email, password_hash, phone, role, timezone, learning_goal, avatar, avatar_url, teacher_id, post_permission, created_at, updated_at)
+         VALUES (?, ?, ?, ?, '', ?, 'Thailand (GMT+7)', '', ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(uid, finalName, email, pwHash, role, initials(finalName), picture || "", teacherId, defaultPerm, nowStr(), ts)
+      .run();
+  }
+
+  await db
+    .prepare("UPDATE invitations SET status = 'accepted', accepted_at = ? WHERE id = ?")
+    .bind(ts, invite.id)
+    .run();
+
+  const u = await db.prepare("SELECT * FROM users WHERE id = ?").bind(uid).first();
+  await addAuditLog(db, {
+    action: "invite_accepted",
+    actorId: uid,
+    actorEmail: email,
+    targetId: invite.id,
+    targetEmail: email,
+    previousValue: existing ? existing.role : "invited",
+    newValue: role,
+    metadata: { invited_by: invite.invited_by_email, teacher_id: teacherId },
+  });
+  await addNotification(
+    db,
+    "signup",
+    `Invitation accepted: ${finalName} (${role})`,
+    `${finalName} (${email}) accepted their ${role} invitation from ${invite.invited_by_email}.`,
+    u
+  );
+  return u;
+}
+
 function toBase64Url(bytes) {
   let bin = "";
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -2101,6 +2198,23 @@ async function handleApi(apiPath, method, request, env, ctx) {
         ? payload.picture.slice(0, 500)
         : "";
 
+    const inviteToken = typeof data.invite_token === "string" ? data.invite_token.trim() : "";
+    if (inviteToken) {
+      await ensureInvitationsTable(db);
+      const inv = await db.prepare("SELECT * FROM invitations WHERE token = ?").bind(inviteToken).first();
+      if (!inv) throw new ApiError(404, "Invitation link not found.");
+      if (inv.status !== "pending") throw new ApiError(400, `This invitation is already ${inv.status}.`);
+      if (inv.expires_at && new Date(inv.expires_at).getTime() < Date.now()) {
+        await db.prepare("UPDATE invitations SET status = 'expired' WHERE id = ?").bind(inv.id).run();
+        throw new ApiError(400, "This invitation link has expired. Ask an admin for a new invite.");
+      }
+      if (String(inv.email || "").trim().toLowerCase() !== email) {
+        throw new ApiError(403, `This invite was sent to ${inv.email}. Please sign in with that Google account or use email & password.`);
+      }
+      const u = await acceptInvitationForUser(db, inv, name, "", picture);
+      return { token: await createSession(db, u.id), user: pubUser(u), is_new: false, invite_accepted: true };
+    }
+
     const existing = await db.prepare("SELECT * FROM users WHERE lower(email) = ?").bind(email).first();
     if (existing) {
       if (existing.is_deleted) {
@@ -2286,6 +2400,9 @@ async function handleApi(apiPath, method, request, env, ctx) {
       out.notify_emails = NOTIFY_EMAILS;
       out.main_admin_id = MAIN_ADMIN_ID;
       out.scholar_pool = await getScholarPoolStats(db);
+      await ensureInvitationsTable(db);
+      out.invitations =
+        (await db.prepare("SELECT id, token, email, name, role, title, invited_by_email, status, expires_at, accepted_at, created_at FROM invitations ORDER BY created_at DESC LIMIT 100").all()).results || [];
     }
     return out;
   }
@@ -2454,7 +2571,7 @@ async function handleApi(apiPath, method, request, env, ctx) {
       if (slotInfo.key <= bangkokNowKey()) {
         throw new ApiError(400, "Please choose a time in the future.");
       }
-      const avail = JSON.parse(teacher.availability_json || "{}")[slotInfo.weekday] || [];
+      const avail = getTeacherSlotsForDate(JSON.parse(teacher.availability_json || "{}"), dateStr, slotInfo.weekday);
       if (!avail.includes(timeSlot)) {
         throw new ApiError(400, "Your teacher isn't available at that time. Please pick another slot.");
       }
@@ -2682,7 +2799,7 @@ async function handleApi(apiPath, method, request, env, ctx) {
         if (slotInfo.key <= bangkokNowKey()) {
           throw new ApiError(400, "Please choose a time in the future.");
         }
-        const avail = JSON.parse(teacher?.availability_json || "{}")[slotInfo.weekday] || [];
+        const avail = getTeacherSlotsForDate(JSON.parse(teacher?.availability_json || "{}"), newDate, slotInfo.weekday);
         if (!avail.includes(newTime)) {
           throw new ApiError(400, "Your teacher isn't available at that time. Please pick another slot.");
         }
@@ -2861,13 +2978,163 @@ async function handleApi(apiPath, method, request, env, ctx) {
     const clean = {};
     for (const d of DAYS) {
       const list = Array.isArray(avail[d]) ? avail[d] : [];
-      clean[d] = [...new Set(list.map(String).filter((h) => h.length === 5))].sort();
+      clean[d] = [...new Set(list.map(String).filter((h) => /^\d{2}:\d{2}$/.test(h)))].sort();
+    }
+    if (avail._dates && typeof avail._dates === "object" && !Array.isArray(avail._dates)) {
+      const cutoffDate = new Date(Date.now() + 7 * 3600 * 1000 - 7 * 86400 * 1000).toISOString().slice(0, 10);
+      const cleanDates = {};
+      for (const [dateKey, slotList] of Object.entries(avail._dates)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && dateKey >= cutoffDate && Array.isArray(slotList)) {
+          cleanDates[dateKey] = [...new Set(slotList.map(String).filter((h) => /^\d{2}:\d{2}$/.test(h)))].sort();
+        }
+      }
+      if (Object.keys(cleanDates).length > 0) {
+        clean._dates = cleanDates;
+      }
     }
     await db
       .prepare("UPDATE teachers SET availability_json = ?, updated_at = ? WHERE id = ?")
       .bind(JSON.stringify(clean), nowIso(), tid)
       .run();
     return { ok: true, availability: clean };
+  }
+
+  if (method === "GET" && apiPath === "/api/invite/info") {
+    const reqUrl = new URL(request.url);
+    const token = String(reqUrl.searchParams.get("token") || "").trim();
+    if (!token) throw new ApiError(400, "Missing invitation token.");
+    await ensureInvitationsTable(db);
+    const inv = await db.prepare("SELECT * FROM invitations WHERE token = ?").bind(token).first();
+    if (!inv) throw new ApiError(404, "Invitation link is invalid or not found.");
+    if (inv.status === "pending" && inv.expires_at && new Date(inv.expires_at).getTime() < Date.now()) {
+      await db.prepare("UPDATE invitations SET status = 'expired' WHERE id = ?").bind(inv.id).run();
+      inv.status = "expired";
+    }
+    return {
+      invitation: {
+        id: inv.id,
+        email: inv.email,
+        name: inv.name || "",
+        role: inv.role,
+        title: inv.title || "",
+        status: inv.status,
+        expires_at: inv.expires_at,
+        invited_by_email: inv.invited_by_email,
+      },
+    };
+  }
+
+  if (method === "POST" && apiPath === "/api/invite/accept") {
+    const token = String(data.token || "").trim();
+    const name = String(data.name || "").trim();
+    const password = String(data.password || "");
+    if (!token) throw new ApiError(400, "Missing invitation token.");
+    if (!name) throw new ApiError(400, "Please enter your full name.");
+    if (password.length < 6) throw new ApiError(400, "Password must be at least 6 characters.");
+    await ensureInvitationsTable(db);
+    const inv = await db.prepare("SELECT * FROM invitations WHERE token = ?").bind(token).first();
+    if (!inv) throw new ApiError(404, "Invitation link is invalid or not found.");
+    if (inv.status !== "pending") throw new ApiError(400, `This invitation has already been ${inv.status}.`);
+    if (inv.expires_at && new Date(inv.expires_at).getTime() < Date.now()) {
+      await db.prepare("UPDATE invitations SET status = 'expired' WHERE id = ?").bind(inv.id).run();
+      throw new ApiError(400, "This invitation link has expired. Please ask an admin to send a new invite.");
+    }
+    const u = await acceptInvitationForUser(db, inv, name, await hashPw(password), "");
+    return { token: await createSession(db, u.id), user: pubUser(u), invite_accepted: true };
+  }
+
+  if (method === "POST" && apiPath === "/api/admin/invite/create") {
+    requireAuth(me, "admin");
+    await ensureInvitationsTable(db);
+    const email = String(data.email || "").trim().toLowerCase();
+    const name = String(data.name || "").trim();
+    const role = data.role === "admin" ? "admin" : data.role === "teacher" ? "teacher" : "";
+    const title = String(data.title || (role === "teacher" ? "Thai & English Tutor" : "")).trim();
+    if (!email || !email.includes("@")) throw new ApiError(400, "Please enter a valid email address.");
+    if (!role) throw new ApiError(400, "Invite role must be teacher or admin.");
+
+    const existingUser = await db.prepare("SELECT * FROM users WHERE lower(email) = ? AND is_deleted = 0").bind(email).first();
+    if (existingUser && existingUser.role === role) {
+      throw new ApiError(409, `${email} already has an active ${role} account.`);
+    }
+
+    // Revoke any older pending invites for the same email so only the latest link is active
+    await db
+      .prepare("UPDATE invitations SET status = 'revoked' WHERE lower(email) = ? AND status = 'pending'")
+      .bind(email)
+      .run();
+
+    const invId = `inv-${randomHex(4)}`;
+    const invToken = randomHex(20);
+    const ts = nowIso();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+    await db
+      .prepare(
+        `INSERT INTO invitations (id, token, email, name, role, title, invited_by_id, invited_by_email, status, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+      )
+      .bind(invId, invToken, email, name, role, title, me.id, me.email, expiresAt, ts)
+      .run();
+
+    const origin = new URL(request.url).origin;
+    const inviteUrl = `${origin}/schedule/?invite=${invToken}`;
+    const roleLabel = role === "admin" ? "Admin" : "Teacher";
+
+    const emailRes = await sendEmails(
+      env,
+      `[Speako] You're invited to join as a ${roleLabel}`,
+      {
+        "Invited Email": email,
+        "Invited Name": name || "New Team Member",
+        "Assigned Role": roleLabel,
+        ...(title ? { Title: title } : {}),
+        "Invited By": `${me.name} (${me.email})`,
+        "Accept Invitation Link": inviteUrl,
+        "Expires In": "7 days",
+      },
+      [email, ...NOTIFY_EMAILS]
+    );
+
+    await addAuditLog(db, {
+      action: "invite_created",
+      actorId: me.id,
+      actorEmail: me.email,
+      targetId: invId,
+      targetEmail: email,
+      previousValue: existingUser ? existingUser.role : "",
+      newValue: role,
+      metadata: { title, expires_at: expiresAt },
+    });
+
+    const invitation = await db.prepare("SELECT * FROM invitations WHERE id = ?").bind(invId).first();
+    return {
+      ok: true,
+      invitation,
+      invite_url: inviteUrl,
+      email_sent: emailRes.sent,
+      emailed_to: emailRes.deliveries.map((d) => d.to),
+      email_undelivered: emailRes.undelivered || [],
+      email_payload: emailRes.email_payload,
+    };
+  }
+
+  if (method === "POST" && apiPath === "/api/admin/invite/revoke") {
+    requireAuth(me, "admin");
+    await ensureInvitationsTable(db);
+    const invId = String(data.invitation_id || "").trim();
+    const inv = await db.prepare("SELECT * FROM invitations WHERE id = ?").bind(invId).first();
+    if (!inv) throw new ApiError(404, "Invitation not found.");
+    await db.prepare("UPDATE invitations SET status = 'revoked' WHERE id = ?").bind(invId).run();
+    await addAuditLog(db, {
+      action: "invite_revoked",
+      actorId: me.id,
+      actorEmail: me.email,
+      targetId: invId,
+      targetEmail: inv.email,
+      previousValue: inv.status,
+      newValue: "revoked",
+    });
+    return { ok: true };
   }
 
   if (method === "POST" && apiPath === "/api/notifications/read") {

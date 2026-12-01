@@ -1118,7 +1118,10 @@ a {
   font-weight: 600;
   color: var(--muted);
   cursor: pointer;
-  transition: all 0.22s var(--spring);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 .avail-hour-chip.on {
   background: linear-gradient(180deg, #16B5B2 0%, #0E9693 100%);
@@ -1128,6 +1131,16 @@ a {
 }
 .avail-hour-chip:hover {
   transform: translateY(-1px);
+}
+.avail-hour-chip:active {
+  transform: scale(0.94);
+}
+.avail-hours-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* =========================================================
@@ -1324,10 +1337,82 @@ img, video, iframe { max-width: 100%; }
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: visible;
+  overflow: hidden;
+  max-width: 100%;
 }
 .google-signin-slot iframe {
-  max-width: none !important;
+  max-width: 100% !important;
+}
+.login-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+.day-pill.no-slots {
+  opacity: 0.56;
+}
+.day-pill.selected.no-slots {
+  opacity: 1;
+}
+.day-slot-count {
+  font-size: 10px;
+  font-weight: 700;
+  margin-top: 4px;
+  color: var(--teal-dark);
+}
+.day-pill.no-slots .day-slot-count {
+  color: var(--muted);
+}
+.day-pill.selected .day-slot-count {
+  color: #5EEAD4;
+}
+.avail-day-row {
+  display: grid;
+  grid-template-columns: 185px 1fr;
+  gap: 14px;
+  align-items: start;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.avail-day-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.avail-day-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.avail-day-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.avail-mini-btn {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.avail-mini-btn:hover {
+  background: #ffffff;
+  color: var(--ink);
+  border-color: var(--teal);
+}
+.avail-mini-btn.danger:hover {
+  color: var(--red);
+  border-color: rgba(255, 69, 58, 0.45);
+}
+.avail-hour-chip.booked {
+  border-color: var(--navy);
+  box-shadow: inset 0 0 0 1.5px var(--navy);
 }
 .google-signin-loading {
   width: 100%;
@@ -1780,6 +1865,10 @@ body.mascot-dragging * {
   }
   .account-pill-text { display: none; }
   .nav-inner .pill-tag { display: none; }
+  .login-nav-actions { gap: 6px; }
+  .login-nav-actions .btn-sm { padding: 6px 10px; font-size: 12px; min-height: 36px; }
+  .avail-day-row { grid-template-columns: 1fr; gap: 10px; }
+  .avail-day-meta { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   .navbar .segmented-nav { justify-content: flex-start; gap: 2px; }
   .navbar .segmented-nav .seg-btn { flex: 1 0 auto; padding: 11px 9px; font-size: 12px; min-height: 44px; }
   .btn, .btn-sm { min-height: 44px; }
