@@ -1714,14 +1714,45 @@ function renderStudentBooking(main) {
 }
 
 async function submitStudentBooking() {
+  if (STATE.bookingSubmitting) return;
+  STATE.bookingSubmitting = true;
   const course = getCourse(STATE.bookCourseId);
   const lessonObj = (course?.lessons || []).find((l) => l.number === STATE.bookLessonNum) || course?.lessons?.[0];
+  const lessonTitle = lessonObj?.title || `Lesson ${STATE.bookLessonNum}`;
+
+  const steps = [
+    "Reserving your private 1-on-1 time slot...",
+    "Creating your Google Meet & Calendar invite...",
+    "Notifying Kendrick & preparing your confirmation..."
+  ];
+  let stepIdx = 0;
+  openModal(`
+    <div class="booking-loader-wrap">
+      <span class="pill-tag">Booking Your Class</span>
+      <h2 style="font-size:23px;margin-top:10px;color:var(--navy);">Kendrick is on the way!</h2>
+      <p style="color:var(--muted);font-size:14px;margin-top:4px;">
+        <strong>Lesson ${STATE.bookLessonNum}: ${esc(lessonTitle)}</strong> · ${esc(STATE.bookSelectedDate)} at ${esc(STATE.bookSelectedTime)}
+      </p>
+      <div class="booking-walk-track" aria-hidden="true">
+        <img class="booking-walker" src="mascot/cartoon/transparent/walking.png" alt="Kendrick walking" />
+      </div>
+      <div class="booking-progress-bar"><div class="booking-progress-fill"></div></div>
+      <div class="booking-loader-step" id="bookingLoaderStep">${steps[0]}</div>
+      <p style="font-size:12.5px;color:var(--muted);margin-top:6px;">Hang tight—this only takes a moment!</p>
+    </div>
+  `);
+  const stepTimer = setInterval(() => {
+    stepIdx = (stepIdx + 1) % steps.length;
+    const el = document.getElementById("bookingLoaderStep");
+    if (el) el.textContent = steps[stepIdx];
+  }, 950);
+
   try {
     const res = await api("/api/book", {
       teacher_id: STATE.bookTeacherId,
       course_id: STATE.bookCourseId,
       lesson_number: STATE.bookLessonNum,
-      lesson_title: lessonObj?.title || `Lesson ${STATE.bookLessonNum}`,
+      lesson_title: lessonTitle,
       date_str: STATE.bookSelectedDate,
       time_slot: STATE.bookSelectedTime,
       duration_min: STATE.bookDurationMin || 60,
@@ -1730,8 +1761,8 @@ async function submitStudentBooking() {
       student_notes: STATE.bookNotes,
       scholar_session_key: localStorage.getItem("speako_scholar_session_key") || "",
     });
+    clearInterval(stepTimer);
     dispatchEmailFallback(res);
-    await refreshState();
     setMascotMood("excited", "เย้! จองเรียนแล้ว (Yêe!)", "Class booked — see you soon!");
     const meetUrl = res.booking?.meeting_link || "";
     const calHtmlUrl = res.booking?.calendar_html_link || "";
@@ -1782,8 +1813,13 @@ async function submitStudentBooking() {
         <button class="btn btn-primary btn-lg" style="width:100%;" onclick="closeModal();switchTab('schedule')">View My Schedule</button>
       </div>
     `);
+    refreshState().catch(() => {});
   } catch (err) {
-    showToast(err.message);
+    clearInterval(stepTimer);
+    closeModal();
+    showToast(err.message || "Could not complete booking.");
+  } finally {
+    STATE.bookingSubmitting = false;
   }
 }
 

@@ -450,20 +450,22 @@ async function sendEmails(env, subject, payload, recipients = NOTIFY_EMAILS) {
   const fromAddr = "bookings@speakolanguages.com";
 
   if (env && env.EMAIL && typeof env.EMAIL.send === "function") {
-    for (const target of targetList) {
-      try {
-        const res = await env.EMAIL.send({ from: fromAddr, to: target, subject, html, text });
-        deliveries.push({ to: target, provider: "cloudflare-email", id: res?.messageId || "sent" });
-      } catch (err1) {
+    await Promise.all(
+      targetList.map(async (target) => {
         try {
-          const raw = buildRawMime({ from: fromAddr, to: target, subject, html, text });
-          await env.EMAIL.send(new EmailMessage(fromAddr, target, raw));
-          deliveries.push({ to: target, provider: "cloudflare-email-mime", id: "sent" });
-        } catch (err2) {
-          errors.push({ to: target, provider: "cloudflare-email", error: String(err2?.message || err1?.message || err2) });
+          const res = await env.EMAIL.send({ from: fromAddr, to: target, subject, html, text });
+          deliveries.push({ to: target, provider: "cloudflare-email", id: res?.messageId || "sent" });
+        } catch (err1) {
+          try {
+            const raw = buildRawMime({ from: fromAddr, to: target, subject, html, text });
+            await env.EMAIL.send(new EmailMessage(fromAddr, target, raw));
+            deliveries.push({ to: target, provider: "cloudflare-email-mime", id: "sent" });
+          } catch (err2) {
+            errors.push({ to: target, provider: "cloudflare-email", error: String(err2?.message || err1?.message || err2) });
+          }
         }
-      }
-    }
+      })
+    );
   }
 
   if (env && env.RESEND_API_KEY) {
@@ -2670,44 +2672,60 @@ async function handleApi(apiPath, method, request, env, ctx) {
       await lockScholarPassForTrial(db, student.id, String(data.scholar_session_key || "").trim().slice(0, 80), bkId);
     }
     const calRes = await syncGoogleCalendarBooking(env, db, createdBk, student, teacher);
-    const bk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bkId).first();
+    const [bk, updated] = await Promise.all([
+      db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bkId).first(),
+      db.prepare("SELECT * FROM users WHERE id = ?").bind(student.id).first(),
+    ]);
     const meetLinkLabel = bk?.meeting_link || "Pending Google Calendar authorization (will be emailed shortly)";
 
     const who = role === "student" ? "booked" : `was scheduled by ${me.name} for`;
-    const emailRes = await sendEmails(
-      env,
-      `[Speako Booking] ${student.name} – Lesson ${lessonNumber}: ${lessonTitle} (${dateStr} ${timeSlot})`,
-      {
-        "Student Name": student.name,
-        "Student Email": student.email,
-        "Student Phone": student.phone || "Not provided",
-        Teacher: `${teacher.name} (${PRIMARY_CALENDAR_EMAIL})`,
-        Course: COURSE_TITLES[courseId],
-        Lesson: `Lesson ${lessonNumber}: ${lessonTitle}`,
-        Duration: `${durationMin} minutes`,
-        Date: dateStr,
-        "Time (Bangkok UTC+7)": calRes.times.bangkokTimeLabel,
-        "Student Local Time": calRes.times.studentLocalLabel,
-        "Google Meet Link": meetLinkLabel,
-        "Calendar Sync": bk?.calendar_status || calRes.status || "pending_oauth",
-        ...(bk?.calendar_html_link ? { "Google Calendar Event": bk.calendar_html_link } : {}),
-        "Payment & Credits": paymentStatus,
-        "Student Notes": data.student_notes || "None",
-        "Booked By": me.name,
-      },
-      [...NOTIFY_EMAILS, student.email]
-    );
-    await addNotification(
-      db,
-      "booking",
-      `New class: ${student.name} · ${dateStr} ${timeSlot}`,
-      `${student.name} (${student.email}) ${who} Lesson ${lessonNumber}: ${lessonTitle} (${courseLabel}, ${durationMin}m) with ${teacher.name} on ${dateStr} at ${timeSlot}. Meet: ${bk?.meeting_link || "pending OAuth"} [${paymentStatus}]`,
-      student,
-      bkId,
-      deliveredLabel(emailRes)
-    );
+    const emailSubject = `[Speako Booking] ${student.name} – Lesson ${lessonNumber}: ${lessonTitle} (${dateStr} ${timeSlot})`;
+    const emailPayloadObj = {
+      "Student Name": student.name,
+      "Student Email": student.email,
+      "Student Phone": student.phone || "Not provided",
+      Teacher: `${teacher.name} (${PRIMARY_CALENDAR_EMAIL})`,
+      Course: COURSE_TITLES[courseId],
+      Lesson: `Lesson ${lessonNumber}: ${lessonTitle}`,
+      Duration: `${durationMin} minutes`,
+      Date: dateStr,
+      "Time (Bangkok UTC+7)": calRes.times.bangkokTimeLabel,
+      "Student Local Time": calRes.times.studentLocalLabel,
+      "Google Meet Link": meetLinkLabel,
+      "Calendar Sync": bk?.calendar_status || calRes.status || "pending_oauth",
+      ...(bk?.calendar_html_link ? { "Google Calendar Event": bk.calendar_html_link } : {}),
+      "Payment & Credits": paymentStatus,
+      "Student Notes": data.student_notes || "None",
+      "Booked By": me.name,
+    };
+    const emailRecipients = [...NOTIFY_EMAILS, student.email];
+    const notifyWork = async () => {
+      const eRes = await sendEmails(env, emailSubject, emailPayloadObj, emailRecipients);
+      await addNotification(
+        db,
+        "booking",
+        `New class: ${student.name} · ${dateStr} ${timeSlot}`,
+        `${student.name} (${student.email}) ${who} Lesson ${lessonNumber}: ${lessonTitle} (${courseLabel}, ${durationMin}m) with ${teacher.name} on ${dateStr} at ${timeSlot}. Meet: ${bk?.meeting_link || "pending OAuth"} [${paymentStatus}]`,
+        student,
+        bkId,
+        deliveredLabel(eRes)
+      );
+      return eRes;
+    };
 
-    const updated = await db.prepare("SELECT * FROM users WHERE id = ?").bind(student.id).first();
+    let emailRes;
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(notifyWork());
+      emailRes = {
+        sent: true,
+        deliveries: emailRecipients.map((to) => ({ to, provider: "async-queued" })),
+        undelivered: [],
+        email_payload: null,
+      };
+    } else {
+      emailRes = await notifyWork();
+    }
+
     return {
       booking: bk,
       user: pubUser(updated),
