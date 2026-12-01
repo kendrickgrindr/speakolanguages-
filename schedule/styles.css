@@ -1514,6 +1514,9 @@ body.mascot-dragging * {
   z-index: 250;
   pointer-events: none;
 }
+@media (max-width: 640px) {
+  .mascot-buddy { display: none !important; }
+}
 .mascot-buddy.snapping {
   transition: left 160ms cubic-bezier(0.22, 1, 0.36, 1), top 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }

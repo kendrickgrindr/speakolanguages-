@@ -251,7 +251,7 @@
       bottom: 14px;
       left: 14px;
       right: 14px;
-      background: rgba(11, 42, 91, 0.88);
+      background: rgba(11, 42, 91, 0.9);
       backdrop-filter: blur(8px);
       color: #fff;
       padding: 10px 14px;
@@ -259,8 +259,10 @@
       font-size: 13px;
       font-weight: 600;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 6px 12px;
     }
     .chip-row {
       display: flex;
@@ -744,6 +746,12 @@
       color: #fff;
       border-color: transparent;
     }
+    .nav-btn.primary:hover:not(:disabled),
+    .nav-btn.primary:focus-visible:not(:disabled) {
+      color: #fff;
+      border-color: transparent;
+      filter: brightness(1.06);
+    }
     .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
     .slide-counter {
       font-size: 14px;
@@ -807,15 +815,18 @@
     .ov-title { font-size: 14px; font-weight: 800; color: var(--navy); margin-top: 4px; }
 
     @media (max-width: 880px) {
-      .slide-card { padding: 22px 20px; min-height: auto; }
+      .stage { align-items: flex-start; padding: 14px 14px 20px; }
+      .slide-card { padding: 22px 18px; min-height: auto; }
       .hero-grid, .dialogue-layout, .hw-grid, .roleplay-grid, .phrase-grid { grid-template-columns: 1fr; }
       .outcomes-grid, .warmup-grid, .vocab-grid { grid-template-columns: 1fr 1fr; }
       .dialogue-photo { aspect-ratio: 16 / 9; }
       .brand-sub { display: none; }
+      .controls { flex-wrap: nowrap; gap: 6px; }
     }
     @media (max-width: 560px) {
       .outcomes-grid, .warmup-grid, .vocab-grid { grid-template-columns: 1fr; }
-      .topbar { padding: 10px 14px; }
+      .topbar { padding: 10px 12px; gap: 8px; }
+      .ctrl-btn { padding: 7px 10px; }
       .ctrl-btn span.lbl { display: none; }
     }
   </style>
