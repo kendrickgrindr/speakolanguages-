@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7C3AED">
+  <title>Speako Advanced English — Lesson 3: Giving Opinions and Reasons</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #0B2A5B;
+      --navy-deep: #071D40;
+      --primary: #7C3AED;
+      --secondary: #EC4899;
+      --accent-soft: #F5F3FF;
+      --bg: #F6F8FC;
+      --card: #FFFFFF;
+      --ink: #0F172A;
+      --muted: #475569;
+      --border: #E2E8F0;
+      --thai-bg: #FFF7ED;
+      --thai-border: #FDBA74;
+      --thai-ink: #C2410C;
+      --ok: #10B981;
+      --ok-bg: #ECFDF5;
+      --err: #EF4444;
+      --err-bg: #FEF2F2;
+      --radius: 22px;
+      --shadow: 0 18px 45px rgba(11, 42, 91, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body.hide-thai .thai-pron {
+      filter: blur(7px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+    body.hide-thai .thai-pron:hover {
+      filter: blur(0);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      background:
+        radial-gradient(circle at 8% 12%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 36%),
+        radial-gradient(circle at 92% 88%, color-mix(in srgb, var(--secondary) 14%, transparent), transparent 38%),
+        var(--bg);
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 22px;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      color: var(--navy);
+      font-size: 15px;
+      min-width: 0;
+    }
+    .brand-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .brand-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-sub {
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 12px;
+      display: block;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .ctrl-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+    .ctrl-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      transform: translateY(-1px);
+    }
+    .ctrl-btn.active {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+
+    /* Progress bar */
+    .progress-track {
+      height: 5px;
+      background: #E2E8F0;
+      width: 100%;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      transition: width 0.35s cubic-bezier(.22,1,.36,1);
+    }
+
+    /* Main stage */
+    .stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 24px 12px;
+      overflow-y: auto;
+      position: relative;
+    }
+
+    .slide-card {
+      width: 100%;
+      max-width: 1120px;
+      min-height: min(640px, calc(100vh - 150px));
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      padding: 36px 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      animation: slideIn 0.28s cubic-bezier(.22,1,.36,1);
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--accent-soft);
+      padding: 6px 14px;
+      border-radius: 999px;
+      align-self: flex-start;
+      margin-bottom: 14px;
+    }
+
+    h1.slide-h1 {
+      font-size: clamp(28px, 3.6vw, 44px);
+      line-height: 1.16;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+    h2.slide-h2 {
+      font-size: clamp(22px, 2.7vw, 32px);
+      line-height: 1.22;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 10px;
+      letter-spacing: -0.015em;
+    }
+    .subtitle {
+      font-size: clamp(15px, 1.5vw, 18px);
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 22px;
+      max-width: 760px;
+    }
+
+    /* Hero Title Layout */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 32px;
+      align-items: center;
+    }
+    .hero-photo-wrap {
+      position: relative;
+      border-radius: 22px;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      box-shadow: 0 20px 40px rgba(11, 42, 91, 0.16);
+      border: 4px solid #fff;
+    }
+    .hero-photo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .hero-badge-float {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      background: rgba(11, 42, 91, 0.88);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 18px 0 24px;
+    }
+    .chip {
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: #F1F5F9;
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 13.5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .start-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      border: none;
+      padding: 14px 26px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--primary) 32%, transparent);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .start-btn:hover { transform: translateY(-2px); }
+
+    /* Audio button */
+    .speak-btn {
+      border: none;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 16px;
+      box-shadow: 0 6px 14px color-mix(in srgb, var(--primary) 28%, transparent);
+      transition: transform 0.15s ease;
+    }
+    .speak-btn:hover { transform: scale(1.08); }
+    .speak-btn.sm { width: 32px; height: 32px; font-size: 14px; }
+    .speak-btn.speaking { animation: pulse 0.8s infinite; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.13); }
+    }
+
+    /* Thai pronunciation pill */
+    .thai-pron {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--thai-bg);
+      border: 1.5px solid var(--thai-border);
+      color: var(--thai-ink);
+      font-weight: 700;
+      font-size: 15px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      line-height: 1.35;
+    }
+    .thai-meaning {
+      color: var(--muted);
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    /* Outcomes / Goals Grid */
+    .outcomes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 10px;
+    }
+    .outcome-card {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .outcome-card:hover { transform: translateY(-3px); border-color: var(--primary); }
+    .outcome-ico {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      margin-bottom: 12px;
+    }
+    .outcome-card h3 { font-size: 17px; color: var(--navy); margin-bottom: 6px; }
+    .outcome-card p { font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+    /* Warmup selectable cards */
+    .warmup-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .warmup-card {
+      background: #fff;
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+    }
+    .warmup-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .warmup-card.selected {
+      border-color: var(--primary);
+      background: var(--accent-soft);
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--primary) 16%, transparent);
+    }
+    .warmup-emoji { font-size: 30px; margin-bottom: 10px; display: block; }
+    .warmup-card h3 { font-size: 17px; color: var(--navy); margin-bottom: 4px; }
+    .warmup-card .thai-pron { font-size: 13px; margin: 6px 0; }
+    .warmup-card p { font-size: 13.5px; color: var(--muted); }
+
+    /* Phrases Grid (2x2 or 2x3) */
+    .phrase-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .phrase-card {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .phrase-card:hover {
+      background: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 10px 24px rgba(11, 42, 91, 0.08);
+      transform: translateY(-2px);
+    }
+    .phrase-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .phrase-en {
+      font-size: clamp(19px, 2vw, 24px);
+      font-weight: 800;
+      color: var(--navy);
+      line-height: 1.25;
+    }
+    .phrase-tip {
+      font-size: 13px;
+      color: var(--muted);
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+
+    /* Vocab Chips Grid (3 columns) */
+    .vocab-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .vocab-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .vocab-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(11, 42, 91, 0.07);
+    }
+    .vocab-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .vocab-word {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Grammar Formula */
+    .formula-box {
+      background: linear-gradient(135deg, var(--navy), var(--navy-deep));
+      color: #fff;
+      border-radius: 18px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .formula-parts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .formula-pill {
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 7px 14px;
+      border-radius: 12px;
+    }
+    .formula-pill.hi {
+      background: var(--primary);
+      border-color: transparent;
+    }
+    .grammar-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0 8px;
+    }
+    .grammar-table th {
+      text-align: left;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 0 14px 4px;
+    }
+    .grammar-table td {
+      background: #F8FAFC;
+      padding: 12px 14px;
+      font-size: 15px;
+      vertical-align: middle;
+    }
+    .grammar-table tr td:first-child { border-radius: 12px 0 0 12px; font-weight: 800; color: var(--navy); }
+    .grammar-table tr td:last-child { border-radius: 0 12px 12px 0; }
+    .grammar-row { cursor: pointer; }
+    .grammar-row:hover td { background: var(--accent-soft); }
+
+    /* Dialogue */
+    .dialogue-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 24px;
+      align-items: center;
+    }
+    .chat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .chat-bubble {
+      padding: 14px 18px;
+      border-radius: 18px;
+      border: 1.5px solid var(--border);
+      background: #F8FAFC;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.16s ease;
+    }
+    .chat-bubble.b {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+      margin-left: 22px;
+    }
+    .chat-bubble:hover { border-color: var(--primary); }
+    .speaker-tag {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--primary);
+      margin-bottom: 3px;
+    }
+    .chat-en { font-size: 17px; font-weight: 800; color: var(--navy); margin-bottom: 5px; }
+    .chat-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .dialogue-photo {
+      border-radius: 20px;
+      overflow: hidden;
+      aspect-ratio: 3 / 4;
+      box-shadow: 0 16px 34px rgba(11, 42, 91, 0.14);
+      border: 4px solid #fff;
+    }
+    .dialogue-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Quiz */
+    .quiz-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .quiz-item {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+    }
+    .quiz-q {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .quiz-opts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .quiz-opt {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--navy);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .quiz-opt:hover { border-color: var(--primary); }
+    .quiz-opt.correct { background: var(--ok-bg); border-color: var(--ok); color: #065F46; }
+    .quiz-opt.wrong { background: var(--err-bg); border-color: var(--err); color: #991B1B; }
+    .quiz-feedback {
+      margin-top: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      display: none;
+    }
+    .quiz-feedback.show { display: block; }
+
+    /* Roleplay / Speaking */
+    .roleplay-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    .rp-card {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rp-card h3 { font-size: 18px; color: var(--navy); }
+    .starter-item {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .starter-item:hover { border-color: var(--primary); }
+
+    /* Homework / Wrap-up */
+    .hw-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .hw-box {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+    }
+    .hw-box.highlight {
+      background: linear-gradient(135deg, var(--navy), var(--navy-deep));
+      color: #fff;
+      border: none;
+    }
+    .hw-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .hw-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .hw-check {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .next-lesson-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 18px;
+      padding: 12px 20px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      text-decoration: none;
+      font-weight: 800;
+      border-radius: 12px;
+      font-size: 14.5px;
+    }
+
+    /* Footer Navigation */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px 16px;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+    }
+    .nav-btn {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 10px 20px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.16s ease;
+    }
+    .nav-btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+    .nav-btn.primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      border-color: transparent;
+    }
+    .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .slide-counter {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Teacher notes drawer & Overview modal */
+    .notes-bar {
+      display: none;
+      background: #FFFBEB;
+      border-top: 2px solid #FDE68A;
+      color: #92400E;
+      padding: 10px 24px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .notes-bar.open { display: block; }
+
+    .overview-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 29, 64, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 24px;
+    }
+    .overview-modal.open { display: flex; }
+    .overview-box {
+      background: #fff;
+      border-radius: 22px;
+      max-width: 900px;
+      width: 100%;
+      max-height: 82vh;
+      overflow-y: auto;
+      padding: 26px;
+    }
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .ov-item {
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: left;
+      background: #F8FAFC;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .ov-item.current { border-color: var(--primary); background: var(--accent-soft); }
+    .ov-num { font-size: 11px; font-weight: 800; color: var(--primary); text-transform: uppercase; }
+    .ov-title { font-size: 14px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+
+    @media (max-width: 880px) {
+      .slide-card { padding: 22px 20px; min-height: auto; }
+      .hero-grid, .dialogue-layout, .hw-grid, .roleplay-grid, .phrase-grid { grid-template-columns: 1fr; }
+      .outcomes-grid, .warmup-grid, .vocab-grid { grid-template-columns: 1fr 1fr; }
+      .dialogue-photo { aspect-ratio: 16 / 9; }
+      .brand-sub { display: none; }
+    }
+    @media (max-width: 560px) {
+      .outcomes-grid, .warmup-grid, .vocab-grid { grid-template-columns: 1fr; }
+      .topbar { padding: 10px 14px; }
+      .ctrl-btn span.lbl { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot">A3</div>
+      <div class="brand-title">
+        Lesson 3: Giving Opinions and Reasons
+        <span class="brand-sub">Speako · Advanced English for Confident Conversation</span>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctrl-btn" id="btnSpeed" title="Toggle English audio speed">🐢 <span class="lbl">Slow: OFF</span></button>
+      <button class="ctrl-btn" id="btnThai" title="Hide or show Thai pronunciation (Key: T)">🇹🇭 <span class="lbl">คำอ่านไทย: ON</span></button>
+      <button class="ctrl-btn" id="btnNotes" title="Teacher Notes (Key: N)">📝 <span class="lbl">Notes</span></button>
+      <button class="ctrl-btn" id="btnGrid" title="All Slides (Key: G)">⊞ <span class="lbl">Slides</span></button>
+    </div>
+  </header>
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+  <main class="stage" id="stage"></main>
+
+  <div class="notes-bar" id="notesBar"></div>
+
+  <footer class="footer">
+    <button class="nav-btn" id="btnPrev">← Previous</button>
+    <div class="slide-counter">
+      <span id="slideCounter">1 / 12</span>
+    </div>
+    <button class="nav-btn primary" id="btnNext">Next →</button>
+  </footer>
+</div>
+
+<div class="overview-modal" id="overviewModal">
+  <div class="overview-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="color:var(--navy);font-size:20px;">Lesson 3 Slides</h2>
+      <button class="ctrl-btn" id="btnCloseGrid">✕ Close</button>
+    </div>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </div>
+</div>
+
+<script>
+const LESSON_DATA = {"num": 3, "slug": "english-advanced-3.html", "title": "Giving Opinions and Reasons", "primary": "#7C3AED", "secondary": "#EC4899", "soft": "#F5F3FF", "nextUrl": "english-advanced-4.html", "nextLabel": "Lesson 4: Storytelling & Experiences", "slides": [{"type": "hero", "eyebrow": "ADVANCED ENGLISH · CLASS 3 OF 8", "title": "Giving Opinions & Reasons", "thaiTitle": "บทที่ 3: การแสดงความคิดเห็น เห็นด้วย และเห็นต่างอย่างสุภาพ", "subtitle": "Go beyond 'I think…'! Share nuanced opinions, explain your reasons clearly, and agree or disagree politely in any discussion.", "chips": ["💭 Expressing Views", "🤝 Polite Agreement", "⚖️ Soft Disagreement", "🔊 Audio Practice"], "image": "images/en-adv-3.jpg", "badgeText": "Sound Thoughtful & Polite", "note": "Ask a fun warm-up question: 'Coffee or tea—and why?'"}, {"type": "goal", "eyebrow": "TODAY'S GOAL · เป้าหมายวันนี้", "title": "Explain What You Think With Clarity", "statement": "By the end of Class 3, you can state your opinion, back it up with clear reasons, and disagree politely without sounding rude.", "outcomes": [{"icon": "💭", "title": "Rich Opinion Starters", "text": "Move beyond 'I think' to natural expressions.", "thai": "ใช้สำนวนเปิดความเห็นได้หลากหลายขึ้น"}, {"icon": "🔗", "title": "Structure Your Reasons", "text": "Use 'because', 'mainly because', and 'for example'.", "thai": "ให้เหตุผลและยกตัวอย่างได้อย่างเป็นระบบ"}, {"icon": "⚖️", "title": "Disagree Politely", "text": "Soften disagreement with 'I see your point, but…'", "thai": "เห็นต่างได้อย่างสุภาพและมืออาชีพ"}], "note": "Polite disagreement is a superpower in international workplaces!"}, {"type": "warmup", "eyebrow": "WARM-UP · คิดเห็นอย่างไร?", "title": "Working from home vs. working in an office?", "subtitle": "Click the view closest to yours and give 1 reason!", "options": [{"emoji": "🏠", "en": "Remote work saves time.", "pron": "รี-โมท เวิร์ค เซฟส์ ไทม์", "th": "ทำงานจากบ้านประหยัดเวลาเดินทาง"}, {"emoji": "🏢", "en": "Office work builds teamwork.", "pron": "ออฟ-ฟิศ เวิร์ค บิลด์ส ทีม-เวิร์ค", "th": "เข้าออฟฟิศช่วยสร้างทีมเวิร์ค"}, {"emoji": "⚖️", "en": "Hybrid is the best of both!", "pron": "ไฮ-บริด อิส เดอะ เบสท์ ออฟ โบธ!", "th": "แบบไฮบริดดีที่สุด ได้ทั้งสองอย่าง!"}], "note": "Listen to how the student structures their reason—we'll upgrade it in the next slides!"}, {"type": "phrases", "eyebrow": "PART 1 · STATING YOUR OPINION (เปิดความคิดเห็น)", "title": "Better Alternatives to 'I think…'", "subtitle": "Click any card to hear natural emphasis.", "items": [{"en": "In my opinion, … / From my perspective, …", "pron": "อิน มาย โอ-พิน-เยิน / ฟรอม มาย เพอร์-สเป็ค-ทิฟ", "th": "ในความเห็นของฉัน / ในมุมมองของฉัน...", "tip": "เหมาะมากสำหรับประชุมหรือคุยเรื่องจริงจัง"}, {"en": "Personally, I feel that…", "pron": "เพอร์-ซะ-แนล-ลี่, ไอ ฟีล แดท…", "th": "ส่วนตัวแล้ว ฉันรู้สึกว่า...", "tip": "ฟังดูนุ่มนวลและเป็นกันเอง"}, {"en": "I'd say that…", "pron": "ไอด์ เซย์ แดท…", "th": "ฉันว่านะ... / ฉันขอพูดว่า...", "tip": "ย่อจาก I would say that — เจ้าของภาษาใช้บ่อยมาก!"}, {"en": "The way I see it, …", "pron": "เดอะ เวย์ ไอ ซี อิท, …", "th": "ในมุมที่ฉันมองนะ...", "tip": "ฟังดูมั่นใจและเป็นธรรมชาติสุดๆ"}], "note": "Have the student restate their warm-up answer using 'Personally, I feel that...' or 'The way I see it...'."}, {"type": "phrases", "eyebrow": "PART 2 · AGREEING & DISAGREEING POLITELY", "title": "Agree Warmly · Disagree Softly", "subtitle": "Never just say 'No, you are wrong!'—use these smooth bridges instead.", "items": [{"en": "I totally agree with you!", "pron": "ไอ โท-ทัล-ลี่ อะ-กรี วิธ ยู!", "th": "ฉันเห็นด้วยกับคุณสุดๆ เลย!", "tip": "หรือสั้นๆ: That's a great point! / Exactly!"}, {"en": "You have a good point, but…", "pron": "ยู แฮฟ อะ กู๊ด พอยท์, บัท…", "th": "คุณพูดมีเหตุผลนะ แต่...", "tip": "ยอมรับฝั่งเขาก่อน แล้วค่อยเสนออีกมุม"}, {"en": "I see where you're coming from, however…", "pron": "ไอ ซี แวร์ ยัวร์ คัม-มิ่ง ฟรอม, ฮาว-เอ-เวอร์…", "th": "ฉันเข้าใจมุมที่คุณคิดนะ อย่างไรก็ตาม...", "tip": "สุภาพและดูโปรระดับผู้บริหาร"}, {"en": "I'm not sure I agree with that.", "pron": "ไอม์ น็อท ชัวร์ ไอ อะ-กรี วิธ แดท", "th": "ฉันไม่ค่อยแน่ใจว่าจะเห็นด้วยกับเรื่องนั้น", "tip": "นุ่มนวลกว่า 'I disagree' เยอะมาก!"}], "note": "Highlight the golden rule of English politeness: Validate first ('I see your point'), then contrast ('but...')."}, {"type": "grammar", "eyebrow": "SPEAKING FORMULA · สูตรพูดให้มีน้ำหนัก", "title": "The P-R-E Method: Point → Reason → Example", "subtitle": "Use this 3-step structure to sound clear and persuasive every time!", "formula": [{"text": "1. Point (ความเห็น)", "hi": true}, {"text": "2. Reason (เหตุผล)", "hi": true}, {"text": "3. Example (ตัวอย่าง)", "hi": true}], "formulaNote": "สูตร P-R-E ช่วยให้พูดยาวขึ้นอย่างมีโครงสร้าง ไม่หลงประเด็น", "rows": [{"left": "1. Point", "en": "Personally, I prefer hybrid work.", "pron": "เพอร์-ซะ-แนล-ลี่, ไอ พรี-เฟอร์ ไฮ-บริด เวิร์ค", "th": "ส่วนตัวฉันชอบทำงานแบบไฮบริด"}, {"left": "2. Reason", "en": "Mainly because it balances focus and teamwork.", "pron": "เมน-ลี่ บี-คอส อิท บาล-ลานซ์-เซิส โฟ-คัส แอนด์ ทีม-เวิร์ค", "th": "หลักๆ เพราะมันสมดุลทั้งสมาธิและทีมเวิร์ค"}, {"left": "3. Example", "en": "For example, I do deep work at home and meet clients in the office.", "pron": "ฟอร์ เอ็กซ์-แซม-เพิล, ไอ ดู ดีพ เวิร์ค แอท โฮม...", "th": "ตัวอย่างเช่น ฉันทำงานใช้สมาธิที่บ้านและพบลูกค้าที่ออฟฟิศ"}, {"left": "Wrap-up", "en": "That's why I think it works so well.", "pron": "แดทส์ วาย ไอ ธิงค์ อิท เวิร์คส์ โซ เวล", "th": "นั่นแหละเหตุผลที่ฉันว่ามันเวิร์คมาก"}], "note": "Have the student try a 3-sentence P-R-E answer right now!"}, {"type": "dialogue", "eyebrow": "REAL CONVERSATION · ถกประเด็นอย่างสุภาพ", "title": "Team Brainstorming Discussion", "subtitle": "Notice how both speakers validate each other while sharing different views!", "image": "images/en-adv-3-b.jpg", "lines": [{"speaker": "Maya", "en": "The way I see it, we should launch on Instagram first because our audience is there.", "pron": "เดอะ เวย์ ไอ ซี อิท, วี ชูด ลอนช์ ออน อิน-สตา-แกรม เฟิร์สท์...", "th": "ในมุมของฉัน เราควรเปิดตัวในไอจีก่อนเพราะกลุ่มเป้าหมายอยู่ที่นั่น"}, {"speaker": "Toby", "en": "That's a great point! I totally agree about the audience.", "pron": "แดทส์ อะ เกรท พอยท์! ไอ โท-ทัล-ลี่ อะ-กรี อะ-เบาท์ ดิ ออ-เดียนซ์", "th": "ประเด็นดีมาก! ฉันเห็นด้วยเรื่องกลุ่มเป้าหมายเต็มที่เลย"}, {"speaker": "Toby", "en": "However, I'm not sure we should skip TikTok—short videos grow really fast.", "pron": "ฮาว-เอ-เวอร์, ไอม์ น็อท ชัวร์ วี ชูด สคิพ ทิค-ท็อค...", "th": "อย่างไรก็ตาม ฉันไม่แน่ใจว่าควรข้าม TikTok นะ วิดีโอสั้นโตเร็วมาก"}, {"speaker": "Maya", "en": "Fair enough! Why don't we test both for two weeks?", "pron": "แฟร์ อิ-นัฟ! วาย โด้นท์ วี เทสท์ โบธ ฟอร์ ทู วีคส์?", "th": "ก็มีเหตุผลนะ! งั้นลองเทสต์ทั้งคู่สัก 2 สัปดาห์ดีไหม?"}], "note": "Teach 'Fair enough!' (แฟร์ อิ-นัฟ = ก็มีเหตุผล / โอเครับฟังได้)—super useful!"}, {"type": "quiz", "eyebrow": "QUICK CHECK · เลือกคำตอบที่สุภาพ", "title": "Soften the Disagreement!", "subtitle": "Pick the most polite, professional way to disagree.", "questions": [{"prompt": "A colleague suggests an idea you think is too expensive. You say:", "thaiHint": "เพื่อนร่วมงานเสนอไอเดียที่แพงเกินไป ตอบอย่างไรให้สุภาพ?", "options": [{"en": "No, that's a bad idea.", "pron": "โน, แดทส์ อะ แบด ไอ-เดีย"}, {"en": "I see your point, but I'm worried about the budget.", "pron": "ไอ ซี ยัวร์ พอยท์, บัท ไอม์ เวอร์-รี่ด์ อะ-เบาท์ เดอะ บัด-เจ็ท"}, {"en": "You are wrong about the price.", "pron": "ยู อาร์ รอง อะ-เบาท์ เดอะ ไพรซ์"}], "answer": 1, "explain": "Acknowledge first ('I see your point') + share your concern gently!"}, {"prompt": "Which phrase introduces an example smoothly?", "thaiHint": "สำนวนไหนใช้ยกตัวอย่างได้อย่างเป็นธรรมชาติ?", "options": [{"en": "For example, … / For instance, …", "pron": "ฟอร์ เอ็กซ์-แซม-เพิล / ฟอร์ อิน-สแตนซ์"}, {"en": "By sample, …", "pron": "บาย แซม-เพิล"}, {"en": "Example is…", "pron": "เอ็กซ์-แซม-เพิล อิส"}], "answer": 0, "explain": "'For example' and 'For instance' are both natural and clear."}], "note": "Practice both 'For example' and 'For instance' aloud."}, {"type": "roleplay", "eyebrow": "SPEAKING PRACTICE · แสดงความเห็นแบบ P-R-E", "title": "Mini Opinion Challenge!", "subtitle": "Pick 2 topics—give your Point, Reason, and Example, then respond to your teacher's opposite view!", "cards": [{"title": "💬 Topic 1: AI in Everyday Life", "desc": "Is AI making life better or making people lazier?", "starters": [{"en": "From my perspective, AI is…", "pron": "ฟรอม มาย เพอร์-สเป็ค-ทิฟ, เอ-ไอ อิส…", "th": "ในมุมมองของฉัน AI คือ..."}, {"en": "Mainly because… For example, …", "pron": "เมน-ลี่ บี-คอส… ฟอร์ เอ็กซ์-แซม-เพิล, …", "th": "หลักๆ เพราะ... ตัวอย่างเช่น..."}]}, {"title": "🏙️ Topic 2: City Life vs. Nature", "desc": "Is it better to live in a big city or a quiet town?", "starters": [{"en": "I see where you're coming from, but…", "pron": "ไอ ซี แวร์ ยัวร์ คัม-มิ่ง ฟรอม, บัท…", "th": "ฉันเข้าใจมุมคุณนะ แต่..."}, {"en": "Fair enough! That's a good point.", "pron": "แฟร์ อิ-นัฟ! แดทส์ อะ กู๊ด พอยท์", "th": "ก็มีเหตุผล! ประเด็นดีเลย"}]}], "note": "Play devil's advocate gently so the student gets to practice polite disagreement live!"}, {"type": "homework", "eyebrow": "BRILLIANT! · จบบทที่ 3 แล้ว", "title": "Homework & Key Takeaways", "subtitle": "Practice P-R-E on any topic you read or watch this week!", "tasks": [{"en": "Write 2 short P-R-E paragraphs (Point, Reason, Example) on topics you care about.", "th": "เขียนแสดงความเห็นแบบ P-R-E 2 หัวข้อที่คุณสนใจ"}, {"en": "Practice 3 polite disagreement phrases aloud until they feel automatic.", "th": "ฝึกพูดสำนวนเห็นต่างอย่างสุภาพ 3 ประโยคให้คล่องปาก"}], "recap": [{"en": "From my perspective / The way I see it…", "pron": "ฟรอม มาย เพอร์-สเป็ค-ทิฟ / เดอะ เวย์ ไอ ซี อิท…", "th": "ในมุมมองของฉัน..."}, {"en": "Mainly because… / For instance…", "pron": "เมน-ลี่ บี-คอส… / ฟอร์ อิน-สแตนซ์…", "th": "หลักๆ เพราะ... / ตัวอย่างเช่น..."}, {"en": "I see your point, but…", "pron": "ไอ ซี ยัวร์ พอยท์, บัท…", "th": "ฉันเข้าใจประเด็นคุณนะ แต่..."}, {"en": "Fair enough!", "pron": "แฟร์ อิ-นัฟ!", "th": "ก็มีเหตุผล!"}], "note": "Next up is Lesson 4: Storytelling & Experiences!"}]};
+
+let idx = 0;
+let slowMode = false;
+let activeSpeakBtn = null;
+
+function speakEnglish(text, btn) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  if (activeSpeakBtn) activeSpeakBtn.classList.remove('speaking');
+  const clean = String(text || '').replace(/…|\.\.\.|_+/g, ' ').replace(/\s+/g, ' ').trim();
+  const u = new SpeechSynthesisUtterance(clean);
+  u.lang = 'en-US';
+  u.rate = slowMode ? 0.72 : 0.96;
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = voices.find(v => /en[-_]US/i.test(v.lang) && /Samantha|Google US English|Alex|Aria|Jenny|Natural/i.test(v.name))
+    || voices.find(v => /en[-_]US/i.test(v.lang))
+    || voices.find(v => /^en/i.test(v.lang));
+  if (preferred) u.voice = preferred;
+  if (btn) {
+    activeSpeakBtn = btn;
+    btn.classList.add('speaking');
+    u.onend = u.onerror = () => { btn.classList.remove('speaking'); if (activeSpeakBtn === btn) activeSpeakBtn = null; };
+  }
+  window.speechSynthesis.speak(u);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderSlide(slide) {
+  const stage = document.getElementById('stage');
+  let html = '';
+
+  if (slide.type === 'hero') {
+    html = `
+      <section class="slide-card">
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow">✨ ${esc(slide.eyebrow)}</span>
+            <h1 class="slide-h1">${esc(slide.title)}</h1>
+            <p class="subtitle">${esc(slide.subtitle)}</p>
+            <div class="thai-pron" style="margin-bottom:14px;">🇹🇭 ${esc(slide.thaiTitle)}</div>
+            <div class="chip-row">
+              ${slide.chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}
+            </div>
+            <button class="start-btn" onclick="go(1)">Start Lesson ${LESSON_DATA.num} →</button>
+          </div>
+          <div class="hero-photo-wrap">
+            <img src="${esc(slide.image)}" alt="${esc(slide.title)}">
+            <div class="hero-badge-float">
+              <span>🎯 ${esc(slide.badgeText)}</span>
+              <span>60 min · 1-on-1</span>
+            </div>
+          </div>
+        </div>
+      </section>`;
+  } else if (slide.type === 'goal') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🎯 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.statement)}</p>
+        <div class="outcomes-grid">
+          ${slide.outcomes.map(o => `
+            <div class="outcome-card">
+              <div class="outcome-ico">${esc(o.icon)}</div>
+              <h3>${esc(o.title)}</h3>
+              <p>${esc(o.text)}</p>
+              <p style="margin-top:6px;color:var(--primary);font-weight:700;font-size:13px;">${esc(o.thai)}</p>
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'warmup') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">💬 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="warmup-grid">
+          ${slide.options.map((o, i) => `
+            <button class="warmup-card" onclick="this.classList.toggle('selected'); speakEnglish('${esc(o.en).replace(/'/g,"\\'")}', null)">
+              <span class="warmup-emoji">${esc(o.emoji)}</span>
+              <h3>${esc(o.en)}</h3>
+              <span class="thai-pron">🗣️ ${esc(o.pron)}</span>
+              <p style="margin-top:6px;">${esc(o.th)}</p>
+            </button>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'phrases') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🗣️ ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="phrase-grid">
+          ${slide.items.map(it => `
+            <div class="phrase-card" onclick="speakEnglish('${esc(it.en).replace(/'/g,"\\'")}', this.querySelector('.speak-btn'))">
+              <div class="phrase-top">
+                <div class="phrase-en">${esc(it.en)}</div>
+                <button class="speak-btn" type="button" aria-label="Listen">🔊</button>
+              </div>
+              <div><span class="thai-pron">🗣️ ${esc(it.pron)}</span></div>
+              <div class="thai-meaning">🇹🇭 ${esc(it.th)}</div>
+              ${it.tip ? `<div class="phrase-tip">💡 ${esc(it.tip)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'vocab') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">📚 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="vocab-grid">
+          ${slide.items.map(v => `
+            <div class="vocab-card" onclick="speakEnglish('${esc(v.en).replace(/'/g,"\\'")}', this.querySelector('.speak-btn'))">
+              <div class="vocab-head">
+                <div class="vocab-word"><span>${esc(v.emoji)}</span><span>${esc(v.en)}</span></div>
+                <button class="speak-btn sm" type="button" aria-label="Listen">🔊</button>
+              </div>
+              <div><span class="thai-pron">🗣️ ${esc(v.pron)}</span></div>
+              <div class="thai-meaning">${esc(v.th)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'grammar') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🧩 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="formula-box">
+          <div class="formula-parts">
+            ${slide.formula.map(p => `<span class="formula-pill ${p.hi ? 'hi' : ''}">${esc(p.text)}</span>`).join('<span style="opacity:.65">+</span>')}
+          </div>
+          <div style="font-size:13.5px;opacity:.9;">${esc(slide.formulaNote)}</div>
+        </div>
+        <table class="grammar-table">
+          <thead>
+            <tr><th>Pattern / Subject</th><th>English Example (Click to listen 🔊)</th><th>คำอ่านภาษาไทย</th><th>ความหมาย</th></tr>
+          </thead>
+          <tbody>
+            ${slide.rows.map(r => `
+              <tr class="grammar-row" onclick="speakEnglish('${esc(r.en).replace(/'/g,"\\'")}', this.querySelector('.speak-btn'))">
+                <td>${esc(r.left)}</td>
+                <td><div style="display:flex;align-items:center;gap:8px;"><button class="speak-btn sm" type="button">🔊</button><strong>${esc(r.en)}</strong></div></td>
+                <td><span class="thai-pron">${esc(r.pron)}</span></td>
+                <td class="thai-meaning">${esc(r.th)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </section>`;
+  } else if (slide.type === 'dialogue') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🎭 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="dialogue-layout">
+          <div class="chat-list">
+            ${slide.lines.map((l, i) => `
+              <div class="chat-bubble ${i % 2 === 1 ? 'b' : ''}" onclick="speakEnglish('${esc(l.en).replace(/'/g,"\\'")}', this.querySelector('.speak-btn'))">
+                <div>
+                  <div class="speaker-tag">${esc(l.speaker)}</div>
+                  <div class="chat-en">${esc(l.en)}</div>
+                  <div class="chat-meta">
+                    <span class="thai-pron">🗣️ ${esc(l.pron)}</span>
+                    <span class="thai-meaning">${esc(l.th)}</span>
+                  </div>
+                </div>
+                <button class="speak-btn sm" type="button" aria-label="Listen">🔊</button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="dialogue-photo">
+            <img src="${esc(slide.image)}" alt="${esc(slide.title)}">
+          </div>
+        </div>
+      </section>`;
+  } else if (slide.type === 'quiz') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">⚡ ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="quiz-list">
+          ${slide.questions.map((q, qi) => `
+            <div class="quiz-item" data-qi="${qi}">
+              <div class="quiz-q">
+                <span>${qi + 1}. ${esc(q.prompt)} <span style="font-weight:600;color:var(--muted);font-size:14px;">(${esc(q.thaiHint)})</span></span>
+              </div>
+              <div class="quiz-opts">
+                ${q.options.map((opt, oi) => `
+                  <button class="quiz-opt" type="button" onclick="checkQuiz(this, ${qi}, ${oi})">${esc(opt.en)} <span class="thai-pron" style="font-size:12px;padding:2px 8px;margin-left:4px;">${esc(opt.pron)}</span></button>
+                `).join('')}
+              </div>
+              <div class="quiz-feedback" id="qf-${qi}"></div>
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'roleplay') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🎤 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="roleplay-grid">
+          ${slide.cards.map(c => `
+            <div class="rp-card">
+              <h3>${esc(c.title)}</h3>
+              <p style="font-size:14px;color:var(--muted);">${esc(c.desc)}</p>
+              ${c.starters.map(s => `
+                <div class="starter-item" onclick="speakEnglish('${esc(s.en).replace(/'/g,"\\'")}', this.querySelector('.speak-btn'))">
+                  <div>
+                    <div style="font-weight:800;color:var(--navy);font-size:15.5px;">${esc(s.en)}</div>
+                    <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                      <span class="thai-pron" style="font-size:13px;padding:2px 9px;">🗣️ ${esc(s.pron)}</span>
+                      <span class="thai-meaning" style="font-size:13px;">${esc(s.th)}</span>
+                    </div>
+                  </div>
+                  <button class="speak-btn sm" type="button">🔊</button>
+                </div>
+              `).join('')}
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'homework') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🎉 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="hw-grid">
+          <div class="hw-box">
+            <h3 style="color:var(--navy);font-size:18px;">🏠 Homework · การบ้านฝึกพูด</h3>
+            <ul class="hw-list">
+              ${slide.tasks.map((t, i) => `
+                <li>
+                  <span class="hw-check">${i + 1}</span>
+                  <div>
+                    <div style="font-weight:700;color:var(--navy);">${esc(t.en)}</div>
+                    <div style="font-size:13.5px;color:var(--muted);">${esc(t.th)}</div>
+                  </div>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+          <div class="hw-box highlight">
+            <h3 style="font-size:18px;margin-bottom:8px;">⭐ Key Takeaways · สรุปคำสำคัญวันนี้</h3>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+              ${slide.recap.map(r => `
+                <div style="background:rgba(255,255,255,0.12);padding:10px 14px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;" onclick="speakEnglish('${esc(r.en).replace(/'/g,"\\'")}', null)">
+                  <div>
+                    <div style="font-weight:800;font-size:15.5px;">${esc(r.en)}</div>
+                    <div style="font-size:13px;opacity:.92;color:#FDE68A;">🗣️ ${esc(r.pron)} · ${esc(r.th)}</div>
+                  </div>
+                  <span style="font-size:18px;">🔊</span>
+                </div>
+              `).join('')}
+            </div>
+            ${LESSON_DATA.nextUrl ? `<a class="next-lesson-link" href="${esc(LESSON_DATA.nextUrl)}">Next: ${esc(LESSON_DATA.nextLabel)} →</a>` : `<div style="margin-top:16px;font-weight:800;color:#FDE68A;font-size:15px;">🎓 Congratulations! You completed all 8 Beginner English lessons!</div>`}
+          </div>
+        </div>
+      </section>`;
+  }
+
+  stage.innerHTML = html;
+  document.getElementById('slideCounter').textContent = `${idx + 1} / ${LESSON_DATA.slides.length}`;
+  document.getElementById('progressFill').style.width = `${((idx + 1) / LESSON_DATA.slides.length) * 100}%`;
+  document.getElementById('btnPrev').disabled = idx === 0;
+  document.getElementById('btnNext').disabled = idx === LESSON_DATA.slides.length - 1;
+  document.getElementById('notesBar').textContent = `👩‍🏫 Teacher Tip: ${slide.note || 'Encourage the student to repeat aloud twice and personalize the sentence.'}`;
+}
+
+window.checkQuiz = function(btn, qi, oi) {
+  const q = LESSON_DATA.slides[idx].questions[qi];
+  const parent = btn.closest('.quiz-item');
+  parent.querySelectorAll('.quiz-opt').forEach(b => b.classList.remove('correct', 'wrong'));
+  const fb = document.getElementById(`qf-${qi}`);
+  speakEnglish(q.options[oi].en, null);
+  if (oi === q.answer) {
+    btn.classList.add('correct');
+    fb.style.color = '#065F46';
+    fb.textContent = `✅ Correct! ${q.explain}`;
+  } else {
+    btn.classList.add('wrong');
+    fb.style.color = '#991B1B';
+    fb.textContent = `💡 Try again! Hint: ${q.explain}`;
+  }
+  fb.classList.add('show');
+};
+
+function go(n) {
+  idx = Math.max(0, Math.min(LESSON_DATA.slides.length - 1, n));
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  renderSlide(LESSON_DATA.slides[idx]);
+}
+
+function buildOverview() {
+  const grid = document.getElementById('overviewGrid');
+  grid.innerHTML = LESSON_DATA.slides.map((s, i) => `
+    <button class="ov-item ${i === idx ? 'current' : ''}" onclick="go(${i}); document.getElementById('overviewModal').classList.remove('open');">
+      <div class="ov-num">Slide ${i + 1} · ${esc(s.type)}</div>
+      <div class="ov-title">${esc(s.title)}</div>
+    </button>
+  `).join('');
+}
+
+document.getElementById('btnPrev').onclick = () => go(idx - 1);
+document.getElementById('btnNext').onclick = () => go(idx + 1);
+document.getElementById('btnSpeed').onclick = function() {
+  slowMode = !slowMode;
+  this.classList.toggle('active', slowMode);
+  this.innerHTML = `🐢 <span class="lbl">Slow: ${slowMode ? 'ON' : 'OFF'}</span>`;
+};
+document.getElementById('btnThai').onclick = function() {
+  const hidden = document.body.classList.toggle('hide-thai');
+  this.classList.toggle('active', hidden);
+  this.innerHTML = `🇹🇭 <span class="lbl">คำอ่านไทย: ${hidden ? 'HIDDEN' : 'ON'}</span>`;
+};
+document.getElementById('btnNotes').onclick = function() {
+  const open = document.getElementById('notesBar').classList.toggle('open');
+  this.classList.toggle('active', open);
+};
+document.getElementById('btnGrid').onclick = () => {
+  buildOverview();
+  document.getElementById('overviewModal').classList.add('open');
+};
+document.getElementById('btnCloseGrid').onclick = () => {
+  document.getElementById('overviewModal').classList.remove('open');
+};
+document.getElementById('overviewModal').onclick = (e) => {
+  if (e.target.id === 'overviewModal') e.target.classList.remove('open');
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(idx + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); go(idx - 1); }
+  else if (e.key.toLowerCase() === 't') document.getElementById('btnThai').click();
+  else if (e.key.toLowerCase() === 'n') document.getElementById('btnNotes').click();
+  else if (e.key.toLowerCase() === 'g') document.getElementById('btnGrid').click();
+  else if (e.key === 'Escape') document.getElementById('overviewModal').classList.remove('open');
+});
+
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = () => {};
+}
+renderSlide(LESSON_DATA.slides[0]);
+</script>
+</body>
+</html>

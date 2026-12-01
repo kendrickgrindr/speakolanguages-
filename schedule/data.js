@@ -773,7 +773,7 @@ window.SPEAKO_DATA = {
             "Write 5 introduction sentences.",
             "Record a short self-introduction and listen back."
           ],
-          slideDeckUrl: null
+          slideDeckUrl: "lessons/english-lesson-1.html"
         },
         {
           number: 2,
@@ -796,7 +796,7 @@ window.SPEAKO_DATA = {
             "Write 8 sentences using am, is, and are.",
             "Practice reading them aloud."
           ],
-          slideDeckUrl: null
+          slideDeckUrl: "lessons/english-lesson-2.html"
         },
         {
           number: 3,
@@ -820,7 +820,7 @@ window.SPEAKO_DATA = {
             "Complete a personal profile sheet.",
             "Practice answering 5 personal questions."
           ],
-          slideDeckUrl: null
+          slideDeckUrl: "lessons/english-lesson-3.html"
         },
         {
           number: 4,
@@ -845,7 +845,7 @@ window.SPEAKO_DATA = {
             "Write 10 simple questions.",
             "Answer them in full sentences."
           ],
-          slideDeckUrl: null
+          slideDeckUrl: "lessons/english-lesson-4.html"
         },
         {
           number: 5,
@@ -867,7 +867,7 @@ window.SPEAKO_DATA = {
             "Write 8 sentences about your daily routine.",
             "Record a 1-minute speaking practice."
           ],
-          slideDeckUrl: null
+          slideDeckUrl: "lessons/english-lesson-5.html"
         },
         {
           number: 6,
@@ -889,7 +889,7 @@ window.SPEAKO_DATA = {
             "Draw a simple family tree and label it in English.",
             "Write 5 sentences about your family."
           ],
-          slideDeckUrl: null
+          slideDeckUrl: "lessons/english-lesson-6.html"
         },
         {
           number: 7,
@@ -911,7 +911,7 @@ window.SPEAKO_DATA = {
             "Write 5 things you like and 5 things you don’t like.",
             "Practice speaking for 1 minute about hobbies."
           ],
-          slideDeckUrl: null
+          slideDeckUrl: "lessons/english-lesson-7.html"
         },
         {
           number: 8,
@@ -934,7 +934,7 @@ window.SPEAKO_DATA = {
             "Review notes from all lessons.",
             "Prepare a final speaking practice answer."
           ],
-          slideDeckUrl: null
+          slideDeckUrl: "lessons/english-lesson-8.html"
         }
       ]
     }

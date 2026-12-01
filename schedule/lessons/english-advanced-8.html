@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#D97706">
+  <title>Speako Advanced English — Lesson 8: Discussion, Role Play, and Review</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #0B2A5B;
+      --navy-deep: #071D40;
+      --primary: #D97706;
+      --secondary: #7C3AED;
+      --accent-soft: #FFFBEB;
+      --bg: #F6F8FC;
+      --card: #FFFFFF;
+      --ink: #0F172A;
+      --muted: #475569;
+      --border: #E2E8F0;
+      --thai-bg: #FFF7ED;
+      --thai-border: #FDBA74;
+      --thai-ink: #C2410C;
+      --ok: #10B981;
+      --ok-bg: #ECFDF5;
+      --err: #EF4444;
+      --err-bg: #FEF2F2;
+      --radius: 22px;
+      --shadow: 0 18px 45px rgba(11, 42, 91, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body.hide-thai .thai-pron {
+      filter: blur(7px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+    body.hide-thai .thai-pron:hover {
+      filter: blur(0);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      background:
+        radial-gradient(circle at 8% 12%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 36%),
+        radial-gradient(circle at 92% 88%, color-mix(in srgb, var(--secondary) 14%, transparent), transparent 38%),
+        var(--bg);
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 22px;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      color: var(--navy);
+      font-size: 15px;
+      min-width: 0;
+    }
+    .brand-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .brand-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-sub {
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 12px;
+      display: block;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .ctrl-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+    .ctrl-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      transform: translateY(-1px);
+    }
+    .ctrl-btn.active {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+
+    /* Progress bar */
+    .progress-track {
+      height: 5px;
+      background: #E2E8F0;
+      width: 100%;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      transition: width 0.35s cubic-bezier(.22,1,.36,1);
+    }
+
+    /* Main stage */
+    .stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 24px 12px;
+      overflow-y: auto;
+      position: relative;
+    }
+
+    .slide-card {
+      width: 100%;
+      max-width: 1120px;
+      min-height: min(640px, calc(100vh - 150px));
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      padding: 36px 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      animation: slideIn 0.28s cubic-bezier(.22,1,.36,1);
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--accent-soft);
+      padding: 6px 14px;
+      border-radius: 999px;
+      align-self: flex-start;
+      margin-bottom: 14px;
+    }
+
+    h1.slide-h1 {
+      font-size: clamp(28px, 3.6vw, 44px);
+      line-height: 1.16;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+    h2.slide-h2 {
+      font-size: clamp(22px, 2.7vw, 32px);
+      line-height: 1.22;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 10px;
+      letter-spacing: -0.015em;
+    }
+    .subtitle {
+      font-size: clamp(15px, 1.5vw, 18px);
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 22px;
+      max-width: 760px;
+    }
+
+    /* Hero Title Layout */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 32px;
+      align-items: center;
+    }
+    .hero-photo-wrap {
+      position: relative;
+      border-radius: 22px;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      box-shadow: 0 20px 40px rgba(11, 42, 91, 0.16);
+      border: 4px solid #fff;
+    }
+    .hero-photo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .hero-badge-float {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      background: rgba(11, 42, 91, 0.88);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 18px 0 24px;
+    }
+    .chip {
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: #F1F5F9;
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 13.5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .start-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      border: none;
+      padding: 14px 26px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--primary) 32%, transparent);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .start-btn:hover { transform: translateY(-2px); }
+
+    /* Audio button */
+    .speak-btn {
+      border: none;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 16px;
+      box-shadow: 0 6px 14px color-mix(in srgb, var(--primary) 28%, transparent);
+      transition: transform 0.15s ease;
+    }
+    .speak-btn:hover { transform: scale(1.08); }
+    .speak-btn.sm { width: 32px; height: 32px; font-size: 14px; }
+    .speak-btn.speaking { animation: pulse 0.8s infinite; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.13); }
+    }
+
+    /* Thai pronunciation pill */
+    .thai-pron {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--thai-bg);
+      border: 1.5px solid var(--thai-border);
+      color: var(--thai-ink);
+      font-weight: 700;
+      font-size: 15px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      line-height: 1.35;
+    }
+    .thai-meaning {
+      color: var(--muted);
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    /* Outcomes / Goals Grid */
+    .outcomes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 10px;
+    }
+    .outcome-card {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .outcome-card:hover { transform: translateY(-3px); border-color: var(--primary); }
+    .outcome-ico {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      margin-bottom: 12px;
+    }
+    .outcome-card h3 { font-size: 17px; color: var(--navy); margin-bottom: 6px; }
+    .outcome-card p { font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+    /* Warmup selectable cards */
+    .warmup-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .warmup-card {
+      background: #fff;
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+    }
+    .warmup-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .warmup-card.selected {
+      border-color: var(--primary);
+      background: var(--accent-soft);
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--primary) 16%, transparent);
+    }
+    .warmup-emoji { font-size: 30px; margin-bottom: 10px; display: block; }
+    .warmup-card h3 { font-size: 17px; color: var(--navy); margin-bottom: 4px; }
+    .warmup-card .thai-pron { font-size: 13px; margin: 6px 0; }
+    .warmup-card p { font-size: 13.5px; color: var(--muted); }
+
+    /* Phrases Grid (2x2 or 2x3) */
+    .phrase-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .phrase-card {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .phrase-card:hover {
+      background: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 10px 24px rgba(11, 42, 91, 0.08);
+      transform: translateY(-2px);
+    }
+    .phrase-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .phrase-en {
+      font-size: clamp(19px, 2vw, 24px);
+      font-weight: 800;
+      color: var(--navy);
+      line-height: 1.25;
+    }
+    .phrase-tip {
+      font-size: 13px;
+      color: var(--muted);
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+
+    /* Vocab Chips Grid (3 columns) */
+    .vocab-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .vocab-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .vocab-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(11, 42, 91, 0.07);
+    }
+    .vocab-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .vocab-word {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Grammar Formula */
+    .formula-box {
+      background: linear-gradient(135deg, var(--navy), var(--navy-deep));
+      color: #fff;
+      border-radius: 18px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .formula-parts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .formula-pill {
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 7px 14px;
+      border-radius: 12px;
+    }
+    .formula-pill.hi {
+      background: var(--primary);
+      border-color: transparent;
+    }
+    .grammar-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0 8px;
+    }
+    .grammar-table th {
+      text-align: left;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 0 14px 4px;
+    }
+    .grammar-table td {
+      background: #F8FAFC;
+      padding: 12px 14px;
+      font-size: 15px;
+      vertical-align: middle;
+    }
+    .grammar-table tr td:first-child { border-radius: 12px 0 0 12px; font-weight: 800; color: var(--navy); }
+    .grammar-table tr td:last-child { border-radius: 0 12px 12px 0; }
+    .grammar-row { cursor: pointer; }
+    .grammar-row:hover td { background: var(--accent-soft); }
+
+    /* Dialogue */
+    .dialogue-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 24px;
+      align-items: center;
+    }
+    .chat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .chat-bubble {
+      padding: 14px 18px;
+      border-radius: 18px;
+      border: 1.5px solid var(--border);
+      background: #F8FAFC;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.16s ease;
+    }
+    .chat-bubble.b {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+      margin-left: 22px;
+    }
+    .chat-bubble:hover { border-color: var(--primary); }
+    .speaker-tag {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--primary);
+      margin-bottom: 3px;
+    }
+    .chat-en { font-size: 17px; font-weight: 800; color: var(--navy); margin-bottom: 5px; }
+    .chat-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .dialogue-photo {
+      border-radius: 20px;
+      overflow: hidden;
+      aspect-ratio: 3 / 4;
+      box-shadow: 0 16px 34px rgba(11, 42, 91, 0.14);
+      border: 4px solid #fff;
+    }
+    .dialogue-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Quiz */
+    .quiz-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .quiz-item {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+    }
+    .quiz-q {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .quiz-opts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .quiz-opt {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--navy);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .quiz-opt:hover { border-color: var(--primary); }
+    .quiz-opt.correct { background: var(--ok-bg); border-color: var(--ok); color: #065F46; }
+    .quiz-opt.wrong { background: var(--err-bg); border-color: var(--err); color: #991B1B; }
+    .quiz-feedback {
+      margin-top: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      display: none;
+    }
+    .quiz-feedback.show { display: block; }
+
+    /* Roleplay / Speaking */
+    .roleplay-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    .rp-card {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rp-card h3 { font-size: 18px; color: var(--navy); }
+    .starter-item {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .starter-item:hover { border-color: var(--primary); }
+
+    /* Homework / Wrap-up */
+    .hw-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .hw-box {
+      background: #F8FAFC;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+    }
+    .hw-box.highlight {
+      background: linear-gradient(135deg, var(--navy), var(--navy-deep));
+      color: #fff;
+      border: none;
+    }
+    .hw-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .hw-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .hw-check {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .next-lesson-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 18px;
+      padding: 12px 20px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      text-decoration: none;
+      font-weight: 800;
+      border-radius: 12px;
+      font-size: 14.5px;
+    }
+
+    /* Footer Navigation */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px 16px;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+    }
+    .nav-btn {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--navy);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 10px 20px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.16s ease;
+    }
+    .nav-btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+    .nav-btn.primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      border-color: transparent;
+    }
+    .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .slide-counter {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Teacher notes drawer & Overview modal */
+    .notes-bar {
+      display: none;
+      background: #FFFBEB;
+      border-top: 2px solid #FDE68A;
+      color: #92400E;
+      padding: 10px 24px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .notes-bar.open { display: block; }
+
+    .overview-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 29, 64, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 24px;
+    }
+    .overview-modal.open { display: flex; }
+    .overview-box {
+      background: #fff;
+      border-radius: 22px;
+      max-width: 900px;
+      width: 100%;
+      max-height: 82vh;
+      overflow-y: auto;
+      padding: 26px;
+    }
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .ov-item {
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: left;
+      background: #F8FAFC;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .ov-item.current { border-color: var(--primary); background: var(--accent-soft); }
+    .ov-num { font-size: 11px; font-weight: 800; color: var(--primary); text-transform: uppercase; }
+    .ov-title { font-size: 14px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+
+    @media (max-width: 880px) {
+      .slide-card { padding: 22px 20px; min-height: auto; }
+      .hero-grid, .dialogue-layout, .hw-grid, .roleplay-grid, .phrase-grid { grid-template-columns: 1fr; }
+      .outcomes-grid, .warmup-grid, .vocab-grid { grid-template-columns: 1fr 1fr; }
+      .dialogue-photo { aspect-ratio: 16 / 9; }
+      .brand-sub { display: none; }
+    }
+    @media (max-width: 560px) {
+      .outcomes-grid, .warmup-grid, .vocab-grid { grid-template-columns: 1fr; }
+      .topbar { padding: 10px 14px; }
+      .ctrl-btn span.lbl { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot">A8</div>
+      <div class="brand-title">
+        Lesson 8: Discussion, Role Play, and Review
+        <span class="brand-sub">Speako · Advanced English for Confident Conversation</span>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctrl-btn" id="btnSpeed" title="Toggle English audio speed">🐢 <span class="lbl">Slow: OFF</span></button>
+      <button class="ctrl-btn" id="btnThai" title="Hide or show Thai pronunciation (Key: T)">🇹🇭 <span class="lbl">คำอ่านไทย: ON</span></button>
+      <button class="ctrl-btn" id="btnNotes" title="Teacher Notes (Key: N)">📝 <span class="lbl">Notes</span></button>
+      <button class="ctrl-btn" id="btnGrid" title="All Slides (Key: G)">⊞ <span class="lbl">Slides</span></button>
+    </div>
+  </header>
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+  <main class="stage" id="stage"></main>
+
+  <div class="notes-bar" id="notesBar"></div>
+
+  <footer class="footer">
+    <button class="nav-btn" id="btnPrev">← Previous</button>
+    <div class="slide-counter">
+      <span id="slideCounter">1 / 12</span>
+    </div>
+    <button class="nav-btn primary" id="btnNext">Next →</button>
+  </footer>
+</div>
+
+<div class="overview-modal" id="overviewModal">
+  <div class="overview-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="color:var(--navy);font-size:20px;">Lesson 8 Slides</h2>
+      <button class="ctrl-btn" id="btnCloseGrid">✕ Close</button>
+    </div>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </div>
+</div>
+
+<script>
+const LESSON_DATA = {"num": 8, "slug": "english-advanced-8.html", "title": "Discussion, Role Play, and Review", "primary": "#D97706", "secondary": "#7C3AED", "soft": "#FFFBEB", "nextUrl": "", "nextLabel": "", "slides": [{"type": "hero", "eyebrow": "ADVANCED ENGLISH · FINAL CLASS (8 OF 8)", "title": "Discussion, Role Play & Review", "thaiTitle": "บทที่ 8: อภิปราย จำลองสถานการณ์จริง และสรุปคอร์ส", "subtitle": "Put all 7 lessons into action! Debate real-world topics, handle realistic role-plays smoothly, and celebrate your new English confidence.", "chips": ["🔥 Friendly Debate", "🎭 Real-Life Role-Plays", "🏆 Full Toolkit Recap", "🎓 Graduation"], "image": "images/en-adv-8.jpg", "badgeText": "Confident Conversation Unlocked", "note": "Today is 80% student speaking! Keep the energy celebratory and give specific feedback at the end."}, {"type": "goal", "eyebrow": "FINAL SHOWCASE · ภารกิจวันปิดคอร์ส", "title": "Speak Freely, Naturally & Persuasively", "statement": "Today you'll combine tenses, opinions, storytelling, phrasal verbs, workplace fluency, and clear pronunciation in live conversations.", "outcomes": [{"icon": "🧰", "title": "Full Toolkit Recap", "text": "Review your top phrases from Classes 1–7.", "thai": "ทบทวนอาวุธการสื่อสารทั้ง 7 บท"}, {"icon": "⚖️", "title": "Friendly Debate", "text": "Defend your view and respond politely on the spot.", "thai": "ถกประเด็นและโต้ตอบแบบสดๆ ได้อย่างมั่นใจ"}, {"icon": "🎭", "title": "2 Real-World Role-Plays", "text": "Handle a work scenario and a social catch-up.", "thai": "รับมือสถานการณ์จริงทั้งงานและชีวิตประจำวัน"}], "note": "Challenge the student: press T to hide Thai pronunciation during the debate and role-plays!"}, {"type": "phrases", "eyebrow": "TOOLKIT RECAP · สรุปสำนวนตัวท็อป (L1–L7)", "title": "Your 8 Go-To Fluency Phrases", "subtitle": "Try to drop at least 4 of these into today's conversations!", "items": [{"en": "To be honest, the way I see it…", "pron": "ทู บี ออน-เนิสท์, เดอะ เวย์ ไอ ซี อิท…", "th": "เอาตรงๆ ในมุมมองของฉัน...", "tip": "L1 + L3: Thinking filler + Opinion"}, {"en": "I see your point, however…", "pron": "ไอ ซี ยัวร์ พอยท์, ฮาว-เอ-เวอร์…", "th": "เข้าใจประเด็นคุณนะ อย่างไรก็ตาม...", "tip": "L3: Polite disagreement"}, {"en": "Long story short, everything worked out!", "pron": "ลอง สตอ-รี่ ชอร์ท, เอฟ-วรี-ธิง เวิร์คท์ เอาท์!", "th": "สรุปสั้นๆ ทุกอย่างก็ผ่านไปได้ด้วยดี!", "tip": "L4: Storytelling wrap-up"}, {"en": "Just to clarify, would you mind…?", "pron": "จัสท์ ทู แคล-ริ-ไฟ, วูด ยู ไมนด์…?", "th": "ขอเช็กความเข้าใจนิดนึง รบกวน...ได้ไหม?", "tip": "L6: Professional communication"}], "note": "Quick check: ask the student which phrase from the whole course became their personal favorite!"}, {"type": "grammar", "eyebrow": "MASTER FLUENCY MAP · แผนที่ความคล่องแคล่ว", "title": "Everything You Mastered in 8 Classes", "subtitle": "Click any row to refresh the sound before we jump into live speaking!", "formula": [{"text": "Flow (L1)", "hi": true}, {"text": "Tenses (L2)", "hi": true}, {"text": "Opinions & Stories (L3–4)", "hi": true}, {"text": "Natural & Pro (L5–7)", "hi": true}], "formulaNote": "คุณมีครบทั้งความคล่อง โครงสร้าง สำนวนธรรมชาติ และความชัดเจน!", "rows": [{"left": "Tenses (L2)", "en": "I've been super busy lately, so I'm going to take a break.", "pron": "ไอฟ์ บีน ซู-เปอร์ บิ-ซี่ เลท-ลี่, โซ ไอม์ โก-อิ้ง ทู เทค อะ เบรค", "th": "ช่วงนี้ยุ่งมาก เลยตั้งใจจะพักสักหน่อย"}, {"left": "Storytelling (L4)", "en": "I was walking home when all of a sudden it poured!", "pron": "ไอ วอส วอล์ค-กิ้ง โฮม เว็น ออล ออฟ อะ ซัด-เดิน อิท พอร์ด!", "th": "กำลังเดินกลับบ้านอยู่ จู่ๆ ฝนก็เทลงมา!"}, {"left": "Phrasal Verbs (L5)", "en": "We figured it out and came up with a great plan.", "pron": "วี ฟิก-เกอร์ด อิท เอาท์ แอนด์ เคม อัพ วิธ อะ เกรท แพลน", "th": "เราหาทางออกได้และคิดแผนเยี่ยมๆ ขึ้นมา"}, {"left": "Rhythm (L7)", "en": "Sounds good—I'm really looking forward to it!", "pron": "ซาวด์ส กู๊ด—ไอม์ เรียล-ลี่ ลุค-กิ้ง ฟอร์-เวิร์ด ทู อิท!", "th": "ฟังดูดีเลย ตั้งตารอเลยนะ!"}], "note": "Keep this slide snappy (2 minutes) so maximum time goes to Debate & Role-Play!"}, {"type": "dialogue", "eyebrow": "WARM-UP MODEL · ตัวอย่างการโต้ตอบระดับสูง", "title": "Friendly Debate in Action", "subtitle": "Notice the confident tone, P-R-E structure, and polite back-and-forth!", "image": "images/en-adv-8-b.jpg", "lines": [{"speaker": "Host", "en": "Should companies switch to a 4-day workweek? What's your take?", "pron": "ชูด คัม-พะ-นี่ส์ สวิทช์ ทู อะ โฟร์-เดย์ เวิร์ค-วีค? ว็อทส์ ยัวร์ เทค?", "th": "บริษัทควรเปลี่ยนมาทำงานสัปดาห์ละ 4 วันไหม? คุณคิดยังไง?"}, {"speaker": "Speaker A", "en": "Personally, I'm all for it! Mainly because rested people work much smarter.", "pron": "เพอร์-ซะ-แนล-ลี่, ไอม์ ออล ฟอร์ อิท! เมน-ลี่ บี-คอส เรส-ทิด พี-เพิล เวิร์ค มัช สมาร์ท-เทอร์", "th": "ส่วนตัวฉันเห็นด้วยเต็มที่! หลักๆ เพราะคนที่พักผ่อนพอจะทำงานฉลาดขึ้นมาก"}, {"speaker": "Speaker B", "en": "I see where you're coming from, but wouldn't customer-facing teams struggle?", "pron": "ไอ ซี แวร์ ยัวร์ คัม-มิ่ง ฟรอม, บัท วูด-เดินท์ คัส-ทะ-เมอร์ เฟส-ซิ่ง ทีมส์ สตรัค-เกิล?", "th": "เข้าใจมุมคุณนะ แต่ทีมที่ต้องดูแลลูกค้าทุกวันจะลำบากไหม?"}, {"speaker": "Speaker A", "en": "Fair enough! Teams could rotate days off so clients are always covered.", "pron": "แฟร์ อิ-นัฟ! ทีมส์ คูด โร-เทท เดย์ส ออฟ โซ ไคล-เอินท์ส อาร์ ออล-เวย์ส คัฟ-เวิร์ด", "th": "ก็มีเหตุผล! ทีมก็สลับวันหยุดกันได้ จะได้มีคนดูแลลูกค้าตลอด"}], "note": "Teach 'What's your take?' (คุณคิดยังไง?) and 'I'm all for it!' (เห็นด้วยเต็มที่!)."}, {"type": "roleplay", "eyebrow": "LIVE DEBATE · โต้วาทีสนุกๆ 5 นาที", "title": "Pick a Debate Topic & Defend Your Side!", "subtitle": "Use Point → Reason → Example and respond to your teacher's counter-argument!", "cards": [{"title": "⚖️ Debate A: 4-Day Workweek", "desc": "Should every company adopt a 4-day workweek?", "starters": [{"en": "From my perspective, a 4-day week would…", "pron": "ฟรอม มาย เพอร์-สเป็ค-ทิฟ, อะ โฟร์-เดย์ วีค วูด…", "th": "ในมุมมองของฉัน สัปดาห์ทำงาน 4 วันจะ..."}, {"en": "I see your point, however…", "pron": "ไอ ซี ยัวร์ พอยท์, ฮาว-เอ-เวอร์…", "th": "ฉันเข้าใจประเด็นคุณนะ อย่างไรก็ตาม..."}]}, {"title": "🌍 Debate B: Solo Travel vs. Group Travel", "desc": "Which gives you a better life experience?", "starters": [{"en": "The way I see it, traveling solo / in a group is…", "pron": "เดอะ เวย์ ไอ ซี อิท, ทรา-เวิล-ลิ่ง โซ-โล / อิน อะ กรุ๊ป อิส…", "th": "ในมุมที่ฉันมอง การเที่ยวคนเดียว/เป็นกลุ่ม..."}, {"en": "For instance, one time I was ___ing when…", "pron": "ฟอร์ อิน-สแตนซ์, วัน ไทม์ ไอ วอส ___อิ้ง เว็น…", "th": "ตัวอย่างเช่น ครั้งหนึ่งฉันกำลัง...อยู่ แล้ว..."}]}], "note": "Let the student speak freely for 2–3 minutes; jot down 2 great phrases they used and 1 gentle polish tip!"}, {"type": "roleplay", "eyebrow": "REAL-LIFE ROLE-PLAY · จำลองสถานการณ์จริง", "title": "Choose Your Final Role-Play Mission!", "subtitle": "Act out a 3-minute live scenario—no script needed!", "cards": [{"title": "💼 Mission 1: Workplace Problem-Solving", "desc": "A deadline is tight. Give a quick update, suggest a solution, and ask your colleague politely for help.", "starters": [{"en": "Quick update from my side—we ran into a small issue.", "pron": "ควิค อัพ-เดท ฟรอม มาย ไซด์—วี แรน อิน-ทู อะ สมอลล์ อิช-ชู", "th": "ขออัปเดตสั้นๆ เราเจอปัญหานิดหน่อย"}, {"en": "Could we figure out a way to…?", "pron": "คูด วี ฟิก-เกอร์ เอาท์ อะ เวย์ ทู…?", "th": "เราพอจะหาทาง...ได้ไหม?"}]}, {"title": "☕ Mission 2: Catching Up After 1 Year", "desc": "Meet an old friend: share what you've been up to, tell 1 funny story, and make weekend plans!", "starters": [{"en": "It's been ages! What have you been up to?", "pron": "อิทส์ บีน เอ-เจิส! ว็อท แฮฟ ยู บีน อัพ ทู?", "th": "ไม่เจอกันนานมาก ช่วงนี้เป็นไงบ้าง?"}, {"en": "Let's definitely catch up again soon!", "pron": "เล็ทส์ เด็ฟ-ฟิ-นิท-ลี่ แคทช์ อัพ อะ-เกน ซูน!", "th": "ไว้เรามานัดเจอกันอีกเร็วๆ นี้นะ!"}]}], "note": "Deliver personalized teacher feedback right after: 3 big wins + 2 next-level focus areas!"}, {"type": "homework", "eyebrow": "GRADUATION! · เรียนจบคอร์ส Advanced English แล้ว!", "title": "Congratulations—You Speak With Real Confidence! 🎓🎉", "subtitle": "Look how far your fluency, clarity, and natural expression have come across all 8 lessons!", "tasks": [{"en": "Celebrate by recording a 2-minute reflection on your biggest English win from this course!", "th": "อัดเสียง 2 นาทีเล่าความภูมิใจที่สุดของคุณจากการเรียนคอร์สนี้"}, {"en": "Keep the momentum: listen to 10 minutes of an English podcast 3x a week and shadow 1 favorite sentence.", "th": "รักษาความต่อเนื่องด้วยการฟังพอดแคสต์ภาษาอังกฤษวันละ 10 นาที สัปดาห์ละ 3 ครั้ง"}, {"en": "Want custom 1-on-1 coaching (interview prep, presentations, or free-talk fluency)? Book your next pack with Speako!", "th": "อยากฝึกต่อเฉพาะทาง เช่น สัมภาษณ์งาน พรีเซนต์ หรือคุยอิสระ? นัดคลาสต่อกับ Speako ได้เลย!"}], "recap": [{"en": "I can hold natural, flowing conversations!", "pron": "ไอ แคน โฮลด์ แนช-ชะ-รัล, โฟล-อิ้ง คอน-เวอร์-เซ-ชันส์!", "th": "ฉันสนทนาได้อย่างลื่นไหลเป็นธรรมชาติ!"}, {"en": "I can give clear opinions and tell engaging stories!", "pron": "ไอ แคน กิฟ เคลียร์ โอ-พิน-เยินส์ แอนด์ เท็ล เอน-เกจ-จิ้ง สตอ-รี่ส์!", "th": "ฉันแสดงความเห็นและเล่าเรื่องได้น่าติดตาม!"}, {"en": "I use phrasal verbs & professional English smoothly!", "pron": "ไอ ยูส เฟร-ซัล เวิร์บส์ แอนด์ โพร-เฟส-ชะ-แนล อิง-ลิช สมูธ-ลี่!", "th": "ฉันใช้กริยาวลีและภาษาอังกฤษทำงานได้คล่อง!"}, {"en": "I speak English with real confidence!", "pron": "ไอ สปีค อิง-ลิช วิธ เรียล คอน-ฟิ-เดนซ์!", "th": "ฉันพูดภาษาอังกฤษได้อย่างมั่นใจจริง!"}], "note": "Give a warm personal send-off and highlight the student's #1 biggest improvement from Lesson 1 to Lesson 8!"}]};
+
+let idx = 0;
+let slowMode = false;
+let activeSpeakBtn = null;
+
+function speakEnglish(text, btn) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  if (activeSpeakBtn) activeSpeakBtn.classList.remove('speaking');
+  const clean = String(text || '').replace(/…|\.\.\.|_+/g, ' ').replace(/\s+/g, ' ').trim();
+  const u = new SpeechSynthesisUtterance(clean);
+  u.lang = 'en-US';
+  u.rate = slowMode ? 0.72 : 0.96;
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = voices.find(v => /en[-_]US/i.test(v.lang) && /Samantha|Google US English|Alex|Aria|Jenny|Natural/i.test(v.name))
+    || voices.find(v => /en[-_]US/i.test(v.lang))
+    || voices.find(v => /^en/i.test(v.lang));
+  if (preferred) u.voice = preferred;
+  if (btn) {
+    activeSpeakBtn = btn;
+    btn.classList.add('speaking');
+    u.onend = u.onerror = () => { btn.classList.remove('speaking'); if (activeSpeakBtn === btn) activeSpeakBtn = null; };
+  }
+  window.speechSynthesis.speak(u);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderSlide(slide) {
+  const stage = document.getElementById('stage');
+  let html = '';
+
+  if (slide.type === 'hero') {
+    html = `
+      <section class="slide-card">
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow">✨ ${esc(slide.eyebrow)}</span>
+            <h1 class="slide-h1">${esc(slide.title)}</h1>
+            <p class="subtitle">${esc(slide.subtitle)}</p>
+            <div class="thai-pron" style="margin-bottom:14px;">🇹🇭 ${esc(slide.thaiTitle)}</div>
+            <div class="chip-row">
+              ${slide.chips.map(c => `<span class="chip">${esc(c)}</span>`).join('')}
+            </div>
+            <button class="start-btn" onclick="go(1)">Start Lesson ${LESSON_DATA.num} →</button>
+          </div>
+          <div class="hero-photo-wrap">
+            <img src="${esc(slide.image)}" alt="${esc(slide.title)}">
+            <div class="hero-badge-float">
+              <span>🎯 ${esc(slide.badgeText)}</span>
+              <span>60 min · 1-on-1</span>
+            </div>
+          </div>
+        </div>
+      </section>`;
+  } else if (slide.type === 'goal') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🎯 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.statement)}</p>
+        <div class="outcomes-grid">
+          ${slide.outcomes.map(o => `
+            <div class="outcome-card">
+              <div class="outcome-ico">${esc(o.icon)}</div>
+              <h3>${esc(o.title)}</h3>
+              <p>${esc(o.text)}</p>
+              <p style="margin-top:6px;color:var(--primary);font-weight:700;font-size:13px;">${esc(o.thai)}</p>
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'warmup') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">💬 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="warmup-grid">
+          ${slide.options.map((o, i) => `
+            <button class="warmup-card" onclick="this.classList.toggle('selected'); speakEnglish('${esc(o.en).replace(/'/g,"\\'")}', null)">
+              <span class="warmup-emoji">${esc(o.emoji)}</span>
+              <h3>${esc(o.en)}</h3>
+              <span class="thai-pron">🗣️ ${esc(o.pron)}</span>
+              <p style="margin-top:6px;">${esc(o.th)}</p>
+            </button>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'phrases') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🗣️ ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="phrase-grid">
+          ${slide.items.map(it => `
+            <div class="phrase-card" onclick="speakEnglish('${esc(it.en).replace(/'/g,"\\'")}', this.querySelector('.speak-btn'))">
+              <div class="phrase-top">
+                <div class="phrase-en">${esc(it.en)}</div>
+                <button class="speak-btn" type="button" aria-label="Listen">🔊</button>
+              </div>
+              <div><span class="thai-pron">🗣️ ${esc(it.pron)}</span></div>
+              <div class="thai-meaning">🇹🇭 ${esc(it.th)}</div>
+              ${it.tip ? `<div class="phrase-tip">💡 ${esc(it.tip)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'vocab') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">📚 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="vocab-grid">
+          ${slide.items.map(v => `
+            <div class="vocab-card" onclick="speakEnglish('${esc(v.en).replace(/'/g,"\\'")}', this.querySelector('.speak-btn'))">
+              <div class="vocab-head">
+                <div class="vocab-word"><span>${esc(v.emoji)}</span><span>${esc(v.en)}</span></div>
+                <button class="speak-btn sm" type="button" aria-label="Listen">🔊</button>
+              </div>
+              <div><span class="thai-pron">🗣️ ${esc(v.pron)}</span></div>
+              <div class="thai-meaning">${esc(v.th)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'grammar') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🧩 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="formula-box">
+          <div class="formula-parts">
+            ${slide.formula.map(p => `<span class="formula-pill ${p.hi ? 'hi' : ''}">${esc(p.text)}</span>`).join('<span style="opacity:.65">+</span>')}
+          </div>
+          <div style="font-size:13.5px;opacity:.9;">${esc(slide.formulaNote)}</div>
+        </div>
+        <table class="grammar-table">
+          <thead>
+            <tr><th>Pattern / Subject</th><th>English Example (Click to listen 🔊)</th><th>คำอ่านภาษาไทย</th><th>ความหมาย</th></tr>
+          </thead>
+          <tbody>
+            ${slide.rows.map(r => `
+              <tr class="grammar-row" onclick="speakEnglish('${esc(r.en).replace(/'/g,"\\'")}', this.querySelector('.speak-btn'))">
+                <td>${esc(r.left)}</td>
+                <td><div style="display:flex;align-items:center;gap:8px;"><button class="speak-btn sm" type="button">🔊</button><strong>${esc(r.en)}</strong></div></td>
+                <td><span class="thai-pron">${esc(r.pron)}</span></td>
+                <td class="thai-meaning">${esc(r.th)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </section>`;
+  } else if (slide.type === 'dialogue') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🎭 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="dialogue-layout">
+          <div class="chat-list">
+            ${slide.lines.map((l, i) => `
+              <div class="chat-bubble ${i % 2 === 1 ? 'b' : ''}" onclick="speakEnglish('${esc(l.en).replace(/'/g,"\\'")}', this.querySelector('.speak-btn'))">
+                <div>
+                  <div class="speaker-tag">${esc(l.speaker)}</div>
+                  <div class="chat-en">${esc(l.en)}</div>
+                  <div class="chat-meta">
+                    <span class="thai-pron">🗣️ ${esc(l.pron)}</span>
+                    <span class="thai-meaning">${esc(l.th)}</span>
+                  </div>
+                </div>
+                <button class="speak-btn sm" type="button" aria-label="Listen">🔊</button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="dialogue-photo">
+            <img src="${esc(slide.image)}" alt="${esc(slide.title)}">
+          </div>
+        </div>
+      </section>`;
+  } else if (slide.type === 'quiz') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">⚡ ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="quiz-list">
+          ${slide.questions.map((q, qi) => `
+            <div class="quiz-item" data-qi="${qi}">
+              <div class="quiz-q">
+                <span>${qi + 1}. ${esc(q.prompt)} <span style="font-weight:600;color:var(--muted);font-size:14px;">(${esc(q.thaiHint)})</span></span>
+              </div>
+              <div class="quiz-opts">
+                ${q.options.map((opt, oi) => `
+                  <button class="quiz-opt" type="button" onclick="checkQuiz(this, ${qi}, ${oi})">${esc(opt.en)} <span class="thai-pron" style="font-size:12px;padding:2px 8px;margin-left:4px;">${esc(opt.pron)}</span></button>
+                `).join('')}
+              </div>
+              <div class="quiz-feedback" id="qf-${qi}"></div>
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'roleplay') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🎤 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="roleplay-grid">
+          ${slide.cards.map(c => `
+            <div class="rp-card">
+              <h3>${esc(c.title)}</h3>
+              <p style="font-size:14px;color:var(--muted);">${esc(c.desc)}</p>
+              ${c.starters.map(s => `
+                <div class="starter-item" onclick="speakEnglish('${esc(s.en).replace(/'/g,"\\'")}', this.querySelector('.speak-btn'))">
+                  <div>
+                    <div style="font-weight:800;color:var(--navy);font-size:15.5px;">${esc(s.en)}</div>
+                    <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                      <span class="thai-pron" style="font-size:13px;padding:2px 9px;">🗣️ ${esc(s.pron)}</span>
+                      <span class="thai-meaning" style="font-size:13px;">${esc(s.th)}</span>
+                    </div>
+                  </div>
+                  <button class="speak-btn sm" type="button">🔊</button>
+                </div>
+              `).join('')}
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+  } else if (slide.type === 'homework') {
+    html = `
+      <section class="slide-card">
+        <span class="eyebrow">🎉 ${esc(slide.eyebrow)}</span>
+        <h2 class="slide-h2">${esc(slide.title)}</h2>
+        <p class="subtitle">${esc(slide.subtitle)}</p>
+        <div class="hw-grid">
+          <div class="hw-box">
+            <h3 style="color:var(--navy);font-size:18px;">🏠 Homework · การบ้านฝึกพูด</h3>
+            <ul class="hw-list">
+              ${slide.tasks.map((t, i) => `
+                <li>
+                  <span class="hw-check">${i + 1}</span>
+                  <div>
+                    <div style="font-weight:700;color:var(--navy);">${esc(t.en)}</div>
+                    <div style="font-size:13.5px;color:var(--muted);">${esc(t.th)}</div>
+                  </div>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+          <div class="hw-box highlight">
+            <h3 style="font-size:18px;margin-bottom:8px;">⭐ Key Takeaways · สรุปคำสำคัญวันนี้</h3>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+              ${slide.recap.map(r => `
+                <div style="background:rgba(255,255,255,0.12);padding:10px 14px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;" onclick="speakEnglish('${esc(r.en).replace(/'/g,"\\'")}', null)">
+                  <div>
+                    <div style="font-weight:800;font-size:15.5px;">${esc(r.en)}</div>
+                    <div style="font-size:13px;opacity:.92;color:#FDE68A;">🗣️ ${esc(r.pron)} · ${esc(r.th)}</div>
+                  </div>
+                  <span style="font-size:18px;">🔊</span>
+                </div>
+              `).join('')}
+            </div>
+            ${LESSON_DATA.nextUrl ? `<a class="next-lesson-link" href="${esc(LESSON_DATA.nextUrl)}">Next: ${esc(LESSON_DATA.nextLabel)} →</a>` : `<div style="margin-top:16px;font-weight:800;color:#FDE68A;font-size:15px;">🎓 Congratulations! You completed all 8 Beginner English lessons!</div>`}
+          </div>
+        </div>
+      </section>`;
+  }
+
+  stage.innerHTML = html;
+  document.getElementById('slideCounter').textContent = `${idx + 1} / ${LESSON_DATA.slides.length}`;
+  document.getElementById('progressFill').style.width = `${((idx + 1) / LESSON_DATA.slides.length) * 100}%`;
+  document.getElementById('btnPrev').disabled = idx === 0;
+  document.getElementById('btnNext').disabled = idx === LESSON_DATA.slides.length - 1;
+  document.getElementById('notesBar').textContent = `👩‍🏫 Teacher Tip: ${slide.note || 'Encourage the student to repeat aloud twice and personalize the sentence.'}`;
+}
+
+window.checkQuiz = function(btn, qi, oi) {
+  const q = LESSON_DATA.slides[idx].questions[qi];
+  const parent = btn.closest('.quiz-item');
+  parent.querySelectorAll('.quiz-opt').forEach(b => b.classList.remove('correct', 'wrong'));
+  const fb = document.getElementById(`qf-${qi}`);
+  speakEnglish(q.options[oi].en, null);
+  if (oi === q.answer) {
+    btn.classList.add('correct');
+    fb.style.color = '#065F46';
+    fb.textContent = `✅ Correct! ${q.explain}`;
+  } else {
+    btn.classList.add('wrong');
+    fb.style.color = '#991B1B';
+    fb.textContent = `💡 Try again! Hint: ${q.explain}`;
+  }
+  fb.classList.add('show');
+};
+
+function go(n) {
+  idx = Math.max(0, Math.min(LESSON_DATA.slides.length - 1, n));
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  renderSlide(LESSON_DATA.slides[idx]);
+}
+
+function buildOverview() {
+  const grid = document.getElementById('overviewGrid');
+  grid.innerHTML = LESSON_DATA.slides.map((s, i) => `
+    <button class="ov-item ${i === idx ? 'current' : ''}" onclick="go(${i}); document.getElementById('overviewModal').classList.remove('open');">
+      <div class="ov-num">Slide ${i + 1} · ${esc(s.type)}</div>
+      <div class="ov-title">${esc(s.title)}</div>
+    </button>
+  `).join('');
+}
+
+document.getElementById('btnPrev').onclick = () => go(idx - 1);
+document.getElementById('btnNext').onclick = () => go(idx + 1);
+document.getElementById('btnSpeed').onclick = function() {
+  slowMode = !slowMode;
+  this.classList.toggle('active', slowMode);
+  this.innerHTML = `🐢 <span class="lbl">Slow: ${slowMode ? 'ON' : 'OFF'}</span>`;
+};
+document.getElementById('btnThai').onclick = function() {
+  const hidden = document.body.classList.toggle('hide-thai');
+  this.classList.toggle('active', hidden);
+  this.innerHTML = `🇹🇭 <span class="lbl">คำอ่านไทย: ${hidden ? 'HIDDEN' : 'ON'}</span>`;
+};
+document.getElementById('btnNotes').onclick = function() {
+  const open = document.getElementById('notesBar').classList.toggle('open');
+  this.classList.toggle('active', open);
+};
+document.getElementById('btnGrid').onclick = () => {
+  buildOverview();
+  document.getElementById('overviewModal').classList.add('open');
+};
+document.getElementById('btnCloseGrid').onclick = () => {
+  document.getElementById('overviewModal').classList.remove('open');
+};
+document.getElementById('overviewModal').onclick = (e) => {
+  if (e.target.id === 'overviewModal') e.target.classList.remove('open');
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(idx + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); go(idx - 1); }
+  else if (e.key.toLowerCase() === 't') document.getElementById('btnThai').click();
+  else if (e.key.toLowerCase() === 'n') document.getElementById('btnNotes').click();
+  else if (e.key.toLowerCase() === 'g') document.getElementById('btnGrid').click();
+  else if (e.key === 'Escape') document.getElementById('overviewModal').classList.remove('open');
+});
+
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = () => {};
+}
+renderSlide(LESSON_DATA.slides[0]);
+</script>
+</body>
+</html>
