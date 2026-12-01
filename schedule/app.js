@@ -846,6 +846,40 @@ function mountGoogleSignInButton(attempt = 0) {
   }
 }
 
+let _walkingLoaderTimer = null;
+
+function stopWalkingLoader() {
+  if (_walkingLoaderTimer) {
+    clearInterval(_walkingLoaderTimer);
+    _walkingLoaderTimer = null;
+  }
+}
+
+function showWalkingLoader({ badge = "Loading", title = "Kendrick is on the way!", subtitle = "", steps = ["Just a moment..."] } = {}) {
+  stopWalkingLoader();
+  let stepIdx = 0;
+  openModal(`
+    <div class="booking-loader-wrap">
+      <span class="pill-tag">${esc(badge)}</span>
+      <h2 style="font-size:23px;margin-top:10px;color:var(--navy);">${esc(title)}</h2>
+      ${subtitle ? `<p style="color:var(--muted);font-size:14px;margin-top:4px;">${subtitle}</p>` : ""}
+      <div class="booking-walk-track" aria-hidden="true">
+        <img class="booking-walker" src="mascot/cartoon/transparent/walking.png" alt="Kendrick walking" />
+      </div>
+      <div class="booking-progress-bar"><div class="booking-progress-fill"></div></div>
+      <div class="booking-loader-step" id="bookingLoaderStep">${esc(steps[0] || "Loading...")}</div>
+      <p style="font-size:12.5px;color:var(--muted);margin-top:6px;">Hang tight—this only takes a moment!</p>
+    </div>
+  `);
+  if (steps.length > 1) {
+    _walkingLoaderTimer = setInterval(() => {
+      stepIdx = (stepIdx + 1) % steps.length;
+      const el = document.getElementById("bookingLoaderStep");
+      if (el) el.textContent = steps[stepIdx];
+    }, 950);
+  }
+}
+
 async function handleGoogleCredentialResponse(resp) {
   if (!resp || !resp.credential) {
     showToast("Could not verify your Google account. Please try again.");
@@ -853,6 +887,12 @@ async function handleGoogleCredentialResponse(resp) {
   }
   const qpCourse = new URLSearchParams(window.location.search).get("course");
   const course = qpCourse && qpCourse.toLowerCase() === "english" ? "english" : "thai";
+  showWalkingLoader({
+    badge: "Signing In",
+    title: "Welcome back!",
+    subtitle: "Opening your Speako Portal...",
+    steps: ["Verifying your Google account...", "Loading your schedule & lessons..."]
+  });
   try {
     const payload = { credential: resp.credential };
     if (STATE.inviteToken) payload.invite_token = STATE.inviteToken;
@@ -865,6 +905,8 @@ async function handleGoogleCredentialResponse(resp) {
       window.location.href = PORTAL_PAGES[res.user?.role] || "student.html";
     }
   } catch (err) {
+    stopWalkingLoader();
+    closeModal();
     showToast(err.message || "Could not sign in with Google.");
   }
 }
@@ -895,6 +937,12 @@ async function handleSignIn(e) {
 }
 
 async function performLogin(email, password) {
+  showWalkingLoader({
+    badge: "Signing In",
+    title: "Opening your portal...",
+    subtitle: "Getting your classes and lessons ready",
+    steps: ["Checking your account...", "Loading your Speako schedule..."]
+  });
   try {
     const res = await api("/api/login", { email, password });
     localStorage.setItem("speako_token", res.token);
@@ -902,6 +950,8 @@ async function performLogin(email, password) {
     const target = PORTAL_PAGES[res.user.role] || "student.html";
     window.location.href = target;
   } catch (err) {
+    stopWalkingLoader();
+    closeModal();
     showToast(err.message);
   }
 }
@@ -913,12 +963,20 @@ async function handleSignUp(e) {
   const password = document.getElementById("signup-password")?.value;
   const qpCourse = new URLSearchParams(window.location.search).get("course");
   const course = qpCourse && qpCourse.toLowerCase() === "english" ? "english" : "thai";
+  showWalkingLoader({
+    badge: "Creating Account",
+    title: "Welcome to Speako!",
+    subtitle: "Setting up your personal student portal",
+    steps: ["Creating your student profile...", "Preparing your booking calendar..."]
+  });
   try {
     const res = await api("/api/signup", { name, email, password });
     localStorage.setItem("speako_token", res.token);
     STATE.token = res.token;
     window.location.href = `student.html?tab=book&course=${course}`;
   } catch (err) {
+    stopWalkingLoader();
+    closeModal();
     showToast(err.message);
   }
 }
@@ -1359,15 +1417,30 @@ function selectBookingTimeSlot(slot) {
 }
 
 async function studentCancelBooking(bookingId) {
+  const bk = STATE.bookings.find((b) => b.id === bookingId);
+  showWalkingLoader({
+    badge: "Cancelling Class",
+    title: "Updating your schedule...",
+    subtitle: bk ? `<strong>Lesson ${bk.lesson_number}: ${esc(bk.lesson_title)}</strong> · ${esc(bk.date_str)} at ${esc(bk.time_slot)}` : "",
+    steps: [
+      "Cancelling your private time slot...",
+      "Updating Google Calendar & refunding credit...",
+      "Notifying Kendrick..."
+    ]
+  });
   try {
     STATE.confirmCancelBookingId = "";
     const res = await api("/api/booking/update", { booking_id: bookingId, action: "cancel" });
+    stopWalkingLoader();
+    closeModal();
     dispatchEmailFallback(res);
     await refreshState();
     renderCurrentPortal(false);
     showToast("Class cancelled — Calendar event updated & credit refunded if applied.");
     setMascotMood("relaxed", "ไม่เป็นไรครับ (mâi bpen rai)", "Class updated — rebook anytime!");
   } catch (err) {
+    stopWalkingLoader();
+    closeModal();
     showToast(err.message);
   }
 }
@@ -1427,6 +1500,16 @@ async function submitStudentReschedule(bookingId) {
   const date_str = document.getElementById("resched-date")?.value;
   const time_slot = document.getElementById("resched-time")?.value;
   if (!date_str || !time_slot) return showToast("Please pick a date and open time slot.");
+  showWalkingLoader({
+    badge: "Rescheduling Class",
+    title: "Moving your class...",
+    subtitle: `New time: <strong>${esc(date_str)} at ${esc(time_slot)}</strong>`,
+    steps: [
+      "Reserving your new time slot...",
+      "Updating your Google Calendar & Meet link...",
+      "Notifying Kendrick..."
+    ]
+  });
   try {
     const res = await api("/api/booking/update", {
       booking_id: bookingId,
@@ -1435,12 +1518,15 @@ async function submitStudentReschedule(bookingId) {
       time_slot,
       timezone: STATE.user?.timezone || "Thailand (GMT+7)",
     });
+    stopWalkingLoader();
     dispatchEmailFallback(res);
     closeModal();
     await refreshState();
     renderCurrentPortal(false);
     showToast(`Rescheduled to ${date_str} at ${time_slot}!`);
   } catch (err) {
+    stopWalkingLoader();
+    closeModal();
     showToast(err.message);
   }
 }

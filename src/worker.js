@@ -2783,29 +2783,38 @@ async function handleApi(apiPath, method, request, env, ctx) {
       calRes = await deleteGoogleCalendarBooking(env, db, bk, me);
       const by = me.role === "student" ? "the student" : me.name;
       const recipients = [...NOTIFY_EMAILS, ...(bk.student_email ? [bk.student_email] : [])];
-      emailRes = await sendEmails(
-        env,
-        `[Speako Cancellation] ${bk.student_name} – ${bk.lesson_title} (${bk.date_str} ${bk.time_slot})`,
-        {
-          "Student Name": bk.student_name,
-          "Student Email": bk.student_email,
-          Lesson: bk.lesson_title,
-          Date: bk.date_str,
-          Time: `${bk.time_slot} (Bangkok UTC+7)`,
-          "Calendar Event": calRes.ok ? "Removed from Google Calendar" : calRes.skipped ? "No Calendar event attached" : `Delete note: ${calRes.error || "pending"}`,
-          Note: `Cancelled by ${by}.`,
-        },
-        recipients
-      );
-      await addNotification(
-        db,
-        "cancel",
-        `Class cancelled: ${bk.student_name}`,
-        `${bk.lesson_title} on ${bk.date_str} at ${bk.time_slot} was cancelled by ${by}.`,
-        student,
-        bk.id,
-        emailRes ? deliveredLabel(emailRes) : null
-      );
+      const cancelNotify = async () => {
+        const eRes = await sendEmails(
+          env,
+          `[Speako Cancellation] ${bk.student_name} – ${bk.lesson_title} (${bk.date_str} ${bk.time_slot})`,
+          {
+            "Student Name": bk.student_name,
+            "Student Email": bk.student_email,
+            Lesson: bk.lesson_title,
+            Date: bk.date_str,
+            Time: `${bk.time_slot} (Bangkok UTC+7)`,
+            "Calendar Event": calRes.ok ? "Removed from Google Calendar" : calRes.skipped ? "No Calendar event attached" : `Delete note: ${calRes.error || "pending"}`,
+            Note: `Cancelled by ${by}.`,
+          },
+          recipients
+        );
+        await addNotification(
+          db,
+          "cancel",
+          `Class cancelled: ${bk.student_name}`,
+          `${bk.lesson_title} on ${bk.date_str} at ${bk.time_slot} was cancelled by ${by}.`,
+          student,
+          bk.id,
+          eRes ? deliveredLabel(eRes) : null
+        );
+        return eRes;
+      };
+      if (ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(cancelNotify());
+        emailRes = { sent: true, deliveries: recipients.map((to) => ({ to, provider: "async-queued" })), undelivered: [], email_payload: null };
+      } else {
+        emailRes = await cancelNotify();
+      }
     } else if (action === "reschedule") {
       if (bk.status !== "confirmed") throw new ApiError(400, "Only upcoming classes can be rescheduled.");
       const newDate = String(data.date_str || "").trim();
@@ -2840,31 +2849,40 @@ async function handleApi(apiPath, method, request, env, ctx) {
         : await syncGoogleCalendarBooking(env, db, movedBk, student, teacher || { name: bk.teacher_name });
       const latestBk = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bk.id).first();
       const recipients = [...NOTIFY_EMAILS, ...(bk.student_email ? [bk.student_email] : [])];
-      emailRes = await sendEmails(
-        env,
-        `[Speako Rescheduled] ${bk.student_name} – ${bk.lesson_title} (${newDate} ${newTime})`,
-        {
-          "Student Name": bk.student_name,
-          "Student Email": bk.student_email,
-          Course: bk.course_title,
-          Lesson: `Lesson ${bk.lesson_number}: ${bk.lesson_title}`,
-          "Previous Time": `${bk.date_str} ${bk.time_slot} (Bangkok UTC+7)`,
-          "New Time (Bangkok UTC+7)": calRes.times?.bangkokTimeLabel || `${newDate} ${newTime}`,
-          "Student Local Time": calRes.times?.studentLocalLabel || `${newDate} ${newTime}`,
-          "Google Meet Link": latestBk?.meeting_link || "Pending Google Calendar authorization",
-          "Updated By": me.name,
-        },
-        recipients
-      );
-      await addNotification(
-        db,
-        "reschedule",
-        `Class rescheduled: ${bk.student_name}`,
-        `${bk.lesson_title} moved from ${bk.date_str} ${bk.time_slot} to ${newDate} at ${newTime} by ${me.name}.`,
-        student,
-        bk.id,
-        deliveredLabel(emailRes)
-      );
+      const reschedNotify = async () => {
+        const eRes = await sendEmails(
+          env,
+          `[Speako Rescheduled] ${bk.student_name} – ${bk.lesson_title} (${newDate} ${newTime})`,
+          {
+            "Student Name": bk.student_name,
+            "Student Email": bk.student_email,
+            Course: bk.course_title,
+            Lesson: `Lesson ${bk.lesson_number}: ${bk.lesson_title}`,
+            "Previous Time": `${bk.date_str} ${bk.time_slot} (Bangkok UTC+7)`,
+            "New Time (Bangkok UTC+7)": calRes.times?.bangkokTimeLabel || `${newDate} ${newTime}`,
+            "Student Local Time": calRes.times?.studentLocalLabel || `${newDate} ${newTime}`,
+            "Google Meet Link": latestBk?.meeting_link || "Pending Google Calendar authorization",
+            "Updated By": me.name,
+          },
+          recipients
+        );
+        await addNotification(
+          db,
+          "reschedule",
+          `Class rescheduled: ${bk.student_name}`,
+          `${bk.lesson_title} moved from ${bk.date_str} ${bk.time_slot} to ${newDate} at ${newTime} by ${me.name}.`,
+          student,
+          bk.id,
+          deliveredLabel(eRes)
+        );
+        return eRes;
+      };
+      if (ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(reschedNotify());
+        emailRes = { sent: true, deliveries: recipients.map((to) => ({ to, provider: "async-queued" })), undelivered: [], email_payload: null };
+      } else {
+        emailRes = await reschedNotify();
+      }
     } else if (action === "complete") {
       if (bk.status !== "confirmed") throw new ApiError(400, "Only upcoming classes can be marked complete.");
       const fb = data.teacher_feedback !== undefined ? String(data.teacher_feedback || "") : bk.teacher_feedback || "";
