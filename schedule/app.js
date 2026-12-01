@@ -3352,19 +3352,14 @@ function renderAdminAccounts(main) {
             </div>
 
             <!-- Quick Credit Stepper & Controls -->
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.6);padding:5px 10px;border-radius:99px;font-size:12.5px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.72);padding:5px 12px;border-radius:99px;font-size:12.5px;border:1px solid rgba(11,42,91,0.08);">
                 <span>🇹🇭 <strong>${u.thai_credits}</strong></span>
-                <button class="btn btn-ghost btn-sm" style="padding:2px 8px;" onclick="adminQuickCredit('${esc(u.id)}', ${Math.max(0, u.thai_credits - 1)}, ${u.english_credits})">−</button>
-                <button class="btn btn-ghost btn-sm" style="padding:2px 8px;" onclick="adminQuickCredit('${esc(u.id)}', ${u.thai_credits + 1}, ${u.english_credits})">+</button>
-              </div>
-
-              <div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.6);padding:5px 10px;border-radius:99px;font-size:12.5px;">
+                <span style="opacity:.35;">|</span>
                 <span>🇬🇧 <strong>${u.english_credits}</strong></span>
-                <button class="btn btn-ghost btn-sm" style="padding:2px 8px;" onclick="adminQuickCredit('${esc(u.id)}', ${u.thai_credits}, ${Math.max(0, u.english_credits - 1)})">−</button>
-                <button class="btn btn-ghost btn-sm" style="padding:2px 8px;" onclick="adminQuickCredit('${esc(u.id)}', ${u.thai_credits}, ${u.english_credits + 1})">+</button>
               </div>
 
+              <button class="btn btn-primary btn-sm" onclick="openAdminGrantCreditsModal('${esc(u.id)}')">+ Grant Credits</button>
               <button class="btn btn-ghost btn-sm" onclick="openAdminManageAccountModal('${esc(u.id)}')">Manage</button>
               ${
                 !isMain
@@ -3508,6 +3503,125 @@ async function adminToggleOwnerRole(userId, currentRole) {
     showToast(`lastpiyah@gmail.com updated to ${nextRole} and logged to audit trail.`);
   } catch (err) {
     showToast(err.message);
+  }
+}
+
+function openAdminGrantCreditsModal(userId) {
+  const u = STATE.users.find((x) => x.id === userId);
+  if (!u) return;
+  window._grantTarget = {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    thai: Number(u.thai_credits) || 0,
+    english: Number(u.english_credits) || 0,
+    course: "english",
+  };
+  openModal(`
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span class="pill-tag">💳 Grant Class Credits</span>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕ Close</button>
+      </div>
+      <h2 style="font-size:23px;color:var(--navy);">Grant Credits to ${esc(u.name)}</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-top:4px;margin-bottom:16px;">${esc(u.email)} · Current: <strong>🇹🇭 ${u.thai_credits}</strong> · <strong>🇬🇧 ${u.english_credits}</strong></p>
+
+      <div style="margin-bottom:14px;">
+        <label style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:8px;">1. Choose Course</label>
+        <div class="grid-2" style="gap:10px;">
+          <button type="button" id="gc-course-en" class="btn btn-primary btn-sm" style="padding:11px;" onclick="selectGrantCourse('english')">🇬🇧 English Credits</button>
+          <button type="button" id="gc-course-th" class="btn btn-ghost btn-sm" style="padding:11px;" onclick="selectGrantCourse('thai')">🇹🇭 Thai Credits</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:8px;">2. Credits to Add</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          ${[1, 4, 8, 16, 24].map((n) => `<button type="button" class="btn btn-ghost btn-sm" onclick="setGrantAmount(${n})">+${n}</button>`).join("")}
+        </div>
+        <input id="gc-amount" type="number" min="1" max="500" value="8" class="input-clean" style="font-size:18px;font-weight:700;" oninput="updateGrantPreview()" />
+      </div>
+
+      <div id="gc-preview" style="padding:14px 16px;border-radius:14px;background:var(--bg);font-size:14px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;">
+        <span>New English Balance:</span>
+        <strong style="font-size:17px;color:var(--teal-dark, #0f766e);">${(Number(u.english_credits) || 0)} → ${(Number(u.english_credits) || 0) + 8} credits</strong>
+      </div>
+
+      <button class="btn btn-primary btn-lg" style="width:100%;" onclick="submitAdminGrantCredits()">Confirm &amp; Grant Credits ✓</button>
+    </div>
+  `);
+}
+
+function selectGrantCourse(course) {
+  if (!window._grantTarget) return;
+  window._grantTarget.course = course;
+  const enBtn = document.getElementById("gc-course-en");
+  const thBtn = document.getElementById("gc-course-th");
+  if (enBtn) enBtn.className = course === "english" ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm";
+  if (thBtn) thBtn.className = course === "thai" ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm";
+  updateGrantPreview();
+}
+
+function setGrantAmount(n) {
+  const inp = document.getElementById("gc-amount");
+  if (inp) inp.value = n;
+  updateGrantPreview();
+}
+
+function updateGrantPreview() {
+  const t = window._grantTarget;
+  const prev = document.getElementById("gc-preview");
+  if (!t || !prev) return;
+  const amt = Math.max(0, parseInt(document.getElementById("gc-amount")?.value || "0", 10) || 0);
+  const cur = t.course === "thai" ? t.thai : t.english;
+  const label = t.course === "thai" ? "🇹🇭 Thai" : "🇬🇧 English";
+  prev.innerHTML = `<span>New ${label} Balance:</span><strong style="font-size:17px;color:var(--teal-dark, #0f766e);">${cur} → ${cur + amt} credits</strong>`;
+}
+
+async function submitAdminGrantCredits() {
+  const t = window._grantTarget;
+  if (!t) return;
+  const amt = parseInt(document.getElementById("gc-amount")?.value || "0", 10);
+  if (!amt || amt < 1) return showToast("Please enter at least 1 credit to grant.");
+  const newThai = t.course === "thai" ? t.thai + amt : t.thai;
+  const newEng = t.course === "english" ? t.english + amt : t.english;
+  const courseLabel = t.course === "thai" ? "🇹🇭 Thai" : "🇬🇧 English";
+
+  showWalkingLoader({
+    badge: "Granting Credits",
+    title: "Updating student balance...",
+    subtitle: `Adding <strong>+${amt} ${courseLabel} credit${amt > 1 ? "s" : ""}</strong> to <strong>${esc(t.name)}</strong>`,
+    steps: [
+      "Updating student credit balance...",
+      "Saving account record...",
+      "Almost done..."
+    ]
+  });
+
+  try {
+    await api("/api/admin/user/update", {
+      user_id: t.id,
+      action: "set_credits",
+      thai_credits: newThai,
+      english_credits: newEng,
+    });
+    stopWalkingLoader();
+    openModal(`
+      <div style="text-align:center;padding:12px 6px;">
+        ${mascotImg("excited", "mascot-modal-hero", "Credits Granted")}
+        <span class="pill-tag">Credits Granted ✓</span>
+        <h2 style="font-size:25px;margin-top:10px;color:var(--navy);">+${amt} ${courseLabel} Credit${amt > 1 ? "s" : ""} Added!</h2>
+        <p style="color:var(--muted);font-size:14.5px;margin-top:6px;">
+          <strong>${esc(t.name)}</strong> now has <strong>🇹🇭 ${newThai} Thai</strong> &amp; <strong>🇬🇧 ${newEng} English</strong> credits ready to book.
+        </p>
+        <button class="btn btn-primary btn-lg" style="width:100%;margin-top:20px;" onclick="closeModal()">Done</button>
+      </div>
+    `);
+    refreshState().then(() => renderCurrentPortal(false)).catch(() => {});
+  } catch (err) {
+    stopWalkingLoader();
+    closeModal();
+    showToast(err.message || "Could not grant credits.");
   }
 }
 
