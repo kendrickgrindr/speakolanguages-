@@ -566,6 +566,13 @@ async function refreshState() {
   if (STATE.teachers.length && !STATE.teachers.some((t) => t.id === STATE.scheduleTeacherId)) {
     STATE.scheduleTeacherId = STATE.teachers[0].id;
   }
+  if (!STATE._courseAutoPicked && STATE.user?.role === "student") {
+    STATE._courseAutoPicked = true;
+    const th = Number(STATE.user.thai_credits || 0);
+    const en = Number(STATE.user.english_credits || 0);
+    if (en > 0 && th === 0) STATE.bookCourseId = "english";
+    else if (th > 0 && en === 0) STATE.bookCourseId = "thai";
+  }
   try {
     if (data.user) localStorage.setItem("speako_user_cache", JSON.stringify(data.user));
   } catch (_) {}
@@ -1433,10 +1440,18 @@ async function studentCancelBooking(bookingId) {
     const res = await api("/api/booking/update", { booking_id: bookingId, action: "cancel" });
     stopWalkingLoader();
     closeModal();
+    if (res.user && STATE.portal === "student") {
+      STATE.user = res.user;
+      updateTopNavbar();
+    }
     dispatchEmailFallback(res);
     await refreshState();
     renderCurrentPortal(false);
-    showToast("Class cancelled — Calendar event updated & credit refunded if applied.");
+    showToast(
+      res.credit_refunded > 0
+        ? "Class cancelled — +1 credit refunded automatically!"
+        : "Class cancelled — Calendar event updated."
+    );
     setMascotMood("relaxed", "ไม่เป็นไรครับ (mâi bpen rai)", "Class updated — rebook anytime!");
   } catch (err) {
     stopWalkingLoader();
@@ -1848,6 +1863,10 @@ async function submitStudentBooking() {
       scholar_session_key: localStorage.getItem("speako_scholar_session_key") || "",
     });
     clearInterval(stepTimer);
+    if (res.user) {
+      STATE.user = res.user;
+      updateTopNavbar();
+    }
     dispatchEmailFallback(res);
     setMascotMood("excited", "เย้! จองเรียนแล้ว (Yêe!)", "Class booked — see you soon!");
     const meetUrl = res.booking?.meeting_link || "";
@@ -1856,10 +1875,12 @@ async function submitStudentBooking() {
     const calError = res.booking?.calendar_error || res.calendar_sync?.error || "";
     const studentEmail = (res.booking?.student_email || STATE.user?.email || "").toLowerCase();
     const emailedStudent = (res.emailed_to || []).some((e) => String(e).toLowerCase() === studentEmail);
+    const totalLeft = (Number(STATE.user?.thai_credits) || 0) + (Number(STATE.user?.english_credits) || 0);
+    const creditUsedNow = Number(res.booking?.credit_used || 0) > 0;
     openModal(`
       <div style="text-align:center;padding:12px 6px;">
         ${mascotImg("excited", "mascot-modal-hero", "Excited Speako Mascot")}
-        <span class="pill-tag">Confirmed · ${esc(res.booking.teacher_name)} Notified</span>
+        <span class="pill-tag">Confirmed · ${creditUsedNow ? `−1 Credit (${totalLeft} left)` : `${esc(res.booking.teacher_name)} Notified`}</span>
         <h2 style="font-size:26px;margin-top:10px;">Your Private Class is Booked!</h2>
         <p style="color:var(--muted);font-size:14.5px;margin-top:6px;">
           <strong>Lesson ${res.booking.lesson_number}: ${esc(res.booking.lesson_title)}</strong> (${res.booking.duration_min || 60} min) with <strong>${esc(res.booking.teacher_name)}</strong>
@@ -1899,7 +1920,7 @@ async function submitStudentBooking() {
         <button class="btn btn-primary btn-lg" style="width:100%;" onclick="closeModal();switchTab('schedule')">View My Schedule</button>
       </div>
     `);
-    refreshState().catch(() => {});
+    refreshState().then(() => renderCurrentPortal(false)).catch(() => {});
   } catch (err) {
     clearInterval(stepTimer);
     closeModal();

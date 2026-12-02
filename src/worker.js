@@ -2610,20 +2610,32 @@ async function handleApi(apiPath, method, request, env, ctx) {
       }
     }
 
-    const credits = Number(courseId === "thai" ? student.thai_credits : student.english_credits) || 0;
+    const primaryCredits = Number(courseId === "thai" ? student.thai_credits : student.english_credits) || 0;
+    const otherCourseId = courseId === "thai" ? "english" : "thai";
+    const otherCredits = Number(otherCourseId === "thai" ? student.thai_credits : student.english_credits) || 0;
+    const totalCreditsBefore = primaryCredits + otherCredits;
     const durationMin = Number(data.duration_min) === 30 || requestedPkg?.duration_min === 30 ? 30 : 60;
     let pendingPayment = false;
     let paymentStatus = "";
     const ts = nowIso();
     const courseLabel = courseId[0].toUpperCase() + courseId.slice(1);
-    const creditUsed = credits > 0 ? 1 : 0;
-    if (credits > 0) {
+    let creditUsed = 0;
+    if (primaryCredits > 0) {
+      creditUsed = 1;
       const decSql =
         courseId === "thai"
-          ? "UPDATE users SET thai_credits = thai_credits - 1, updated_at = ? WHERE id = ?"
-          : "UPDATE users SET english_credits = english_credits - 1, updated_at = ? WHERE id = ?";
+          ? "UPDATE users SET thai_credits = MAX(0, thai_credits - 1), updated_at = ? WHERE id = ?"
+          : "UPDATE users SET english_credits = MAX(0, english_credits - 1), updated_at = ? WHERE id = ?";
       await db.prepare(decSql).bind(ts, student.id).run();
-      paymentStatus = `1 ${courseLabel} credit used (${credits - 1} credits remaining)`;
+      paymentStatus = `−1 ${courseLabel} credit used (${totalCreditsBefore - 1} credits remaining)`;
+    } else if (otherCredits > 0) {
+      creditUsed = 2;
+      const decSql =
+        otherCourseId === "thai"
+          ? "UPDATE users SET thai_credits = MAX(0, thai_credits - 1), updated_at = ? WHERE id = ?"
+          : "UPDATE users SET english_credits = MAX(0, english_credits - 1), updated_at = ? WHERE id = ?";
+      await db.prepare(decSql).bind(ts, student.id).run();
+      paymentStatus = `−1 class credit used (${totalCreditsBefore - 1} credits remaining)`;
     } else {
       pendingPayment = true;
       if (role === "admin") {
@@ -2765,19 +2777,23 @@ async function handleApi(apiPath, method, request, env, ctx) {
     let emailRes = null;
     let calRes = null;
 
+    let creditRefunded = 0;
     if (action === "cancel") {
       if (bk.status !== "confirmed") throw new ApiError(400, "Only upcoming classes can be cancelled.");
       await db.prepare("UPDATE bookings SET status = 'cancelled', updated_at = ? WHERE id = ?").bind(ts, bk.id).run();
       if (student) {
+        const cu = Number(bk.credit_used);
         const curCredits = Number(bk.course_id === "thai" ? student.thai_credits : student.english_credits) || 0;
-        const shouldRefund =
-          Number(bk.credit_used) === 1 || ((bk.credit_used === -1 || bk.credit_used == null) && curCredits > 0);
-        if (shouldRefund) {
+        const refundAlt = cu === 2;
+        const refundPrimary = cu === 1 || ((cu === -1 || bk.credit_used == null) && curCredits > 0);
+        if (refundPrimary || refundAlt) {
+          const refundCourse = refundAlt ? (bk.course_id === "thai" ? "english" : "thai") : bk.course_id;
           const refSql =
-            bk.course_id === "thai"
+            refundCourse === "thai"
               ? "UPDATE users SET thai_credits = thai_credits + 1, updated_at = ? WHERE id = ?"
               : "UPDATE users SET english_credits = english_credits + 1, updated_at = ? WHERE id = ?";
           await db.prepare(refSql).bind(ts, bk.student_id).run();
+          creditRefunded = 1;
         }
       }
       calRes = await deleteGoogleCalendarBooking(env, db, bk, me);
@@ -2995,9 +3011,14 @@ async function handleApi(apiPath, method, request, env, ctx) {
       throw new ApiError(400, "Unknown action.");
     }
 
-    const updated = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bk.id).first();
+    const [updated, updatedStudent] = await Promise.all([
+      db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bk.id).first(),
+      student ? db.prepare("SELECT * FROM users WHERE id = ?").bind(student.id).first() : Promise.resolve(null),
+    ]);
     return {
       booking: updated,
+      user: updatedStudent ? pubUser(updatedStudent) : null,
+      credit_refunded: creditRefunded,
       calendar_sync: calRes || null,
       email_sent: emailRes ? emailRes.sent : false,
       email_payload: emailRes ? emailRes.email_payload : null,
