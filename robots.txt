@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /schedule/
+
+Sitemap: https://speakolanguages.com/sitemap.xml
