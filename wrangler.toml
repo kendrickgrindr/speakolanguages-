@@ -19,3 +19,12 @@ binding = "AI"
 
 [[send_email]]
 name = "EMAIL"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true

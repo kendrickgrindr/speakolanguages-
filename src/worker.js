@@ -598,6 +598,7 @@ async function ensureSchema(db) {
 
     await ensureMindmapSchema(db);
     await ensureScholarPassSchema(db);
+    await ensureAiScheduleSchema(db);
     _schemaEnsured = true;
   } catch (err) {
     console.error("ensureSchema error:", err);
@@ -1266,6 +1267,13 @@ async function syncGoogleCalendarBooking(env, db, booking, student, teacher) {
           { method: "popup", minutes: 15 },
         ],
       },
+      extendedProperties: {
+        private: {
+          speako_managed: "true",
+          speako_source: "booking",
+          booking_id: String(booking.id || ""),
+        },
+      },
     };
 
     const { auth, res } = await callCalendarWithAutoRefresh(env, db, (token) =>
@@ -1497,6 +1505,771 @@ async function deleteGoogleCalendarBooking(env, db, booking, actor) {
     });
     return { ok: false, error: errMsg };
   }
+}
+
+// ============================================================================
+// AI SCHEDULE MANAGER (Google Calendar 2-Way Auto-Sync + Workers AI)
+// ============================================================================
+
+const DEFAULT_AI_SCHEDULE_CONFIG = {
+  enabled: 1,
+  earliest_hour: 11,
+  latest_hour: 19,
+  buffer_minutes: 60,
+  sync_days: 14,
+  auto_sync: 1,
+  email_on_add: 1,
+  custom_rules: "",
+};
+
+async function ensureAiScheduleSchema(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS ai_schedule_config (
+      teacher_id TEXT PRIMARY KEY,
+      enabled INTEGER DEFAULT 1,
+      earliest_hour INTEGER DEFAULT 11,
+      latest_hour INTEGER DEFAULT 19,
+      buffer_minutes INTEGER DEFAULT 60,
+      sync_days INTEGER DEFAULT 14,
+      auto_sync INTEGER DEFAULT 1,
+      email_on_add INTEGER DEFAULT 1,
+      custom_rules TEXT DEFAULT '',
+      last_sync_at TEXT DEFAULT '',
+      last_sync_summary TEXT DEFAULT '',
+      last_sync_status TEXT DEFAULT '',
+      updated_at TEXT NOT NULL
+    )`).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS ai_schedule_logs (
+      id TEXT PRIMARY KEY,
+      teacher_id TEXT NOT NULL,
+      trigger_source TEXT NOT NULL,
+      status TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      changes_json TEXT DEFAULT '{}',
+      created_at TEXT NOT NULL
+    )`).run();
+
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS ai_schedule_actions (
+      id TEXT PRIMARY KEY,
+      teacher_id TEXT NOT NULL,
+      action_type TEXT NOT NULL,
+      status TEXT NOT NULL,
+      calendar_event_id TEXT DEFAULT '',
+      event_summary TEXT DEFAULT '',
+      event_start TEXT DEFAULT '',
+      event_end TEXT DEFAULT '',
+      reason TEXT DEFAULT '',
+      payload_json TEXT DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      resolved_at TEXT DEFAULT ''
+    )`).run();
+}
+
+async function getAiScheduleConfig(db, teacherId = LEAD_TEACHER_ID) {
+  await ensureAiScheduleSchema(db);
+  const tid = String(teacherId || LEAD_TEACHER_ID);
+  let row = await db.prepare("SELECT * FROM ai_schedule_config WHERE teacher_id = ?").bind(tid).first().catch(() => null);
+  if (!row) {
+    const ts = nowIso();
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO ai_schedule_config
+         (teacher_id, enabled, earliest_hour, latest_hour, buffer_minutes, sync_days, auto_sync, email_on_add, custom_rules, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        tid,
+        DEFAULT_AI_SCHEDULE_CONFIG.enabled,
+        DEFAULT_AI_SCHEDULE_CONFIG.earliest_hour,
+        DEFAULT_AI_SCHEDULE_CONFIG.latest_hour,
+        DEFAULT_AI_SCHEDULE_CONFIG.buffer_minutes,
+        DEFAULT_AI_SCHEDULE_CONFIG.sync_days,
+        DEFAULT_AI_SCHEDULE_CONFIG.auto_sync,
+        DEFAULT_AI_SCHEDULE_CONFIG.email_on_add,
+        DEFAULT_AI_SCHEDULE_CONFIG.custom_rules,
+        ts
+      )
+      .run();
+    row = await db.prepare("SELECT * FROM ai_schedule_config WHERE teacher_id = ?").bind(tid).first().catch(() => null);
+  }
+  return {
+    teacher_id: tid,
+    enabled: Number(row?.enabled ?? DEFAULT_AI_SCHEDULE_CONFIG.enabled) ? 1 : 0,
+    earliest_hour: Math.max(0, Math.min(23, Number(row?.earliest_hour ?? DEFAULT_AI_SCHEDULE_CONFIG.earliest_hour))),
+    latest_hour: Math.max(1, Math.min(23, Number(row?.latest_hour ?? DEFAULT_AI_SCHEDULE_CONFIG.latest_hour))),
+    buffer_minutes: Math.max(0, Math.min(240, Number(row?.buffer_minutes ?? DEFAULT_AI_SCHEDULE_CONFIG.buffer_minutes))),
+    sync_days: Math.max(1, Math.min(30, Number(row?.sync_days ?? DEFAULT_AI_SCHEDULE_CONFIG.sync_days))),
+    auto_sync: Number(row?.auto_sync ?? DEFAULT_AI_SCHEDULE_CONFIG.auto_sync) ? 1 : 0,
+    email_on_add: Number(row?.email_on_add ?? DEFAULT_AI_SCHEDULE_CONFIG.email_on_add) ? 1 : 0,
+    custom_rules: String(row?.custom_rules || ""),
+    last_sync_at: String(row?.last_sync_at || ""),
+    last_sync_summary: String(row?.last_sync_summary || ""),
+    last_sync_status: String(row?.last_sync_status || ""),
+    updated_at: String(row?.updated_at || nowIso()),
+  };
+}
+
+async function saveAiScheduleConfig(db, teacherId, patch = {}) {
+  const cur = await getAiScheduleConfig(db, teacherId);
+  const earliest = patch.earliest_hour !== undefined ? Math.max(0, Math.min(22, parseInt(patch.earliest_hour, 10) || 11)) : cur.earliest_hour;
+  const latestRaw = patch.latest_hour !== undefined ? Math.max(1, Math.min(23, parseInt(patch.latest_hour, 10) || 19)) : cur.latest_hour;
+  const latest = Math.max(earliest, latestRaw);
+  const next = {
+    enabled: patch.enabled !== undefined ? (patch.enabled ? 1 : 0) : cur.enabled,
+    earliest_hour: earliest,
+    latest_hour: latest,
+    buffer_minutes: patch.buffer_minutes !== undefined ? Math.max(0, Math.min(240, parseInt(patch.buffer_minutes, 10) || 0)) : cur.buffer_minutes,
+    sync_days: patch.sync_days !== undefined ? Math.max(1, Math.min(30, parseInt(patch.sync_days, 10) || 14)) : cur.sync_days,
+    auto_sync: patch.auto_sync !== undefined ? (patch.auto_sync ? 1 : 0) : cur.auto_sync,
+    email_on_add: patch.email_on_add !== undefined ? (patch.email_on_add ? 1 : 0) : cur.email_on_add,
+    custom_rules: patch.custom_rules !== undefined ? String(patch.custom_rules || "").slice(0, 1200) : cur.custom_rules,
+    updated_at: nowIso(),
+  };
+  await db
+    .prepare(
+      `UPDATE ai_schedule_config
+       SET enabled = ?, earliest_hour = ?, latest_hour = ?, buffer_minutes = ?,
+           sync_days = ?, auto_sync = ?, email_on_add = ?, custom_rules = ?, updated_at = ?
+       WHERE teacher_id = ?`
+    )
+    .bind(
+      next.enabled,
+      next.earliest_hour,
+      next.latest_hour,
+      next.buffer_minutes,
+      next.sync_days,
+      next.auto_sync,
+      next.email_on_add,
+      next.custom_rules,
+      next.updated_at,
+      cur.teacher_id
+    )
+    .run();
+  return getAiScheduleConfig(db, cur.teacher_id);
+}
+
+function isSpeakoManagedCalendarEvent(ev) {
+  if (!ev || typeof ev !== "object") return false;
+  if (ev.extendedProperties?.private?.speako_managed === "true") return true;
+  const summary = String(ev.summary || "").trim();
+  if (/^Speako (1-on-1|AI|Lesson|Class):/i.test(summary)) return true;
+  const desc = String(ev.description || "");
+  if (desc.includes("Speako Languages Live 1-on-1 Lesson") || desc.includes("Managed by Speako AI Schedule Manager")) return true;
+  return false;
+}
+
+function getBangkokDateStrings(daysAhead = 14) {
+  const out = [];
+  const bkkNowMs = Date.now() + 7 * 3600 * 1000;
+  const base = new Date(bkkNowMs);
+  base.setUTCHours(0, 0, 0, 0);
+  for (let i = 0; i < daysAhead; i += 1) {
+    const d = new Date(base.getTime() + i * 86400 * 1000);
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
+function parseCalendarEventWindow(ev) {
+  const isAllDay = Boolean(ev.start?.date && !ev.start?.dateTime);
+  let startMs = 0;
+  let endMs = 0;
+  if (isAllDay) {
+    startMs = Date.parse(`${ev.start.date}T00:00:00+07:00`);
+    endMs = Date.parse(`${ev.end?.date || ev.start.date}T00:00:00+07:00`);
+    if (!Number.isFinite(endMs) || endMs <= startMs) endMs = startMs + 86400 * 1000;
+  } else {
+    startMs = Date.parse(ev.start?.dateTime || "");
+    endMs = Date.parse(ev.end?.dateTime || "");
+    if (!Number.isFinite(endMs) || endMs <= startMs) endMs = startMs + 3600 * 1000;
+  }
+  const toBkkIso = (ms) => {
+    const shifted = new Date(ms + 7 * 3600 * 1000);
+    return shifted.toISOString().slice(0, 16).replace("T", " ");
+  };
+  return {
+    id: String(ev.id || ""),
+    summary: String(ev.summary || "(No title)").trim(),
+    description: String(ev.description || "").slice(0, 400),
+    is_all_day: isAllDay,
+    is_free: ev.transparency === "transparent",
+    is_speako_managed: isSpeakoManagedCalendarEvent(ev),
+    start_ms: startMs,
+    end_ms: endMs,
+    start_bkk: Number.isFinite(startMs) ? toBkkIso(startMs) : "",
+    end_bkk: Number.isFinite(endMs) ? toBkkIso(endMs) : "",
+    date_bkk: Number.isFinite(startMs) ? new Date(startMs + 7 * 3600 * 1000).toISOString().slice(0, 10) : "",
+    html_link: String(ev.htmlLink || ""),
+  };
+}
+
+async function fetchGoogleCalendarEvents(env, db, daysAhead = 14) {
+  const dates = getBangkokDateStrings(daysAhead);
+  const timeMin = `${dates[0]}T00:00:00+07:00`;
+  const lastDate = dates[dates.length - 1];
+  const timeMax = `${lastDate}T23:59:59+07:00`;
+  const params = new URLSearchParams({
+    singleEvents: "true",
+    orderBy: "startTime",
+    timeMin,
+    timeMax,
+    maxResults: "250",
+  });
+  const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events?${params.toString()}`;
+  const { auth, res } = await callCalendarWithAutoRefresh(env, db, (token) =>
+    fetchWithRetry(calUrl, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  );
+  if (!auth.token || !res) {
+    return { ok: false, error: auth.reason || "Google Calendar OAuth not connected", events: [], dates };
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return { ok: false, error: data?.error?.message || `Google Calendar GET HTTP ${res.status}`, events: [], dates };
+  }
+  const items = Array.isArray(data.items) ? data.items : [];
+  const events = items
+    .filter((ev) => ev && ev.status !== "cancelled")
+    .map(parseCalendarEventWindow)
+    .filter((ev) => Number.isFinite(ev.start_ms) && ev.start_ms > 0);
+  return { ok: true, events, dates };
+}
+
+async function createAiCalendarEvent(env, db, teacherId, { summary, dateStr, startTime, durationMin = 60, description = "", reason = "" }) {
+  const cfg = await getAiScheduleConfig(db, teacherId);
+  const cleanSummary = String(summary || "Speako AI: Scheduled Class Block").trim();
+  const taggedSummary = /^Speako /i.test(cleanSummary) ? cleanSummary : `Speako AI: ${cleanSummary}`;
+  const times = buildCalendarSlotTimes(dateStr, startTime, durationMin, "Thailand (GMT+7)");
+  const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events`;
+  const eventBody = {
+    summary: taggedSummary,
+    description: [
+      description || "Created automatically by Speako AI Schedule Manager.",
+      reason ? `Reason: ${reason}` : "",
+      "Managed by Speako AI Schedule Manager",
+    ].filter(Boolean).join("\n"),
+    start: { dateTime: times.startIso, timeZone: "Asia/Bangkok" },
+    end: { dateTime: times.endIso, timeZone: "Asia/Bangkok" },
+    extendedProperties: {
+      private: {
+        speako_managed: "true",
+        speako_source: "ai_schedule_manager",
+      },
+    },
+  };
+  const { auth, res } = await callCalendarWithAutoRefresh(env, db, (token) =>
+    fetchWithRetry(calUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(eventBody),
+    })
+  );
+  if (!auth.token || !res) {
+    throw new Error(auth.reason || "Google Calendar OAuth not connected");
+  }
+  const resData = await res.json().catch(() => ({}));
+  if (!res.ok || !resData.id) {
+    throw new Error(resData?.error?.message || `Google Calendar POST HTTP ${res.status}`);
+  }
+
+  const actionId = `aisact-${randomHex(6)}`;
+  await db
+    .prepare(
+      `INSERT INTO ai_schedule_actions
+       (id, teacher_id, action_type, status, calendar_event_id, event_summary, event_start, event_end, reason, payload_json, created_at, resolved_at)
+       VALUES (?, ?, 'create_event', 'executed', ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      actionId,
+      teacherId,
+      resData.id,
+      taggedSummary,
+      times.startIso,
+      times.endIso,
+      reason || "Added by Speako AI Schedule Manager",
+      JSON.stringify({ htmlLink: resData.htmlLink || "", dateStr, startTime, durationMin }),
+      nowIso(),
+      nowIso()
+    )
+    .run();
+
+  let emailSent = false;
+  if (cfg.email_on_add) {
+    const mailRes = await sendEmails(
+      env,
+      `[Speako AI] New Event Added to Your Google Calendar: ${taggedSummary}`,
+      {
+        Event: taggedSummary,
+        Date: dateStr,
+        Time: `${startTime} (${durationMin} min · Bangkok UTC+7)`,
+        Reason: reason || "Scheduled by Speako AI Schedule Manager",
+        "Google Calendar Link": resData.htmlLink || "https://calendar.google.com",
+        Note: "Because this event was added by Speako AI, it is tagged as AI-managed and can be updated or removed automatically if needed.",
+      },
+      NOTIFY_EMAILS
+    ).catch(() => ({ sent: false }));
+    emailSent = Boolean(mailRes?.sent);
+  }
+
+  return {
+    ok: true,
+    action_id: actionId,
+    event_id: resData.id,
+    summary: taggedSummary,
+    html_link: resData.htmlLink || "",
+    email_sent: emailSent,
+  };
+}
+
+async function requestOrDeleteCalendarEvent(env, db, teacherId, ev, reason = "") {
+  if (!ev || !ev.id) throw new Error("Calendar event not found");
+
+  // STRICT RULE: AI can ONLY auto-delete Speako/AI-created class events.
+  // Personal events ALWAYS require explicit teacher permission first.
+  if (ev.is_speako_managed) {
+    const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events/${encodeURIComponent(ev.id)}`;
+    const { auth, res } = await callCalendarWithAutoRefresh(env, db, (token) =>
+      fetchWithRetry(calUrl, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    );
+    if (!auth.token || !res) throw new Error(auth.reason || "Google Calendar OAuth not connected");
+    if (!res.ok && res.status !== 404 && res.status !== 410) {
+      throw new Error(`Google Calendar DELETE HTTP ${res.status}`);
+    }
+    const actionId = `aisact-${randomHex(6)}`;
+    await db
+      .prepare(
+        `INSERT INTO ai_schedule_actions
+         (id, teacher_id, action_type, status, calendar_event_id, event_summary, event_start, event_end, reason, payload_json, created_at, resolved_at)
+         VALUES (?, ?, 'delete_ai_event', 'executed', ?, ?, ?, ?, ?, '{}', ?, ?)`
+      )
+      .bind(actionId, teacherId, ev.id, ev.summary, ev.start_bkk, ev.end_bkk, reason || "Auto-removed Speako AI class event", nowIso(), nowIso())
+      .run();
+    return { ok: true, auto_deleted: true, requires_permission: false, action_id: actionId };
+  }
+
+  // Personal event -> create pending permission request!
+  const actionId = `aisact-${randomHex(6)}`;
+  await db
+    .prepare(
+      `INSERT INTO ai_schedule_actions
+       (id, teacher_id, action_type, status, calendar_event_id, event_summary, event_start, event_end, reason, payload_json, created_at, resolved_at)
+       VALUES (?, ?, 'delete_personal_event', 'pending_approval', ?, ?, ?, ?, ?, ?, ?, '')`
+    )
+    .bind(
+      actionId,
+      teacherId,
+      ev.id,
+      ev.summary,
+      ev.start_bkk,
+      ev.end_bkk,
+      reason || "Requested removal of personal calendar event",
+      JSON.stringify({ html_link: ev.html_link || "" }),
+      nowIso()
+    )
+    .run();
+
+  return {
+    ok: true,
+    auto_deleted: false,
+    requires_permission: true,
+    action_id: actionId,
+    message: `"${ev.summary}" is a personal event you created, so I did not delete it. Please approve or reject the request in your AI Schedule Manager panel.`,
+  };
+}
+
+async function resolveAiScheduleAction(env, db, teacherId, actionId, decision, actor) {
+  await ensureAiScheduleSchema(db);
+  const row = await db
+    .prepare("SELECT * FROM ai_schedule_actions WHERE id = ? AND teacher_id = ?")
+    .bind(actionId, teacherId)
+    .first();
+  if (!row) throw new ApiError(404, "Permission request not found.");
+  if (row.status !== "pending_approval") throw new ApiError(400, `Request is already ${row.status}.`);
+
+  if (decision === "reject") {
+    await db
+      .prepare("UPDATE ai_schedule_actions SET status = 'rejected', resolved_at = ? WHERE id = ?")
+      .bind(nowIso(), actionId)
+      .run();
+    return { ok: true, status: "rejected", action_id: actionId };
+  }
+
+  if (row.action_type === "delete_personal_event" && row.calendar_event_id) {
+    const calUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(PRIMARY_CALENDAR_EMAIL)}/events/${encodeURIComponent(row.calendar_event_id)}`;
+    const { auth, res } = await callCalendarWithAutoRefresh(env, db, (token) =>
+      fetchWithRetry(calUrl, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    );
+    if (!auth.token || !res) {
+      throw new ApiError(500, auth.reason || "Google Calendar OAuth not connected.");
+    }
+    if (!res.ok && res.status !== 404 && res.status !== 410) {
+      throw new ApiError(500, `Google Calendar DELETE HTTP ${res.status}`);
+    }
+  }
+
+  await db
+    .prepare("UPDATE ai_schedule_actions SET status = 'approved', resolved_at = ? WHERE id = ?")
+    .bind(nowIso(), actionId)
+    .run();
+
+  await addAuditLog(db, {
+    action: "ai_schedule_personal_event_approved",
+    actorId: actor?.id || "",
+    actorEmail: actor?.email || "",
+    targetId: row.calendar_event_id || actionId,
+    targetEmail: PRIMARY_CALENDAR_EMAIL,
+    newValue: row.action_type,
+    metadata: { event_summary: row.event_summary },
+  });
+
+  const syncRes = await runAiScheduleSync(env, db, teacherId, "approval").catch(() => null);
+  return { ok: true, status: "approved", action_id: actionId, sync: syncRes };
+}
+
+function computeSlotsFromCalendar(events, activeBookings, config, dates) {
+  const earliest = Number(config.earliest_hour ?? 11);
+  const latest = Number(config.latest_hour ?? 19);
+  const bufferMs = Math.max(0, Number(config.buffer_minutes ?? 60)) * 60 * 1000;
+  const bookedSet = new Set(activeBookings.map((b) => `${b.date_str}T${b.time_slot}`));
+  const byDate = {};
+  const blockedDetails = {};
+
+  for (const dateStr of dates) {
+    const open = [];
+    const blocked = [];
+    for (let h = earliest; h <= latest; h += 1) {
+      const slotStr = `${String(h).padStart(2, "0")}:00`;
+      const slotStartMs = Date.parse(`${dateStr}T${slotStr}:00+07:00`);
+      const slotEndMs = slotStartMs + 60 * 60 * 1000;
+
+      if (bookedSet.has(`${dateStr}T${slotStr}`)) {
+        blocked.push({ slot: slotStr, reason: "Booked Speako class" });
+        continue;
+      }
+
+      let conflict = null;
+      for (const ev of events) {
+        if (ev.is_free) continue;
+        // Personal events get the full buffer before AND after; Speako classes block exact duration
+        const pad = ev.is_speako_managed ? 0 : bufferMs;
+        const busyStart = ev.start_ms - pad;
+        const busyEnd = ev.end_ms + pad;
+        if (slotStartMs < busyEnd && slotEndMs > busyStart) {
+          conflict = ev;
+          break;
+        }
+      }
+
+      if (conflict) {
+        blocked.push({
+          slot: slotStr,
+          reason: conflict.is_speako_managed
+            ? `Speako event: ${conflict.summary}`
+            : `Personal event + ${config.buffer_minutes}m buffer: ${conflict.summary}`,
+        });
+      } else {
+        open.push(slotStr);
+      }
+    }
+    byDate[dateStr] = open;
+    if (blocked.length) blockedDetails[dateStr] = blocked;
+  }
+
+  return { byDate, blockedDetails };
+}
+
+async function runAiScheduleSync(env, db, teacherId = LEAD_TEACHER_ID, triggerSource = "manual") {
+  await ensureAiScheduleSchema(db);
+  const cfg = await getAiScheduleConfig(db, teacherId);
+  if (triggerSource === "cron" && (!cfg.enabled || !cfg.auto_sync)) {
+    return { ok: true, skipped: true, reason: "auto_sync_disabled" };
+  }
+
+  const calRes = await fetchGoogleCalendarEvents(env, db, cfg.sync_days);
+  if (!calRes.ok) {
+    const errMsg = calRes.error || "Unable to read Google Calendar";
+    await db
+      .prepare("UPDATE ai_schedule_config SET last_sync_at = ?, last_sync_status = 'error', last_sync_summary = ?, updated_at = ? WHERE teacher_id = ?")
+      .bind(nowIso(), errMsg.slice(0, 300), nowIso(), teacherId)
+      .run();
+    await db
+      .prepare("INSERT INTO ai_schedule_logs (id, teacher_id, trigger_source, status, summary, changes_json, created_at) VALUES (?, ?, ?, 'error', ?, '{}', ?)")
+      .bind(`aislog-${randomHex(6)}`, teacherId, triggerSource, errMsg.slice(0, 300), nowIso())
+      .run();
+    return { ok: false, error: errMsg };
+  }
+
+  const teacher = await db.prepare("SELECT * FROM teachers WHERE id = ?").bind(teacherId).first();
+  if (!teacher) return { ok: false, error: "Teacher not found" };
+
+  const activeBookings = (
+    await db
+      .prepare("SELECT date_str, time_slot, student_name FROM bookings WHERE teacher_id = ? AND status = 'confirmed' AND date_str >= ?")
+      .bind(teacherId, calRes.dates[0])
+      .all()
+  ).results || [];
+
+  const { byDate, blockedDetails } = computeSlotsFromCalendar(calRes.events, activeBookings, cfg, calRes.dates);
+
+  // Use Cloudflare Workers AI to apply custom rules & write a smart summary
+  let aiSummary = "";
+  let aiAdjustmentsApplied = 0;
+  if (env && env.AI && typeof env.AI.run === "function") {
+    try {
+      const compactEvents = calRes.events.slice(0, 40).map((e) => ({
+        date: e.date_bkk,
+        start: e.start_bkk,
+        end: e.end_bkk,
+        title: e.summary.slice(0, 60),
+        managed: e.is_speako_managed,
+        free: e.is_free,
+      }));
+      const sysPrompt =
+        "You are the Speako AI Schedule Manager for a teacher in Bangkok (UTC+7). " +
+        `Base rules: open hours ${cfg.earliest_hour}:00-${cfg.latest_hour}:00, ${cfg.buffer_minutes}-minute buffer before & after personal events. ` +
+        (cfg.custom_rules ? `Extra teacher rules: ${cfg.custom_rules}. ` : "") +
+        "Review the calendar events and the pre-computed open slots per date. " +
+        "Only suggest closing specific slots (close_slots) if an extra teacher rule requires it. Never open slots that conflict with personal events or buffers. " +
+        "Respond ONLY with compact JSON: {\"summary\":\"1 short friendly sentence summarizing open vs blocked time\",\"close_slots\":{\"YYYY-MM-DD\":[\"HH:00\"]}}";
+
+      const aiResp = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+        messages: [
+          { role: "system", content: sysPrompt },
+          {
+            role: "user",
+            content: JSON.stringify({
+              events: compactEvents,
+              open_slots: byDate,
+            }).slice(0, 6000),
+          },
+        ],
+        max_tokens: 350,
+        temperature: 0.1,
+      });
+      const raw = String(aiResp?.response || aiResp?.result?.response || "").trim();
+      const match = raw.match(/\{[\s\S]*\}/);
+      if (match) {
+        const parsed = JSON.parse(match[0]);
+        if (parsed.summary) aiSummary = String(parsed.summary).slice(0, 260);
+        if (parsed.close_slots && typeof parsed.close_slots === "object") {
+          for (const [dKey, closeList] of Object.entries(parsed.close_slots)) {
+            if (byDate[dKey] && Array.isArray(closeList)) {
+              const closeSet = new Set(closeList.map(String));
+              const before = byDate[dKey].length;
+              byDate[dKey] = byDate[dKey].filter((s) => !closeSet.has(s));
+              aiAdjustmentsApplied += before - byDate[dKey].length;
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Workers AI schedule reasoning fallback:", err);
+    }
+  }
+
+  // Merge computed _dates into teacher's availability_json
+  const currentAvail = JSON.parse(teacher.availability_json || "{}");
+  const nextAvail = { ...currentAvail };
+  const cutoffDate = new Date(Date.now() + 7 * 3600 * 1000 - 3 * 86400 * 1000).toISOString().slice(0, 10);
+  const nextDates = {};
+  if (currentAvail._dates && typeof currentAvail._dates === "object") {
+    for (const [k, v] of Object.entries(currentAvail._dates)) {
+      if (k >= cutoffDate && Array.isArray(v)) nextDates[k] = v;
+    }
+  }
+  let totalOpenSlots = 0;
+  let totalBlockedSlots = 0;
+  for (const dStr of calRes.dates) {
+    nextDates[dStr] = byDate[dStr];
+    totalOpenSlots += byDate[dStr].length;
+    totalBlockedSlots += (blockedDetails[dStr] || []).length;
+  }
+  nextAvail._dates = nextDates;
+
+  await db
+    .prepare("UPDATE teachers SET availability_json = ?, updated_at = ? WHERE id = ?")
+    .bind(JSON.stringify(nextAvail), nowIso(), teacherId)
+    .run();
+
+  const summary =
+    aiSummary ||
+    `Synced ${calRes.events.length} calendar events across ${cfg.sync_days} days: ${totalOpenSlots} open slots, ${totalBlockedSlots} blocked (${cfg.buffer_minutes}m buffer).`;
+
+  const ts = nowIso();
+  await db
+    .prepare("UPDATE ai_schedule_config SET last_sync_at = ?, last_sync_status = 'ok', last_sync_summary = ?, updated_at = ? WHERE teacher_id = ?")
+    .bind(ts, summary, ts, teacherId)
+    .run();
+
+  await db
+    .prepare("INSERT INTO ai_schedule_logs (id, teacher_id, trigger_source, status, summary, changes_json, created_at) VALUES (?, ?, ?, 'ok', ?, ?, ?)")
+    .bind(
+      `aislog-${randomHex(6)}`,
+      teacherId,
+      triggerSource,
+      summary,
+      JSON.stringify({
+        events_count: calRes.events.length,
+        open_slots: totalOpenSlots,
+        blocked_slots: totalBlockedSlots,
+        ai_adjustments: aiAdjustmentsApplied,
+      }),
+      ts
+    )
+    .run();
+
+  return {
+    ok: true,
+    summary,
+    events_count: calRes.events.length,
+    open_slots: totalOpenSlots,
+    blocked_slots: totalBlockedSlots,
+    availability: nextAvail,
+    synced_at: ts,
+  };
+}
+
+async function handleAiScheduleCommand(env, db, teacherId, message, actor) {
+  const promptText = String(message || "").trim();
+  if (!promptText) throw new ApiError(400, "Please enter an instruction for the AI Schedule Manager.");
+  const cfg = await getAiScheduleConfig(db, teacherId);
+  const calRes = await fetchGoogleCalendarEvents(env, db, cfg.sync_days);
+  const events = calRes.ok ? calRes.events : [];
+  const todayBkk = getBangkokDateStrings(1)[0];
+
+  if (!env || !env.AI || typeof env.AI.run !== "function") {
+    throw new ApiError(500, "Cloudflare Workers AI binding is unavailable.");
+  }
+
+  const sysPrompt =
+    `You are Speako AI Schedule Manager for a teacher in Bangkok (UTC+7). Today is ${todayBkk}. ` +
+    "Parse the teacher's request into ONE JSON action:\n" +
+    "1) {\"action\":\"create_event\",\"summary\":\"...\",\"date\":\"YYYY-MM-DD\",\"start_time\":\"HH:MM\",\"duration_min\":60,\"reason\":\"...\"}\n" +
+    "2) {\"action\":\"delete_event\",\"event_id\":\"<exact id from upcoming events>\",\"reason\":\"...\"}\n" +
+    "3) {\"action\":\"update_config\",\"earliest_hour\":11,\"latest_hour\":19,\"buffer_minutes\":60,\"custom_rules\":\"...\",\"reply\":\"...\"}\n" +
+    "4) {\"action\":\"sync_now\",\"reply\":\"...\"}\n" +
+    "5) {\"action\":\"answer\",\"reply\":\"...\"}\n" +
+    "Return ONLY valid JSON.";
+
+  const aiResp = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+    messages: [
+      { role: "system", content: sysPrompt },
+      {
+        role: "user",
+        content: JSON.stringify({
+          instruction: promptText,
+          current_config: {
+            earliest_hour: cfg.earliest_hour,
+            latest_hour: cfg.latest_hour,
+            buffer_minutes: cfg.buffer_minutes,
+            custom_rules: cfg.custom_rules,
+          },
+          upcoming_events: events.slice(0, 30).map((e) => ({
+            id: e.id,
+            summary: e.summary,
+            start: e.start_bkk,
+            end: e.end_bkk,
+            managed_by_ai: e.is_speako_managed,
+          })),
+        }),
+      },
+    ],
+    max_tokens: 350,
+    temperature: 0.1,
+  });
+
+  const raw = String(aiResp?.response || aiResp?.result?.response || "").trim();
+  const match = raw.match(/\{[\s\S]*\}/);
+  if (!match) {
+    return { ok: true, action: "answer", reply: raw || "I couldn't parse that request. Try asking me to sync, add a class block, or remove an event." };
+  }
+  const cmd = JSON.parse(match[0]);
+
+  if (cmd.action === "create_event" && cmd.date && cmd.start_time) {
+    const created = await createAiCalendarEvent(env, db, teacherId, {
+      summary: cmd.summary || "Speako AI: Scheduled Class Block",
+      dateStr: String(cmd.date),
+      startTime: String(cmd.start_time),
+      durationMin: Number(cmd.duration_min || 60),
+      reason: String(cmd.reason || promptText),
+    });
+    const syncRes = await runAiScheduleSync(env, db, teacherId, "ai_chat").catch(() => null);
+    return {
+      ok: true,
+      action: "create_event",
+      created,
+      sync: syncRes,
+      reply: `Added "${created.summary}" on ${cmd.date} at ${cmd.start_time} to your Google Calendar${created.email_sent ? " and emailed you a notification" : ""}. Slots synced!`,
+    };
+  }
+
+  if (cmd.action === "delete_event" && cmd.event_id) {
+    const target = events.find((e) => e.id === String(cmd.event_id));
+    if (!target) {
+      return { ok: false, action: "delete_event", reply: "I couldn't find that event on your upcoming Google Calendar." };
+    }
+    const delRes = await requestOrDeleteCalendarEvent(env, db, teacherId, target, String(cmd.reason || promptText));
+    if (delRes.auto_deleted) {
+      const syncRes = await runAiScheduleSync(env, db, teacherId, "ai_chat").catch(() => null);
+      return {
+        ok: true,
+        action: "delete_event",
+        auto_deleted: true,
+        sync: syncRes,
+        reply: `Removed AI-managed class event "${target.summary}" (${target.start_bkk}) automatically and re-synced your slots.`,
+      };
+    }
+    return {
+      ok: true,
+      action: "delete_event",
+      requires_permission: true,
+      action_id: delRes.action_id,
+      reply: delRes.message,
+    };
+  }
+
+  if (cmd.action === "update_config") {
+    const updated = await saveAiScheduleConfig(db, teacherId, {
+      earliest_hour: cmd.earliest_hour,
+      latest_hour: cmd.latest_hour,
+      buffer_minutes: cmd.buffer_minutes,
+      custom_rules: cmd.custom_rules,
+    });
+    const syncRes = await runAiScheduleSync(env, db, teacherId, "ai_chat").catch(() => null);
+    return {
+      ok: true,
+      action: "update_config",
+      config: updated,
+      sync: syncRes,
+      reply: cmd.reply || "Updated your AI Schedule Manager rules and re-synced your slots.",
+    };
+  }
+
+  if (cmd.action === "sync_now") {
+    const syncRes = await runAiScheduleSync(env, db, teacherId, "ai_chat");
+    return {
+      ok: true,
+      action: "sync_now",
+      sync: syncRes,
+      reply: syncRes.summary || cmd.reply || "Synced your Google Calendar with speakolanguages.com.",
+    };
+  }
+
+  return { ok: true, action: "answer", reply: cmd.reply || "Got it! Let me know if you'd like me to sync or adjust your calendar." };
 }
 
 function jsonResponse(data, status = 200) {
@@ -3056,6 +3829,78 @@ async function handleApi(apiPath, method, request, env, ctx) {
     return { ok: true, availability: clean };
   }
 
+  if (method === "GET" && apiPath === "/api/teacher/ai-schedule") {
+    requireAuth(me, "teacher", "admin");
+    const reqUrl = new URL(request.url);
+    const tid = me.role === "teacher" ? me.teacher_id || LEAD_TEACHER_ID : reqUrl.searchParams.get("teacher_id") || LEAD_TEACHER_ID;
+    const config = await getAiScheduleConfig(db, tid);
+    const pendingActions = (
+      await db
+        .prepare("SELECT * FROM ai_schedule_actions WHERE teacher_id = ? AND status = 'pending_approval' ORDER BY created_at DESC LIMIT 20")
+        .bind(tid)
+        .all()
+    ).results || [];
+    const recentActions = (
+      await db
+        .prepare("SELECT * FROM ai_schedule_actions WHERE teacher_id = ? ORDER BY created_at DESC LIMIT 20")
+        .bind(tid)
+        .all()
+    ).results || [];
+    const logs = (
+      await db
+        .prepare("SELECT * FROM ai_schedule_logs WHERE teacher_id = ? ORDER BY created_at DESC LIMIT 15")
+        .bind(tid)
+        .all()
+    ).results || [];
+    const calPreview = await fetchGoogleCalendarEvents(env, db, Math.min(config.sync_days, 14)).catch(() => ({ ok: false, events: [] }));
+    return {
+      ok: true,
+      config,
+      pending_actions: pendingActions,
+      recent_actions: recentActions,
+      logs,
+      calendar_connected: Boolean(calPreview.ok),
+      calendar_error: calPreview.ok ? "" : calPreview.error || "",
+      upcoming_events: (calPreview.events || []).slice(0, 25),
+    };
+  }
+
+  if (method === "POST" && apiPath === "/api/teacher/ai-schedule/config") {
+    requireAuth(me, "teacher", "admin");
+    const tid = me.role === "teacher" ? me.teacher_id || LEAD_TEACHER_ID : data.teacher_id || LEAD_TEACHER_ID;
+    const config = await saveAiScheduleConfig(db, tid, data);
+    let sync = null;
+    if (data.sync_now !== false && config.enabled) {
+      sync = await runAiScheduleSync(env, db, tid, "manual").catch(() => null);
+    }
+    return { ok: true, config, sync };
+  }
+
+  if (method === "POST" && apiPath === "/api/teacher/ai-schedule/sync") {
+    requireAuth(me, "teacher", "admin");
+    const tid = me.role === "teacher" ? me.teacher_id || LEAD_TEACHER_ID : data.teacher_id || LEAD_TEACHER_ID;
+    const sync = await runAiScheduleSync(env, db, tid, "manual");
+    const config = await getAiScheduleConfig(db, tid);
+    return { ok: sync.ok, sync, config };
+  }
+
+  if (method === "POST" && apiPath === "/api/teacher/ai-schedule/action") {
+    requireAuth(me, "teacher", "admin");
+    const tid = me.role === "teacher" ? me.teacher_id || LEAD_TEACHER_ID : data.teacher_id || LEAD_TEACHER_ID;
+    const actionId = String(data.action_id || "").trim();
+    const decision = String(data.decision || "").trim().toLowerCase();
+    if (!actionId || (decision !== "approve" && decision !== "reject")) {
+      throw new ApiError(400, "Provide action_id and decision ('approve' or 'reject').");
+    }
+    return await resolveAiScheduleAction(env, db, tid, actionId, decision, me);
+  }
+
+  if (method === "POST" && apiPath === "/api/teacher/ai-schedule/command") {
+    requireAuth(me, "teacher", "admin");
+    const tid = me.role === "teacher" ? me.teacher_id || LEAD_TEACHER_ID : data.teacher_id || LEAD_TEACHER_ID;
+    return await handleAiScheduleCommand(env, db, tid, data.message, me);
+  }
+
   if (method === "GET" && apiPath === "/api/invite/info") {
     const reqUrl = new URL(request.url);
     const token = String(reqUrl.searchParams.get("token") || "").trim();
@@ -4072,5 +4917,19 @@ export default {
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      (async () => {
+        try {
+          await ensureSchema(env.DB);
+          const res = await runAiScheduleSync(env, env.DB, LEAD_TEACHER_ID, "cron");
+          console.log(JSON.stringify({ event: "ai_schedule_cron_sync", ok: Boolean(res?.ok), skipped: Boolean(res?.skipped), summary: res?.summary || res?.reason || res?.error || "" }));
+        } catch (err) {
+          console.error(JSON.stringify({ event: "ai_schedule_cron_error", error: String(err?.message || err) }));
+        }
+      })()
+    );
   },
 };
