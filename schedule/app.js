@@ -3000,12 +3000,14 @@ function renderTeacherAvailability(main) {
     </div>
 
     <!-- 0. AI Schedule Manager (Google Calendar Auto-Sync) -->
-    <div id="ai-schedule-manager-card" class="card anim-up" style="margin-bottom:24px;border:1.5px solid rgba(13,148,136,0.28);background:linear-gradient(135deg,#ffffff 0%,#f0fdfa 100%);">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div>
-          <span class="pill-tag" style="background:#0d9488;color:#fff;">✨ AI Schedule Manager · Free Workers AI</span>
-          <h3 style="font-size:18px;margin-top:8px;">Google Calendar Live Auto-Sync</h3>
-          <p style="font-size:13px;color:var(--muted);margin-top:2px;">Loading your live calendar rules &amp; sync history...</p>
+    <div id="ai-schedule-manager-card" class="card ai-mgr-shell anim-up" style="margin-bottom:24px;">
+      <div class="ai-mgr-header">
+        <div class="ai-mgr-brand">
+          <div class="ai-mgr-orb">✨</div>
+          <div>
+            <div style="font-weight:800;font-size:16px;color:var(--navy);">Speako AI Schedule Manager</div>
+            <div style="font-size:12.5px;color:var(--muted);">Loading your live Google Calendar &amp; AI chat...</div>
+          </div>
         </div>
       </div>
     </div>
@@ -3137,6 +3139,9 @@ function renderTeacherAvailability(main) {
 
 let _aiSchedState = null;
 let _aiSchedLoading = false;
+let _aiSchedSettingsOpen = false;
+let _aiChatMessages = [];
+let _aiChatThinking = false;
 
 async function loadAiScheduleManager(teacherId) {
   const container = document.getElementById("ai-schedule-manager-card");
@@ -3145,14 +3150,37 @@ async function loadAiScheduleManager(teacherId) {
   try {
     const res = await api(`/api/teacher/ai-schedule?teacher_id=${encodeURIComponent(teacherId)}`);
     _aiSchedState = res;
+    if (_aiChatMessages.length === 0) {
+      const cfg = res?.config || {};
+      const evCount = (res?.upcoming_events || []).length;
+      const intro = cfg.last_sync_summary
+        ? `Hi! I'm synced with your Google Calendar (${evCount} upcoming events). ${cfg.last_sync_summary}`
+        : `Hi! I'm your Speako AI Schedule Manager. I read your Google Calendar (${evCount} upcoming events), keep your hours between ${String(cfg.earliest_hour ?? 11).padStart(2, "0")}:00–${String(cfg.latest_hour ?? 19).padStart(2, "0")}:00 with a ${Number(cfg.buffer_minutes ?? 60)}-min buffer, and always ask before touching personal events. What would you like to adjust?`;
+      _aiChatMessages.push({
+        role: "assistant",
+        text: intro,
+        badges: res?.calendar_connected ? ["Calendar Connected"] : ["OAuth Needed"],
+      });
+    }
     renderAiScheduleManagerCard(teacherId);
   } catch (err) {
     if (container) {
-      container.innerHTML = `<div style="font-size:13px;color:var(--red);">Could not load AI Schedule Manager: ${esc(err.message || err)}</div>`;
+      container.innerHTML = `<div style="padding:18px 22px;font-size:13px;color:var(--red);">Could not load AI Schedule Manager: ${esc(err.message || err)}</div>`;
     }
   } finally {
     _aiSchedLoading = false;
   }
+}
+
+function toggleAiScheduleSettings(teacherId) {
+  _aiSchedSettingsOpen = !_aiSchedSettingsOpen;
+  renderAiScheduleManagerCard(teacherId);
+}
+
+function useAiQuickPrompt(teacherId, text) {
+  const input = document.getElementById("ai-cmd-input");
+  if (input) input.value = text;
+  sendAiScheduleCommand(teacherId);
 }
 
 function renderAiScheduleManagerCard(teacherId) {
@@ -3168,36 +3196,115 @@ function renderAiScheduleManagerCard(teacherId) {
       .map((h) => `<option value="${h}" ${Number(sel) === h ? "selected" : ""}>${String(h).padStart(2, "0")}:00</option>`)
       .join("");
 
-  container.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
-      <div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="pill-tag" style="background:#0d9488;color:#fff;">✨ AI Schedule Manager</span>
-          <span class="pill-tag ${calOk ? "" : "amber"}">${calOk ? "Google Calendar Connected ✓" : "Calendar OAuth Needed"}</span>
-          <span class="pill-tag gray">${cfg.auto_sync ? "Auto-Sync ON · Every 15m" : "Manual Sync Only"}</span>
+  const messagesHtml = _aiChatMessages
+    .map((m) => {
+      const badgesHtml = (m.badges || [])
+        .map((b) => `<span class="ai-msg-badge ${b.includes("Permission") || b.includes("OAuth") ? "warn" : ""}">${esc(b)}</span>`)
+        .join("");
+      return `
+        <div class="ai-msg-row ${m.role === "user" ? "user" : "assistant"}">
+          ${m.role === "assistant" ? `<div class="ai-msg-avatar">✨</div>` : ""}
+          <div class="ai-msg-bubble">
+            <div>${esc(m.text)}</div>
+            ${badgesHtml ? `<div class="ai-msg-meta">${badgesHtml}</div>` : ""}
+          </div>
+        </div>`;
+    })
+    .join("");
+
+  const typingHtml = _aiChatThinking
+    ? `
+      <div class="ai-msg-row assistant">
+        <div class="ai-msg-avatar">✨</div>
+        <div class="ai-msg-bubble">
+          <div class="ai-typing-dots"><span></span><span></span><span></span></div>
         </div>
-        <h3 style="font-size:19px;margin-top:8px;">Google Calendar → Speako Live Auto-Sync</h3>
-        <p style="font-size:13px;color:var(--muted);margin-top:2px;">
-          Reads your Google Calendar (${events.length} upcoming events), applies your <strong>${Number(cfg.buffer_minutes ?? 60)}-min buffer</strong> around personal events, and updates your bookable slots automatically. Personal events are never edited or deleted without your permission.
-        </p>
-        ${cfg.last_sync_summary ? `<div style="margin-top:8px;font-size:12.5px;color:var(--navy);background:rgba(13,148,136,0.08);padding:8px 12px;border-radius:10px;"><strong>Last sync${cfg.last_sync_at ? ` (${esc(cfg.last_sync_at.slice(0, 16).replace("T", " "))} UTC)` : ""}:</strong> ${esc(cfg.last_sync_summary)}</div>` : ""}
-        ${!calOk && _aiSchedState.calendar_error ? `<div style="margin-top:8px;font-size:12.5px;color:var(--red);">Calendar status: ${esc(_aiSchedState.calendar_error)}</div>` : ""}
+      </div>`
+    : "";
+
+  container.innerHTML = `
+    <div class="ai-mgr-header">
+      <div class="ai-mgr-brand">
+        <div class="ai-mgr-orb">✨</div>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:17px;color:var(--navy);">Speako AI Schedule Manager</strong>
+            <span class="pill-tag ${calOk ? "" : "amber"}" style="font-size:11px;padding:3px 9px;">
+              ${calOk ? `<span class="ai-mgr-live-dot"></span>Live Sync` : "Calendar OAuth Needed"}
+            </span>
+          </div>
+          <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">
+            Powered by Cloudflare Workers AI · ${events.length} upcoming calendar events
+          </div>
+        </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="toggleAiScheduleSettings('${esc(teacherId)}')">⚙️ ${_aiSchedSettingsOpen ? "Hide Rules" : "Rules"}</button>
         <button type="button" class="btn btn-primary btn-sm" id="ai-sched-sync-btn" onclick="triggerAiScheduleSync('${esc(teacherId)}')">🔄 Sync Now</button>
       </div>
     </div>
 
+    <div class="ai-mgr-rule-strip">
+      <span class="ai-mgr-chip-meta">🕚 ${String(cfg.earliest_hour ?? 11).padStart(2, "0")}:00–${String(cfg.latest_hour ?? 19).padStart(2, "0")}:00</span>
+      <span class="ai-mgr-chip-meta">🛡️ ${Number(cfg.buffer_minutes ?? 60)}m personal buffer</span>
+      <span class="ai-mgr-chip-meta">⚡ ${cfg.auto_sync ? "Auto-sync 15m" : "Manual sync"}</span>
+      <span class="ai-mgr-chip-meta">✉️ ${cfg.email_on_add ? "Email alerts ON" : "Email alerts OFF"}</span>
+      <span class="ai-mgr-chip-meta">🔒 Personal events protected</span>
+    </div>
+
+    ${
+      _aiSchedSettingsOpen
+        ? `
+      <div class="ai-mgr-settings-drawer">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;">
+          <label style="font-size:12px;font-weight:600;color:var(--navy);">
+            Earliest Teaching Slot
+            <select id="ai-cfg-earliest" class="input" style="margin-top:4px;">${hourOpts(cfg.earliest_hour ?? 11)}</select>
+          </label>
+          <label style="font-size:12px;font-weight:600;color:var(--navy);">
+            Latest Teaching Slot
+            <select id="ai-cfg-latest" class="input" style="margin-top:4px;">${hourOpts(cfg.latest_hour ?? 19)}</select>
+          </label>
+          <label style="font-size:12px;font-weight:600;color:var(--navy);">
+            Personal Event Buffer
+            <select id="ai-cfg-buffer" class="input" style="margin-top:4px;">
+              <option value="0" ${Number(cfg.buffer_minutes) === 0 ? "selected" : ""}>0 min</option>
+              <option value="30" ${Number(cfg.buffer_minutes) === 30 ? "selected" : ""}>30 min before &amp; after</option>
+              <option value="60" ${Number(cfg.buffer_minutes ?? 60) === 60 ? "selected" : ""}>60 min before &amp; after</option>
+              <option value="90" ${Number(cfg.buffer_minutes) === 90 ? "selected" : ""}>90 min before &amp; after</option>
+              <option value="120" ${Number(cfg.buffer_minutes) === 120 ? "selected" : ""}>120 min before &amp; after</option>
+            </select>
+          </label>
+          <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;padding-top:14px;font-size:12.5px;">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="ai-cfg-autosync" ${cfg.auto_sync ? "checked" : ""} /> Auto-sync every 15 min
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="ai-cfg-email" ${cfg.email_on_add ? "checked" : ""} /> Email me when AI adds event
+            </label>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+          <label style="flex:1;min-width:220px;font-size:12px;font-weight:600;color:var(--navy);">
+            Extra AI Rules (optional)
+            <input id="ai-cfg-rules" class="input" style="margin-top:4px;" placeholder="e.g. Max 3 classes per day, close Sunday mornings..." value="${esc(cfg.custom_rules || "")}" />
+          </label>
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveAiScheduleSettings('${esc(teacherId)}')">Save Rules &amp; Sync</button>
+        </div>
+      </div>`
+        : ""
+    }
+
     ${
       pending.length > 0
         ? `
-      <div style="margin-bottom:16px;padding:14px;border-radius:14px;background:#fff7ed;border:1.5px solid #fdba74;">
-        <div style="font-weight:700;color:#9a3412;font-size:14px;margin-bottom:8px;">⚠️ Permission Required — Personal Calendar Events (${pending.length})</div>
+      <div style="margin:14px 20px 0;padding:14px;border-radius:16px;background:#fff7ed;border:1.5px solid #fdba74;">
+        <div style="font-weight:700;color:#9a3412;font-size:13.5px;margin-bottom:8px;">⚠️ Permission Required — Personal Calendar Events (${pending.length})</div>
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${pending
             .map(
               (a) => `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;padding:10px 12px;border-radius:10px;border:1px solid #fed7aa;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;padding:10px 12px;border-radius:12px;border:1px solid #fed7aa;">
               <div>
                 <div style="font-weight:600;font-size:13.5px;">${esc(a.event_summary || "Personal Event")}</div>
                 <div style="font-size:12px;color:var(--muted);">${esc(a.event_start || "")} · ${esc(a.reason || "")}</div>
@@ -3214,73 +3321,50 @@ function renderAiScheduleManagerCard(teacherId) {
         : ""
     }
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
-      <label style="font-size:12px;font-weight:600;color:var(--navy);">
-        Earliest Teaching Slot
-        <select id="ai-cfg-earliest" class="input" style="margin-top:4px;">${hourOpts(cfg.earliest_hour ?? 11)}</select>
-      </label>
-      <label style="font-size:12px;font-weight:600;color:var(--navy);">
-        Latest Teaching Slot
-        <select id="ai-cfg-latest" class="input" style="margin-top:4px;">${hourOpts(cfg.latest_hour ?? 19)}</select>
-      </label>
-      <label style="font-size:12px;font-weight:600;color:var(--navy);">
-        Personal Event Buffer
-        <select id="ai-cfg-buffer" class="input" style="margin-top:4px;">
-          <option value="0" ${Number(cfg.buffer_minutes) === 0 ? "selected" : ""}>0 min</option>
-          <option value="30" ${Number(cfg.buffer_minutes) === 30 ? "selected" : ""}>30 min before &amp; after</option>
-          <option value="60" ${Number(cfg.buffer_minutes ?? 60) === 60 ? "selected" : ""}>60 min before &amp; after</option>
-          <option value="90" ${Number(cfg.buffer_minutes) === 90 ? "selected" : ""}>90 min before &amp; after</option>
-          <option value="120" ${Number(cfg.buffer_minutes) === 120 ? "selected" : ""}>120 min before &amp; after</option>
-        </select>
-      </label>
-      <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;padding-top:14px;font-size:12.5px;">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-          <input type="checkbox" id="ai-cfg-autosync" ${cfg.auto_sync ? "checked" : ""} /> Auto-sync every 15 min
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-          <input type="checkbox" id="ai-cfg-email" ${cfg.email_on_add ? "checked" : ""} /> Email me when AI adds event
-        </label>
-      </div>
+    <div id="ai-chat-body" class="ai-chat-body">
+      ${messagesHtml}
+      ${typingHtml}
     </div>
 
-    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px;">
-      <label style="flex:1;min-width:240px;font-size:12px;font-weight:600;color:var(--navy);">
-        Extra AI Rules (optional)
-        <input id="ai-cfg-rules" class="input" style="margin-top:4px;" placeholder="e.g. Max 3 classes per day, close Sunday mornings..." value="${esc(cfg.custom_rules || "")}" />
-      </label>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="saveAiScheduleSettings('${esc(teacherId)}')">Save Rules &amp; Sync</button>
+    <div class="ai-quick-prompts">
+      <button type="button" class="ai-prompt-chip" onclick="useAiQuickPrompt('${esc(teacherId)}','Sync my Google Calendar now')">🔄 Sync calendar</button>
+      <button type="button" class="ai-prompt-chip" onclick="useAiQuickPrompt('${esc(teacherId)}','What is on my schedule this week?')">📅 This week</button>
+      <button type="button" class="ai-prompt-chip" onclick="useAiQuickPrompt('${esc(teacherId)}','Add a Speako AI prep block tomorrow at 14:00')">➕ Add prep block</button>
     </div>
 
-    <div style="padding-top:12px;border-top:1px solid rgba(15,23,42,0.08);">
-      <div style="font-size:12.5px;font-weight:700;color:var(--navy);margin-bottom:6px;">💬 Ask AI Schedule Manager</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <input id="ai-cmd-input" class="input" style="flex:1;min-width:220px;" placeholder="e.g. Add a Speako AI prep block tomorrow at 14:00, or remove an event..." onkeydown="if(event.key==='Enter')sendAiScheduleCommand('${esc(teacherId)}')" />
-        <button type="button" class="btn btn-primary btn-sm" id="ai-cmd-btn" onclick="sendAiScheduleCommand('${esc(teacherId)}')">Ask AI</button>
+    <div class="ai-chat-composer-wrap">
+      <div class="ai-chat-composer">
+        <input id="ai-cmd-input" type="text" placeholder="Message Speako AI... (e.g. 'Add a class block tomorrow at 15:00')" onkeydown="if(event.key==='Enter')sendAiScheduleCommand('${esc(teacherId)}')" ${_aiChatThinking ? "disabled" : ""} />
+        <button type="button" class="ai-chat-send-btn" id="ai-cmd-btn" title="Send" onclick="sendAiScheduleCommand('${esc(teacherId)}')" ${_aiChatThinking ? "disabled" : ""}>↑</button>
       </div>
-      <div id="ai-cmd-reply" style="margin-top:8px;font-size:13px;color:var(--navy);"></div>
     </div>
 
     ${
       logs.length > 0
         ? `
-      <details style="margin-top:12px;font-size:12.5px;">
-        <summary style="cursor:pointer;font-weight:600;color:var(--muted);">Recent Sync History (${logs.length})</summary>
-        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
-          ${logs
-            .slice(0, 6)
-            .map(
-              (l) => `
-            <div style="padding:7px 10px;border-radius:8px;background:rgba(255,255,255,0.8);border:1px solid #e2e8f0;">
-              <strong>[${esc(l.trigger_source)}]</strong> ${esc(l.summary)}
-              <span style="color:var(--muted);font-size:11px;margin-left:6px;">${esc((l.created_at || "").slice(0, 16).replace("T", " "))} UTC</span>
-            </div>`
-            )
-            .join("")}
-        </div>
-      </details>`
+      <div class="ai-mgr-footer">
+        <details style="font-size:12.5px;">
+          <summary style="cursor:pointer;font-weight:600;color:var(--muted);">Recent Auto-Sync History (${logs.length})</summary>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
+            ${logs
+              .slice(0, 6)
+              .map(
+                (l) => `
+              <div style="padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.86);border:1px solid #e2e8f0;">
+                <strong>[${esc(l.trigger_source)}]</strong> ${esc(l.summary)}
+                <span style="color:var(--muted);font-size:11px;margin-left:6px;">${esc((l.created_at || "").slice(0, 16).replace("T", " "))} UTC</span>
+              </div>`
+              )
+              .join("")}
+          </div>
+        </details>
+      </div>`
         : ""
     }
   `;
+
+  const chatBody = document.getElementById("ai-chat-body");
+  if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
 }
 
 async function saveAiScheduleSettings(teacherId) {
@@ -3304,6 +3388,12 @@ async function saveAiScheduleSettings(teacherId) {
         _availDirty = false;
       }
     }
+    _aiSchedSettingsOpen = false;
+    _aiChatMessages.push({
+      role: "assistant",
+      text: res?.sync?.summary || "Saved your new rules and synced your schedule!",
+      badges: ["Rules Saved", "Calendar Synced"],
+    });
     showToast("AI Schedule rules saved & synced!", "success");
     await loadAiScheduleManager(teacherId);
     renderTeacherAvailability(document.getElementById("app-main"));
@@ -3328,6 +3418,11 @@ async function triggerAiScheduleSync(teacherId) {
         _availDirty = false;
       }
     }
+    _aiChatMessages.push({
+      role: "assistant",
+      text: res?.sync?.summary || "Synced your Google Calendar with speakolanguages.com.",
+      badges: res?.ok ? ["Calendar Synced"] : ["Sync Issue"],
+    });
     showToast(res?.sync?.summary || "Calendar synced!", res?.ok ? "success" : "error");
     renderTeacherAvailability(document.getElementById("app-main"));
   } catch (err) {
@@ -3343,6 +3438,11 @@ async function triggerAiScheduleSync(teacherId) {
 async function resolveAiPermission(teacherId, actionId, decision) {
   try {
     await api("/api/teacher/ai-schedule/action", { teacher_id: teacherId, action_id: actionId, decision });
+    _aiChatMessages.push({
+      role: "assistant",
+      text: decision === "approve" ? "Done — removed the personal event as approved and re-synced your slots." : "Got it — I kept your personal event untouched.",
+      badges: [decision === "approve" ? "Approved & Synced" : "Event Kept"],
+    });
     showToast(decision === "approve" ? "Event removed & schedule re-synced." : "Personal event kept.", "success");
     renderTeacherAvailability(document.getElementById("app-main"));
   } catch (err) {
@@ -3352,20 +3452,25 @@ async function resolveAiPermission(teacherId, actionId, decision) {
 
 async function sendAiScheduleCommand(teacherId) {
   const input = document.getElementById("ai-cmd-input");
-  const btn = document.getElementById("ai-cmd-btn");
-  const replyEl = document.getElementById("ai-cmd-reply");
   const msg = (input?.value || "").trim();
-  if (!msg) return;
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Thinking...";
-  }
+  if (!msg || _aiChatThinking) return;
+  _aiChatMessages.push({ role: "user", text: msg });
+  _aiChatThinking = true;
+  if (input) input.value = "";
+  renderAiScheduleManagerCard(teacherId);
+
   try {
     const res = await api("/api/teacher/ai-schedule/command", { teacher_id: teacherId, message: msg });
-    if (input) input.value = "";
-    if (replyEl) {
-      replyEl.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #cbd5e1;">${esc(res?.reply || "Done.")}</div>`;
-    }
+    const badges = [];
+    if (res?.created?.email_sent) badges.push("✉️ Email Sent");
+    if (res?.requires_permission) badges.push("⚠️ Permission Requested");
+    if (res?.auto_deleted) badges.push("✓ AI Event Removed");
+    if (res?.sync?.ok) badges.push("✓ Slots Synced");
+    _aiChatMessages.push({
+      role: "assistant",
+      text: res?.reply || "Done!",
+      badges,
+    });
     if (res?.sync?.availability) {
       const teacher = getActiveAvailTeacher(teacherId);
       if (teacher) {
@@ -3374,14 +3479,17 @@ async function sendAiScheduleCommand(teacherId) {
         _availDirty = false;
       }
     }
+    _aiChatThinking = false;
     await loadAiScheduleManager(teacherId);
+    renderAiScheduleManagerCard(teacherId);
   } catch (err) {
-    showToast(err.message || "AI command failed", "error");
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "Ask AI";
-    }
+    _aiChatThinking = false;
+    _aiChatMessages.push({
+      role: "assistant",
+      text: `Sorry, something went wrong: ${err.message || "AI command failed"}`,
+      badges: ["Error"],
+    });
+    renderAiScheduleManagerCard(teacherId);
   }
 }
 
