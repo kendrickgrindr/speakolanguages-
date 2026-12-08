@@ -243,7 +243,7 @@ def run_worker_calendar_unit_tests():
       fetchCalls.length = 0;
       const dbOk = makeMockDb();
       const bkOk = {
-        id: "bk-ok", student_id: "st-1", student_name: "Bob", student_email: "bob@example.com",
+        id: "bk-ok", student_id: "st-1", student_name: "Bob", student_email: "bob@studentmail.co",
         course_id: "english", course_title: COURSE_TITLES.english, lesson_number: 2, lesson_title: "Daily Life",
         date_str: "2026-12-12", time_slot: "15:00", duration_min: 30, timezone: "Europe/London", meeting_link: ""
       };
@@ -256,7 +256,8 @@ def run_worker_calendar_unit_tests():
         if (url.includes("calendars/") && opts.method === "POST") {
           const sent = JSON.parse(opts.body);
           assert(sent.conferenceData?.createRequest?.conferenceSolutionKey?.type === "hangoutsMeet", "Missing hangoutsMeet");
-          assert(sent.attendees.some(a => a.email === "bob@example.com"), "Student attendee missing");
+          assert(sent.attendees.some(a => a.email === "bob@studentmail.co"), "Student attendee missing");
+          assert(!buildCalendarAttendees({ email: "alex@example.com", name: "Alex" }, { name: "Kendrick" }).some(a => a.email === "alex@example.com"), "Placeholder attendee should be filtered");
           assert(sent.attendees.some(a => a.email === PRIMARY_CALENDAR_EMAIL), "Owner primary calendar missing");
           return { ok: true, status: 200, async json() { return { id: "gcal_evt_123", hangoutLink: "https://meet.google.com/abc-defg-hij", htmlLink: "https://calendar.google.com/event?eid=123" }; } };
         }
@@ -269,7 +270,7 @@ def run_worker_calendar_unit_tests():
         return { ok: false, status: 500, async json() { return {}; } };
       };
 
-      const createRes = await syncGoogleCalendarBooking(mockEnv, dbOk, bkOk, { id: "st-1", name: "Bob", email: "bob@example.com", timezone: "Europe/London" }, { name: "Kendrick" });
+      const createRes = await syncGoogleCalendarBooking(mockEnv, dbOk, bkOk, { id: "st-1", name: "Bob", email: "bob@studentmail.co", timezone: "Europe/London" }, { name: "Kendrick" });
       assert(createRes.ok === true, "Calendar create failed: " + JSON.stringify(createRes));
       assert(bkOk.meeting_link === "https://meet.google.com/abc-defg-hij", "Meet link not persisted: " + bkOk.meeting_link);
       assert(bkOk.calendar_event_id === "gcal_evt_123", "Event ID not persisted");

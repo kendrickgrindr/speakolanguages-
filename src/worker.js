@@ -442,10 +442,31 @@ function buildRawMime({ from, to, subject, html, text }) {
   ].join("\r\n");
 }
 
+const PLACEHOLDER_EMAIL_DOMAINS = new Set([
+  "example.com",
+  "example.org",
+  "example.net",
+  "test.com",
+  "invalid",
+  "localhost",
+  "speako.local",
+]);
+
+function isPlaceholderEmail(email) {
+  const s = String(email || "").trim().toLowerCase();
+  const at = s.lastIndexOf("@");
+  if (at < 1) return true;
+  const domain = s.slice(at + 1);
+  if (!domain || !domain.includes(".")) return true;
+  if (PLACEHOLDER_EMAIL_DOMAINS.has(domain)) return true;
+  if (domain.endsWith(".example") || domain.endsWith(".test") || domain.endsWith(".invalid") || domain.endsWith(".local")) return true;
+  return false;
+}
+
 async function sendEmails(env, subject, payload, recipients = NOTIFY_EMAILS) {
   const deliveries = [];
   const errors = [];
-  const targetList = [...new Set((Array.isArray(recipients) ? recipients : [recipients]).map((e) => String(e || "").trim()).filter((e) => e && e.includes("@")))];
+  const targetList = [...new Set((Array.isArray(recipients) ? recipients : [recipients]).map((e) => String(e || "").trim()).filter((e) => e && e.includes("@") && !isPlaceholderEmail(e)))];
   const { html, text } = formatNotificationEmail(subject, payload);
   const fromAddr = "bookings@speakolanguages.com";
 
@@ -1200,7 +1221,7 @@ function buildCalendarAttendees(student, teacher) {
     responseStatus: "accepted",
   });
   const sEmail = String(student?.email || "").trim();
-  if (sEmail && sEmail.includes("@") && !byEmail.has(sEmail.toLowerCase())) {
+  if (sEmail && sEmail.includes("@") && !isPlaceholderEmail(sEmail) && !byEmail.has(sEmail.toLowerCase())) {
     byEmail.set(sEmail.toLowerCase(), {
       email: sEmail,
       displayName: student?.name || sEmail,
