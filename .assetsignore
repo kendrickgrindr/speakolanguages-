@@ -7,4 +7,8 @@ scripts/
 README.md
 IMAGE_LICENSES.md
 DEPLOYMENT_NOTES.md
+DEPLOY_REPORT.md
+Speako-deck.pdf
+*-mockup.html
+mockup-*.html
 .DS_Store

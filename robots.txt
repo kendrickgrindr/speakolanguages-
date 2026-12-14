@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
+Allow: /schedule/mascot/
+Allow: /schedule/Speako%20logo.png
+Allow: /schedule/portrait.png
 Disallow: /api/
 Disallow: /schedule/
 
