@@ -3,7 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Speako Journal — Stories, News &amp; Teacher Channel | Speako Languages</title>
+  <title>The Speako Journal — Thai &amp; English Guides | Speako</title>
+  <meta name="description" content="Read The Speako Journal for practical Thai cultural guides, everyday Thai and English speaking tips, Bangkok playbooks, and Speako teacher updates." />
+  <link rel="canonical" href="https://speakolanguages.com/post/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Speako Languages" />
+  <meta property="og:title" content="The Speako Journal — Thai &amp; English Guides | Speako" />
+  <meta property="og:description" content="Practical Thai cultural guides, everyday Thai and English speaking tips, Bangkok playbooks, and Speako teacher updates." />
+  <meta property="og:url" content="https://speakolanguages.com/post/" />
+  <meta property="og:image" content="https://speakolanguages.com/assets/images/thai-wat-arun-cc0.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="The Speako Journal — Thai &amp; English Guides | Speako" />
+  <meta name="twitter:description" content="Practical Thai cultural guides, everyday Thai and English speaking tips, Bangkok playbooks, and Speako teacher updates." />
+  <meta name="twitter:image" content="https://speakolanguages.com/assets/images/thai-wat-arun-cc0.jpg" />
+  <link rel="icon" type="image/png" href="/assets/images/favicon.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Blog",
+        "name": "The Speako Journal",
+        "url": "https://speakolanguages.com/post/",
+        "description": "Stories, Thai cultural guides, practical life-in-Bangkok playbooks, and teacher updates from Speako Languages.",
+        "publisher": {
+          "@type": "EducationalOrganization",
+          "name": "Speako Languages",
+          "url": "https://speakolanguages.com/",
+          "logo": "https://speakolanguages.com/assets/images/logo.png"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://speakolanguages.com/" },
+          { "@type": "ListItem", "position": 2, "name": "Journal", "item": "https://speakolanguages.com/post/" }
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -690,14 +729,14 @@
   <header class="navbar">
     <div class="nav-inner">
       <a class="brand-logo" href="#/" aria-label="Speako Journal Home">
-        <img src="/schedule/Speako%20logo.png" alt="Speako logo" />
+        <img src="/assets/images/logo.png" alt="Speako logo" />
         <span class="brand-wordmark">Speako</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
         <a class="nav-link" href="/">Home</a>
-        <a class="nav-link" href="/thai.html">Thai Courses</a>
-        <a class="nav-link" href="/english.html">English Courses</a>
+        <a class="nav-link" href="/thai">Thai Courses</a>
+        <a class="nav-link" href="/english">English Courses</a>
         <a class="nav-link is-active" href="#/" aria-current="page">Journal</a>
         <a class="nav-link" href="/schedule/" id="nav-portal-link">Portal</a>
       </nav>
@@ -764,7 +803,29 @@
           <h2 id="grid-heading">Latest stories</h2>
           <span class="results-count" id="results-count">10 stories</span>
         </div>
-        <div class="stories-grid" id="stories-grid"></div>
+        <div class="stories-grid" id="stories-grid">
+          <article class="story-card">
+            <div class="story-body">
+              <span class="story-cat">Thai Culture</span>
+              <h3>Loy Krathong &amp; Everyday Thai Traditions Explained</h3>
+              <p>Discover the meaning behind Thailand's iconic festivals, polite greetings, and cultural etiquette so you can connect naturally with locals across Bangkok, Chiang Mai, and beyond.</p>
+            </div>
+          </article>
+          <article class="story-card">
+            <div class="story-body">
+              <span class="story-cat">Speaking Tips</span>
+              <h3>How to Stop Freezing in Real Thai &amp; English Conversations</h3>
+              <p>Practical speaking-first routines from our native teachers: master Thai tones, polite particles (khrap and kha), and natural English phrasing without memorizing endless textbook grammar.</p>
+            </div>
+          </article>
+          <article class="story-card">
+            <div class="story-body">
+              <span class="story-cat">Courses &amp; Guides</span>
+              <h3>From Survival Phrases to Confident 1-on-1 Fluency</h3>
+              <p>Explore our structured <a href="/courses">Thai and English courses</a>, dive into <a href="/thai">1-on-1 Thai lessons</a> for daily life in Thailand, or build workplace fluency with <a href="/english">1-on-1 English lessons</a>.</p>
+            </div>
+          </article>
+        </div>
         <div class="empty-state" id="empty-state" hidden>
           <img src="/schedule/mascot/cartoon/transparent/07_thinking.png" alt="Speako mascot thinking" />
           <h3>No stories found — try another word.</h3>
@@ -819,7 +880,7 @@
       <div class="footer-grid">
         <div class="footer-brand">
           <a class="brand-logo" href="#/">
-            <img src="/schedule/Speako%20logo.png" alt="Speako logo" />
+            <img src="/assets/images/logo.png" alt="Speako logo" />
             <span class="brand-wordmark">Speako</span>
           </a>
           <p>Live 1-on-1 Thai &amp; English lessons paired with stories, cultural context, and teacher channels.</p>
@@ -827,8 +888,9 @@
         <div class="footer-col">
           <h4>Learn</h4>
           <ul>
-            <li><a href="/thai.html">Thai 1-on-1</a></li>
-            <li><a href="/english.html">English 1-on-1</a></li>
+            <li><a href="/courses">All Courses</a></li>
+            <li><a href="/thai">Thai 1-on-1</a></li>
+            <li><a href="/english">English 1-on-1</a></li>
             <li><a href="/schedule/student.html">Student Portal</a></li>
             <li><a href="/schedule/teacher.html">Teacher Workspace</a></li>
           </ul>
@@ -1688,8 +1750,8 @@
 
         mobileMenu.innerHTML = `
           <a href="/">Home</a>
-          <a href="/thai.html">Thai Courses</a>
-          <a href="/english.html">English Courses</a>
+          <a href="/thai">Thai Courses</a>
+          <a href="/english">English Courses</a>
           <a href="#/" class="is-active" aria-current="page">Journal</a>
           <a href="${esc(user.portalUrl || '/schedule/')}">Portal</a>
           ${user.role !== 'guest'
