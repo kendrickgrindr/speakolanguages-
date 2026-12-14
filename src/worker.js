@@ -4876,20 +4876,64 @@ async function handleApi(apiPath, method, request, env, ctx) {
   throw new ApiError(404, "Unknown API endpoint");
 }
 
+function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  if (!headers.has("Strict-Transport-Security")) {
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  if (!headers.has("X-Content-Type-Options")) {
+    headers.set("X-Content-Type-Options", "nosniff");
+  }
+  if (!headers.has("Referrer-Policy")) {
+    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+const CLEAN_HTML_REDIRECTS = {
+  "/index.html": "/",
+  "/courses.html": "/courses",
+  "/thai.html": "/thai",
+  "/english.html": "/english",
+};
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
 
+    // Enforce canonical apex HTTPS domain (fixes www/non-www & HTTP duplicate indexing)
+    if (
+      url.hostname === "www.speakolanguages.com" ||
+      (url.hostname === "speakolanguages.com" && url.protocol === "http:")
+    ) {
+      const targetPath = CLEAN_HTML_REDIRECTS[pathname] || (pathname === "/post" ? "/post/" : pathname);
+      const target = new URL(`https://speakolanguages.com${targetPath}${url.search}`);
+      return withSecurityHeaders(Response.redirect(target.toString(), 301));
+    }
+
+    // Permanent 301 redirects from .html URLs to clean canonical URLs
+    if (CLEAN_HTML_REDIRECTS[pathname]) {
+      return withSecurityHeaders(
+        Response.redirect(new URL(`${CLEAN_HTML_REDIRECTS[pathname]}${url.search}`, url).toString(), 301)
+      );
+    }
+
     // Normalize /schedule -> /schedule/ and /post -> /post/ so relative paths resolve cleanly
     if (pathname === "/schedule") {
-      return Response.redirect(new URL(`/schedule/${url.search}`, url).toString(), 302);
+      return withSecurityHeaders(Response.redirect(new URL(`/schedule/${url.search}`, url).toString(), 301));
     }
     if (pathname === "/post" || pathname === "/schedule/post") {
-      return Response.redirect(new URL(`/post/${url.search}`, url).toString(), 302);
+      return withSecurityHeaders(Response.redirect(new URL(`/post/${url.search}`, url).toString(), 301));
     }
     if (pathname.startsWith("/schedule/post/")) {
-      return Response.redirect(new URL(`${pathname.slice("/schedule".length)}${url.search}`, url).toString(), 302);
+      return withSecurityHeaders(
+        Response.redirect(new URL(`${pathname.slice("/schedule".length)}${url.search}`, url).toString(), 301)
+      );
     }
 
     // Block sensitive paths
@@ -4901,7 +4945,7 @@ export default {
       pathname.startsWith("/src/") ||
       pathname.startsWith("/migrations/")
     ) {
-      return new Response("Not Found", { status: 404 });
+      return withSecurityHeaders(new Response("Not Found", { status: 404 }));
     }
 
     // API endpoints (/schedule/api/* or /api/*)
@@ -4933,11 +4977,11 @@ export default {
     if (pathname.startsWith("/post/") && pathname !== "/post/" && pathname !== "/post/index.html") {
       const lastSeg = pathname.split("/").pop() || "";
       if (!lastSeg.includes(".")) {
-        return env.ASSETS.fetch(new Request(new URL("/post/", url), request));
+        return withSecurityHeaders(await env.ASSETS.fetch(new Request(new URL("/post/", url), request)));
       }
     }
 
-    return env.ASSETS.fetch(request);
+    return withSecurityHeaders(await env.ASSETS.fetch(request));
   },
 
   async scheduled(event, env, ctx) {
